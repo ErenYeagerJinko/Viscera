@@ -32,45 +32,17 @@ In traditional roguelikes, the game world is hidden under fog of war, but any re
 
 ## 🏛️ System Architecture
 
-The system follows an authoritative four-layer architecture (**UI**, **Business**, **ORM**, and **DAL**) adhering to the Dependency Inversion Principle:
+The system is engineered around an authoritative four-layer architecture (**UI**, **Business**, **ORM**, and **DAL**) strictly adhering to the **Dependency Inversion Principle**. Each layer communicates solely with the layer below it through explicit interfaces and Data Transfer Objects (DTOs):
 
-```mermaid
-flowchart TD
-    subgraph UI ["1. Presentation Layer (UI)"]
-        CLIENT["JavaFX Client\n• 2.5D Isometric Canvas & 2D Sprites\n• HUD, Screens & InputMapper\n• Modern HttpClient"]
-        API_CTRL["Javalin REST API Controllers\n• JSON Endpoints\n• Request Validation & DTO Mapping"]
-    end
-
-    subgraph BUSINESS ["2. Business Layer"]
-        SERVICES["Core Services\n• RunService, ProfileService\n• LeaderboardService, SnapshotService\n• AdminService (Salted Hashing)"]
-        ENGINE["Pure Game Engine & Domain\n• FloorGenerator (64-bit Seeded)\n• BeliefBuilder & LieDetector\n• TurnEngine & ScoreCalculator"]
-        PATTERNS["Design Pattern Implementations\n• Strategy, State, Command\n• Observer, Factory, Decorator\n• Builder, Template Method"]
-    end
-
-    subgraph PERSISTENCE ["3 & 4. Dual Persistence Layers"]
-        subgraph ORM ["3. ORM Layer (Hibernate 6 JPA)"]
-            HIBERNATE["Entity Mappings & Relationships\n• PlayerEntity, GameRunEntity, Settings\n• Object Graphs & Cascading Operations"]
-        end
-        subgraph DAL ["4. DAL Layer (Plain JDBC)"]
-            JDBC["JDBC Data Access Objects (DAOs)\n• Atomic Multi-Table Batch Inserts\n• Transaction Rollback on Failure\n• High-Performance Aggregate Queries"]
-        end
-    end
-
-    subgraph STORAGE ["Embedded Storage Engine"]
-        POOL["HikariCP Connection Pool\n(Shared by JDBC & Hibernate via session.doWork)"]
-        DB[("SQLite Database\n• WAL Mode Enabled\n• Foreign Keys Enforced\n• Numbered Schema Migrations")]
-    end
-
-    CLIENT -->|"HTTP / JSON (REST API)"| API_CTRL
-    API_CTRL -->|"Service Interfaces"| SERVICES
-    SERVICES -->|"Domain Invocation"| ENGINE
-    ENGINE --- PATTERNS
-    SERVICES -->|"Repository Interfaces"| HIBERNATE
-    SERVICES -->|"DAO Interfaces"| JDBC
-    HIBERNATE --> POOL
-    JDBC --> POOL
-    POOL --> DB
-```
+| Tier | Layer | Tech Stack | Components & Responsibilities |
+| :---: | :--- | :--- | :--- |
+| **I** | **Presentation Layer** | `JavaFX 21`<br>`Javalin 6`<br>`HttpClient` | • **JavaFX Client:** 2.5D isometric map canvas, 2D billboard entity sprites, HUD gauges (HP, Trust, Recalls), and input mapper (WASD/arrows/touch D-pad).<br>• **Javalin REST API:** Authoritative local HTTP/JSON endpoints, request validation, and command DTO mapping. |
+| ⬇️ | *Protocol Boundary* | *HTTP / JSON* | *Sends JSON command payloads; returns authoritative belief views (true maps hidden outside preview).* |
+| **II** | **Business Layer** | `Java 21 Core`<br>`JUnit 5` | • **Pure Game Engine:** Deterministic 64-bit procedural generation (`FloorGenerator`), imperfect memory maps (`BeliefBuilder`), caught-lie verification (`LieDetector`), and turn life drain (`TurnEngine`).<br>• **Services:** `RunService`, `ProfileService`, `LeaderboardService`, `SnapshotService`, `AdminService`.<br>• **9 Design Patterns:** Strategy, State, Command, Observer, Factory, Decorator, Builder, Template Method, DAO. |
+| ⬇️ | *Contract Boundary* | *Interfaces* | *Decoupled contracts (`ProfileDao`, `RunDao`, `PlayerRepository`) implementing Dependency Inversion.* |
+| **III** | **Dual Persistence** | `Hibernate 6`<br>`Plain JDBC`<br>`HikariCP` | • **Hibernate ORM:** Object-relational mapping, player profiles, game run entities, and cascading operations.<br>• **Plain JDBC (DAL):** Atomic multi-table batch inserts on run completion (`game_run`, `floor_stat`, `possession`, `run_relic`) inside explicit transactions with rollback on failure, plus aggregate leaderboard queries. |
+| ⬇️ | *Resource Boundary* | *HikariCP Pool* | *Shared connection pool bridging Hibernate sessions (`session.doWork`) and raw JDBC connections.* |
+| **IV** | **Storage Engine** | `SQLite 3` | • **Embedded Database:** Zero-config local `viscera.db` running in Write-Ahead Logging (`WAL`) mode with foreign key checks strictly enforced.<br>• **Migrations:** Startup runner applying numbered SQL DDL scripts (`DatabaseMigrator`). |
 
 ### Architectural Highlights:
 - **Authoritative Local Server:** The game client communicates with an internal embedded Javalin REST API over `java.net.http.HttpClient`. The server sends only believed tiles during gameplay, preventing client-side memory-inspection cheating.
