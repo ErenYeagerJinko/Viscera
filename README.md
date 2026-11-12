@@ -32,40 +32,48 @@ In traditional roguelikes, the game world is hidden under fog of war, but any re
 
 ## 🏛️ System Architecture
 
-The game is engineered around a four-layer architecture (**UI**, **Business**, **ORM**, and **DAL**) adhering to the Dependency Inversion Principle:
+The system follows an authoritative four-layer architecture (**UI**, **Business**, **ORM**, and **DAL**) adhering to the Dependency Inversion Principle:
 
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                             PRESENTATION LAYER (UI)                         │
-│  JavaFX Client (2.5D Isometric Canvas, 2D Sprites, Screens, HUD, InputMapper)│
-│  Javalin REST API Controllers (JSON Endpoints, Request Validation, DTOs)    │
-└──────────────────────────────────────┬──────────────────────────────────────┘
-                                       │ Calls via Service Interfaces
-┌──────────────────────────────────────▼──────────────────────────────────────┐
-│                              BUSINESS LAYER                                 │
-│  Services (RunService, ProfileService, LeaderboardService, SnapshotService) │
-│  Game Engine (FloorGenerator, BeliefBuilder, TurnEngine, ScoreCalculator)   │
-│  Domain Entities (Parasite, Host, Enemy, Hazard, Relic, Floor, Section)    │
-│  Design Patterns (Strategy, State, Command, Observer, Factory, Decorator)   │
-└───────────────────┬─────────────────────────────────────┬───────────────────┘
-                    │ Calls Repositories                  │ Calls DAOs
-┌───────────────────▼─────────────────┐   ┌───────────────▼───────────────────┐
-│              ORM LAYER              │   │             DAL LAYER             │
-│  Hibernate 6 (JPA) Repositories     │   │  Plain JDBC DAOs (Transactions,   │
-│  Entity Mappings & Relationships    │   │  Batch Inserts, Aggregations)     │
-└───────────────────┬─────────────────┘   └───────────────┬───────────────────┘
-                    │                                     │
-                    └──────────────────┬──────────────────┘
-                                       │ HikariCP Connection Pool
-                                       ▼
-                         ┌───────────────────────────┐
-                         │   SQLite Embedded Store   │
-                         │  (WAL Mode, Foreign Keys) │
-                         └───────────────────────────┘
+```mermaid
+flowchart TD
+    subgraph UI ["1. Presentation Layer (UI)"]
+        CLIENT["JavaFX Client\n• 2.5D Isometric Canvas & 2D Sprites\n• HUD, Screens & InputMapper\n• Modern HttpClient"]
+        API_CTRL["Javalin REST API Controllers\n• JSON Endpoints\n• Request Validation & DTO Mapping"]
+    end
+
+    subgraph BUSINESS ["2. Business Layer"]
+        SERVICES["Core Services\n• RunService, ProfileService\n• LeaderboardService, SnapshotService\n• AdminService (Salted Hashing)"]
+        ENGINE["Pure Game Engine & Domain\n• FloorGenerator (64-bit Seeded)\n• BeliefBuilder & LieDetector\n• TurnEngine & ScoreCalculator"]
+        PATTERNS["Design Pattern Implementations\n• Strategy, State, Command\n• Observer, Factory, Decorator\n• Builder, Template Method"]
+    end
+
+    subgraph PERSISTENCE ["3 & 4. Dual Persistence Layers"]
+        subgraph ORM ["3. ORM Layer (Hibernate 6 JPA)"]
+            HIBERNATE["Entity Mappings & Relationships\n• PlayerEntity, GameRunEntity, Settings\n• Object Graphs & Cascading Operations"]
+        end
+        subgraph DAL ["4. DAL Layer (Plain JDBC)"]
+            JDBC["JDBC Data Access Objects (DAOs)\n• Atomic Multi-Table Batch Inserts\n• Transaction Rollback on Failure\n• High-Performance Aggregate Queries"]
+        end
+    end
+
+    subgraph STORAGE ["Embedded Storage Engine"]
+        POOL["HikariCP Connection Pool\n(Shared by JDBC & Hibernate via session.doWork)"]
+        DB[("SQLite Database\n• WAL Mode Enabled\n• Foreign Keys Enforced\n• Numbered Schema Migrations")]
+    end
+
+    CLIENT -->|"HTTP / JSON (REST API)"| API_CTRL
+    API_CTRL -->|"Service Interfaces"| SERVICES
+    SERVICES -->|"Domain Invocation"| ENGINE
+    ENGINE --- PATTERNS
+    SERVICES -->|"Repository Interfaces"| HIBERNATE
+    SERVICES -->|"DAO Interfaces"| JDBC
+    HIBERNATE --> POOL
+    JDBC --> POOL
+    POOL --> DB
 ```
 
-### Key Technical Highlights:
-- **Authoritative Local Server:** The game runs offline. The client communicates with the internal Javalin server over an HTTP/JSON REST API (`java.net.http.HttpClient`). The server only sends believed tiles during normal gameplay, preventing client-side memory inspection cheats.
+### Architectural Highlights:
+- **Authoritative Local Server:** The game client communicates with an internal embedded Javalin REST API over `java.net.http.HttpClient`. The server sends only believed tiles during gameplay, preventing client-side memory-inspection cheating.
 - **Dual Persistence Strategy:** 
   - **Plain JDBC (DAL):** Used for atomic multi-table batch inserts on run completion (`game_run`, `floor_stat`, `possession`, `run_relic`) inside explicit transactions with rollback on failure, as well as complex aggregate queries for the leaderboard.
   - **Hibernate 6 (ORM):** Used for object-graph mapping, player profiles, cascading deletes, and content definitions.
@@ -106,7 +114,7 @@ Viscera/
                 │   ├── controller/
                 │   ├── dto/
                 │   └── server/
-                ├── client/                    # JavaFX Application, 2.5D/2D Canvas, HUD & Screens
+                ├── client/                    # JavaFX Application, 2.5D Isometric Canvas, 2D Sprites, HUD & Screens
                 │   ├── api/
                 │   └── ui/
                 │       ├── component/
@@ -166,5 +174,22 @@ mvn verify
 # Generate JavaDoc documentation
 mvn javadoc:javadoc
 ```
+
+---
+
+## 🏷️ Technologies
+
+[![Java 21](https://img.shields.io/badge/Java-21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)](#)
+[![JavaFX](https://img.shields.io/badge/JavaFX-21-FF8800?style=for-the-badge&logo=java&logoColor=white)](#)
+[![Javalin](https://img.shields.io/badge/Javalin-REST-007ACC?style=for-the-badge&logo=fastapi&logoColor=white)](#)
+[![SQLite](https://img.shields.io/badge/SQLite-3-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](#)
+[![Hibernate 6](https://img.shields.io/badge/Hibernate-6-59666C?style=for-the-badge&logo=hibernate&logoColor=white)](#)
+[![HikariCP](https://img.shields.io/badge/HikariCP-Connection_Pool-2B5797?style=for-the-badge)](#)
+[![Roguelike](https://img.shields.io/badge/Genre-Roguelike-DA291C?style=for-the-badge&logo=game-and-watch&logoColor=white)](#)
+[![Turn-Based](https://img.shields.io/badge/Style-Turn--Based-6F42C1?style=for-the-badge)](#)
+[![Stealth](https://img.shields.io/badge/Mechanic-Stealth-24292E?style=for-the-badge)](#)
+[![Procedural Generation](https://img.shields.io/badge/World-Procedural_Gen-2EA44F?style=for-the-badge)](#)
+[![Design Patterns](https://img.shields.io/badge/OOP-Design_Patterns-E36209?style=for-the-badge)](#)
+[![Clean Architecture](https://img.shields.io/badge/Pattern-Clean_Architecture-0366D6?style=for-the-badge)](#)
 
 ---
