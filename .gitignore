@@ -1,10 +1,11 @@
 *.pdf
 plan.md
 
-# Game Resources & Assets (Never committed - hosted on Google Drive)
+# Game Resources & Assets (Hosted on Google Drive - never committed)
 resources/
-src/main/resources/
 assets/
+src/main/resources/*
+!src/main/resources/.gitkeep
 
 # Build outputs
 target/
