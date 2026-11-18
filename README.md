@@ -78,33 +78,34 @@ Viscera/
 ├── plan.md                                    # Detailed task & attribute/method allocation plan
 ├── README.md                                  # Project overview and setup guide
 ├── Viscera_Hollow_Hosts_Proposal.pdf          # Full formal project proposal specification
-├── resources/                                 # Game assets (downloaded from Drive, gitignored)
+├── gdd.pdf                                    # Game Design Document & Delivery Plan v1.0
 └── src/
     ├── main/
-    │   └── java/
-    │       └── com/viscera/
-    │           ├── api/                       # REST Server, Javalin Controllers & DTOs
-    │           ├── client/                    # JavaFX Application, 2.5D Isometric Canvas, 2D Sprites, HUD & Screens
-    │           ├── dal/                       # Plain JDBC Data Access Layer, HikariCP & Migrations
-    │           ├── engine/                    # Pure Game Simulation Engine & Design Patterns
-    │           │   ├── belief/
-    │           │   ├── generation/
-    │           │   ├── model/
-    │           │   ├── pattern/
-    │           │   │   ├── builder/
-    │           │   │   ├── command/
-    │           │   │   ├── decorator/
-    │           │   │   ├── factory/
-    │           │   │   ├── observer/
-    │           │   │   ├── state/
-    │           │   │   ├── strategy/
-    │           │   │   └── template/
-    │           │   ├── scoring/
-    │           │   └── turn/
-    │           ├── exception/                 # Strongly typed custom exceptions
-    │           ├── orm/                       # Hibernate 6 Entities & JPA Repositories
-    │           ├── service/                   # Core Business Services interfaces & implementations
-    │           └── snapshot/                  # Binary save/resume snapshots & ObjectInputFilter
+    │   ├── java/
+    │   │   └── com/viscera/
+    │   │       ├── api/                       # REST Server, Javalin Controllers & DTOs
+    │   │       ├── client/                    # JavaFX Application, 2.5D Isometric Canvas, 2D Sprites, HUD & Screens
+    │   │       ├── dal/                       # Plain JDBC Data Access Layer, HikariCP & Migrations
+    │   │       ├── engine/                    # Pure Game Simulation Engine & Design Patterns
+    │   │       │   ├── belief/
+    │   │       │   ├── generation/
+    │   │       │   ├── model/
+    │   │       │   ├── pattern/
+    │   │       │   │   ├── builder/
+    │   │       │   │   ├── command/
+    │   │       │   │   ├── decorator/
+    │   │       │   │   ├── factory/
+    │   │       │   │   ├── observer/
+    │   │       │   │   ├── state/
+    │   │       │   │   ├── strategy/
+    │   │       │   │   └── template/
+    │   │       │   ├── scoring/
+    │   │       │   └── turn/
+    │   │       ├── exception/                 # Strongly typed custom exceptions
+    │   │       ├── orm/                       # Hibernate 6 Entities & JPA Repositories
+    │   │       ├── service/                   # Core Business Services interfaces & implementations
+    │   │       └── snapshot/                  # Binary save/resume snapshots & ObjectInputFilter
+    │   └── resources/                         # Standard asset directory (Drive assets extracted here, gitignored)
     └── test/
         └── java/
             └── com/viscera/                   # JUnit 5 & Mockito tests (Business Layer only)
@@ -119,7 +120,15 @@ Viscera/
 All visual and audio assets (sprites, isometric tilesets, textures, audio) are hosted externally and are **never committed to Git**:
 
 * 📥 **Resource Download:** [Download Assets from Google Drive](https://drive.google.com/file/d/1U09mkOLSNE4HzfgZOAB-xaffeJI0qS_C/view?usp=sharing)
-* **Setup Instructions:** Download the archive from the link above and extract its contents into the `resources/` folder (or `src/main/resources/`) at the root of the project. This folder is ignored in `.gitignore`.
+* **Setup Instructions:** Extract the contents of the downloaded ZIP directly into [`src/main/resources/`](src/main/resources/) at the project root. This directory is tracked via `.gitkeep`, while its asset contents are ignored in `.gitignore`.
+
+---
+
+## 🎨 Visual Presentation Model
+
+* **Map:** Rendered exclusively in **2.5D Isometric projection** ($x_s = (x - y) \cdot \frac{tileW}{2}$, $y_s = (x + y) \cdot \frac{tileH}{4}$) with diamond tiles and wall height extrusion.
+* **Entities:** Rendered as **2D billboard sprites** anchored to the center of each isometric tile coordinate.
+* **Belief Layer:** Unverified believed tiles shimmer dynamically with alpha oscillations; verified tiles are drawn solid.
 
 ---
 
