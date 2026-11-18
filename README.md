@@ -78,49 +78,48 @@ Viscera/
 ├── plan.md                                    # Detailed task & attribute/method allocation plan
 ├── README.md                                  # Project overview and setup guide
 ├── Viscera_Hollow_Hosts_Proposal.pdf          # Full formal project proposal specification
+├── resources/                                 # Game assets (downloaded from Drive, gitignored)
 └── src/
-    └── main/
+    ├── main/
+    │   └── java/
+    │       └── com/viscera/
+    │           ├── api/                       # REST Server, Javalin Controllers & DTOs
+    │           ├── client/                    # JavaFX Application, 2.5D Isometric Canvas, 2D Sprites, HUD & Screens
+    │           ├── dal/                       # Plain JDBC Data Access Layer, HikariCP & Migrations
+    │           ├── engine/                    # Pure Game Simulation Engine & Design Patterns
+    │           │   ├── belief/
+    │           │   ├── generation/
+    │           │   ├── model/
+    │           │   ├── pattern/
+    │           │   │   ├── builder/
+    │           │   │   ├── command/
+    │           │   │   ├── decorator/
+    │           │   │   ├── factory/
+    │           │   │   ├── observer/
+    │           │   │   ├── state/
+    │           │   │   ├── strategy/
+    │           │   │   └── template/
+    │           │   ├── scoring/
+    │           │   └── turn/
+    │           ├── exception/                 # Strongly typed custom exceptions
+    │           ├── orm/                       # Hibernate 6 Entities & JPA Repositories
+    │           ├── service/                   # Core Business Services interfaces & implementations
+    │           └── snapshot/                  # Binary save/resume snapshots & ObjectInputFilter
+    └── test/
         └── java/
-            └── com/viscera/
-                ├── api/                       # REST Server, Javalin Controllers & DTOs
-                │   ├── controller/
-                │   ├── dto/
-                │   └── server/
-                ├── client/                    # JavaFX Application, 2.5D Isometric Canvas, 2D Sprites, HUD & Screens
-                │   ├── api/
-                │   └── ui/
-                │       ├── component/
-                │       ├── input/
-                │       ├── render/
-                │       ├── screen/
-                │       └── state/
-                ├── dal/                       # Plain JDBC Data Access Layer, HikariCP & Migrations
-                │   ├── connection/
-                │   ├── dao/
-                │   └── migration/
-                ├── engine/                    # Pure Game Simulation Engine & Design Patterns
-                │   ├── belief/
-                │   ├── generation/
-                │   ├── model/
-                │   ├── pattern/
-                │   │   ├── builder/
-                │   │   ├── command/
-                │   │   ├── decorator/
-                │   │   ├── factory/
-                │   │   ├── observer/
-                │   │   ├── state/
-                │   │   ├── strategy/
-                │   │   └── template/
-                │   ├── scoring/
-                │   └── turn/
-                ├── exception/                 # Strongly typed custom exceptions
-                ├── orm/                       # Hibernate 6 Entities & JPA Repositories
-                │   ├── config/
-                │   ├── entity/
-                │   └── repository/
-                ├── service/                   # Core Business Services interfaces & implementations
-                └── snapshot/                  # Binary save/resume snapshots & ObjectInputFilter
+            └── com/viscera/                   # JUnit 5 & Mockito tests (Business Layer only)
+                ├── engine/                    # Core Game Engine & Simulation tests
+                └── service/                   # Business Services tests (Mockito for mock data)
 ```
+
+---
+
+## 📦 Game Resources & Assets (Google Drive)
+
+All visual and audio assets (sprites, isometric tilesets, textures, audio) are hosted externally and are **never committed to Git**:
+
+* 📥 **Resource Download:** [Download Assets from Google Drive](https://drive.google.com/file/d/1U09mkOLSNE4HzfgZOAB-xaffeJI0qS_C/view?usp=sharing)
+* **Setup Instructions:** Download the archive from the link above and extract its contents into the `resources/` folder (or `src/main/resources/`) at the root of the project. This folder is ignored in `.gitignore`.
 
 ---
 
@@ -128,23 +127,19 @@ Viscera/
 
 - **Java Version:** OpenJDK 21 (LTS) or higher
 - **Build Tool:** Apache Maven 3.9+
-- **Quality Gates:**
-  - **JaCoCo Coverage:** $\ge 80\%$ line coverage and $\ge 70\%$ branch coverage for `com.viscera.engine.*`, `com.viscera.service.*`, and `com.viscera.snapshot.*`.
-  - **Doclint:** Clean JavaDoc on all public classes, methods, and constructors with doclint enabled (`doclint=all`).
+- **Testing Framework:** **JUnit 5** with **Mockito** for mock data and dependency isolation.
+- **Testing Scope:** Testing is strictly focused on the **Business Layer (BL)** (`com.viscera.engine.*` and `com.viscera.service.*`) to verify deterministic generation, belief map lie detection, and turn mechanics without requiring live databases.
 
 ### Common Commands:
 ```bash
 # Compile the project
 mvn clean compile
 
-# Run JUnit 5 test suite
+# Run JUnit 5 test suite with Mockito
 mvn test
 
-# Run tests, build JaCoCo coverage reports, and verify quality gates
-mvn verify
-
-# Generate JavaDoc documentation
-mvn javadoc:javadoc
+# Package the application
+mvn clean package
 ```
 
 ---

@@ -1,2 +1,26 @@
 *.pdf
 plan.md
+
+# Game Resources & Assets (Never committed - hosted on Google Drive)
+resources/
+src/main/resources/
+assets/
+
+# Build outputs
+target/
+*.class
+
+# IDE configurations
+.idea/
+*.iml
+.vscode/
+.settings/
+.project/
+.classpath
+
+# SQLite runtime artifacts & logs
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.log
