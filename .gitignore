@@ -1,2 +1,26 @@
+# Documentation & Proposals
 *.pdf
 plan.md
+
+# Maven build output
+target/
+
+# SQLite databases & temp files (GDD §12.1)
+*.db
+*.db-wal
+*.db-shm
+
+# IDE & Editor artifacts
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+
+# Logs
+*.log
+
+# OS generated files
+Thumbs.db
+.DS_Store
