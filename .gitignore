@@ -28,5 +28,7 @@ Thumbs.db
 # Large External Binary Assets (GDD assets downloaded via Google Drive)
 src/main/resources/*
 !src/main/resources/.gitkeep
-resources/
+!src/main/resources/db/
+!src/main/resources/db/**
+/resources/
 assets/
