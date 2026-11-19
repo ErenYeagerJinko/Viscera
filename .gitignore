@@ -24,3 +24,9 @@ target/
 # OS generated files
 Thumbs.db
 .DS_Store
+
+# Large External Binary Assets (GDD assets downloaded via Google Drive)
+src/main/resources/*
+!src/main/resources/.gitkeep
+resources/
+assets/
