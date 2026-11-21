@@ -27,7 +27,7 @@ public class JpaTransactionManager {
      */
     public void executeInTransaction(Consumer<Session> action) throws DatabaseException {
         Objects.requireNonNull(action, "action must not be null");
-        executeInTransaction(session -> {
+        executeInTransactionWithResult(session -> {
             action.accept(session);
             return null;
         });
@@ -41,7 +41,7 @@ public class JpaTransactionManager {
      * @return callback evaluation result
      * @throws DatabaseException if the transaction fails, rolling back all modifications
      */
-    public <T> T executeInTransaction(Function<Session, T> action) throws DatabaseException {
+    public <T> T executeInTransactionWithResult(Function<Session, T> action) throws DatabaseException {
         Objects.requireNonNull(action, "action must not be null");
 
         Session session = null;
@@ -87,9 +87,6 @@ public class JpaTransactionManager {
      */
     public void executeWorkInTransaction(Work work) throws DatabaseException {
         Objects.requireNonNull(work, "work must not be null");
-        executeInTransaction(session -> {
-            session.doWork(work);
-            return null;
-        });
+        executeInTransaction(session -> session.doWork(work));
     }
 }

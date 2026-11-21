@@ -5,6 +5,8 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.io.Serializable;
 import java.util.Objects;
@@ -29,6 +31,7 @@ public class SaveGameEntity implements Serializable {
     private String playerId;
 
     @Lob
+    @JdbcTypeCode(SqlTypes.VARBINARY)
     @Column(name = "snapshot_bytes", nullable = false)
     private byte[] snapshotBytes;
 
