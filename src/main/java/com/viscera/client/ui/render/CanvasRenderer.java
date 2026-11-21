@@ -1,5 +1,21 @@
 package com.viscera.client.ui.render;
 
+import java.util.List;
+import javafx.scene.canvas.GraphicsContext;
+
+/** A floor projection with a cached terrain layer and replaceable visible actors. */
 public interface CanvasRenderer {
+    /** Updates the reported actors.
+     * @param actors actors and their announced attacks
+     */
+    void setActors(List<SpriteRenderer.Actor> actors);
+
+    /** Paints the viewport.
+     * @param gc destination canvas
+     * @param seconds elapsed animation time
+     * @param reducedMotion use static belief markers
+     * @param camera scroll offsets in projected pixels
+     */
+    void render(GraphicsContext gc, double seconds, boolean reducedMotion, Camera2D camera);
 }
 
