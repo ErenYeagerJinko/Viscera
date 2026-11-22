@@ -32,6 +32,8 @@ public enum GameArt {
     HUNTER("characters/enemies/hunter/idle/idle_00", 18, 30, 97, 90),
     /** Warden at rest. */
     WARDEN("characters/enemies/warden/idle/idle_00", 17, 24, 90, 89),
+    /** A single damage burst from the team's effects pack. */
+    HIT("effects/damage/damage_01"),
     /** Verified stone floor. */
     FLOOR("environment/tiles/floor/floor_01"),
     /** Brick wall. */
