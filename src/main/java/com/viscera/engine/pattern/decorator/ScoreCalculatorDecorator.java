@@ -2,6 +2,31 @@ package com.viscera.engine.pattern.decorator;
 
 import com.viscera.engine.scoring.ScoreCalculator;
 
-public abstract class ScoreCalculatorDecorator implements ScoreCalculator {
-}
+import java.io.Serial;
+import java.io.Serializable;
+import java.util.Objects;
 
+/**
+ * Abstract decorator base class for wrapping a ScoreCalculator component.
+ * Forwards baseline floor score calculations to the wrapped calculator,
+ * enabling dynamic score modifiers (relic multipliers, mutators) via the GoF Decorator pattern.
+ */
+public abstract class ScoreCalculatorDecorator implements ScoreCalculator, Serializable {
+    @Serial
+    private static final long serialVersionUID = 1L;
+
+    protected final ScoreCalculator wrapped;
+
+    public ScoreCalculatorDecorator(ScoreCalculator wrapped) {
+        this.wrapped = Objects.requireNonNull(wrapped, "wrapped ScoreCalculator must not be null");
+    }
+
+    public ScoreCalculator getWrapped() {
+        return wrapped;
+    }
+
+    @Override
+    public int calculateFloorScore(int hostLifeRemaining, int turnsTaken, int parTurns, int liesCaught) {
+        return wrapped.calculateFloorScore(hostLifeRemaining, turnsTaken, parTurns, liesCaught);
+    }
+}
