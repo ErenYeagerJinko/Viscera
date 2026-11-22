@@ -22,7 +22,7 @@ import com.viscera.client.ui.render.GameArt;
 import com.viscera.client.ui.render.SpriteRenderer.Actor;
 import com.viscera.client.ui.render.SpriteRenderer.Step;
 import com.viscera.client.ui.render.SpriteRenderer.Target;
-import com.viscera.client.ui.render.TopDownRenderer;
+import com.viscera.client.ui.render.CanvasRenderer;
 import com.viscera.client.ui.render.TopDownRenderer.Cell;
 import javafx.animation.AnimationTimer;
 import javafx.geometry.Insets;
@@ -58,7 +58,6 @@ public final class GamePlayScreen implements Screen {
     /** Pause between the end of a floor and the relic choice, so the last move can be seen. */
     public static final Duration END_DELAY = Duration.millis(900);
 
-    private static final int TILE = TopDownRenderer.TILE_SIZE;
 
     private final BorderPane root = new BorderPane();
     private final Button back = new Button("Main menu");
@@ -80,7 +79,8 @@ public final class GamePlayScreen implements Screen {
     private boolean paused;
 
     private QuickPlayRun run;
-    private TopDownRenderer renderer;
+    private CanvasRenderer renderer;
+    private MapView view;
     private Camera2D camera;
     private Canvas canvas;
     private GameHud hud;
@@ -134,8 +134,10 @@ public final class GamePlayScreen implements Screen {
 
     private void buildRun(ScreenManager screens) {
         run = new QuickPlayRun();
+        // the view is chosen when the run starts; changing it in Settings applies to the next run
+        view = MapView.of(settings.isometricView(), QuickPlayFixture.WIDTH, QuickPlayFixture.HEIGHT);
         renderer = newRenderer(run.beliefCells());
-        camera = new Camera2D(QuickPlayFixture.WIDTH * TILE, QuickPlayFixture.HEIGHT * TILE, 0, 0);
+        camera = new Camera2D(view.pixelWidth(), view.pixelHeight(), 0, 0);
         canvas = new Canvas();
         canvas.setManaged(false);
         Pane viewport = new Pane(canvas);
@@ -227,8 +229,9 @@ public final class GamePlayScreen implements Screen {
         if (paused || run == null || showingTrueMap) {
             return;
         }
-        int tileX = (int) Math.floor((event.getX() + camera.x()) / TILE);
-        int tileY = (int) Math.floor((event.getY() + camera.y()) / TILE);
+        int[] tile = view.tileAt(event.getX() + Math.round(camera.x()), event.getY() + Math.round(camera.y()));
+        int tileX = tile[0];
+        int tileY = tile[1];
         mapper.fromTileClick(tileX, tileY, run.inputContext()).ifPresent(this::play);
     }
 
@@ -331,14 +334,14 @@ public final class GamePlayScreen implements Screen {
             return;
         }
         camera.resize(canvas.getWidth(), canvas.getHeight());
-        camera.centerOn((run.playerX() + 0.5) * TILE, (run.playerY() + 0.5) * TILE);
+        camera.centerOn(view.centerX(run.playerX(), run.playerY()), view.centerY(run.playerX(), run.playerY()));
         if (instant) {
             camera.update(true);
         }
     }
 
-    private static TopDownRenderer newRenderer(List<Cell> cells) {
-        return new TopDownRenderer(QuickPlayFixture.WIDTH, QuickPlayFixture.HEIGHT, cells);
+    private CanvasRenderer newRenderer(List<Cell> cells) {
+        return view.renderer(cells);
     }
 
     // -------------------------------------------------------------- pause

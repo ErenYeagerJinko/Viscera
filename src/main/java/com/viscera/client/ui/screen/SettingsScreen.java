@@ -44,6 +44,7 @@ public final class SettingsScreen implements Screen {
     private final Label effectsValue = new Label();
     private final CheckBox reducedMotion = new CheckBox("Reduced motion (no shimmer pulse, sliding, shaking or flashes)");
     private final CheckBox highContrast = new CheckBox("High contrast (white and yellow outlines on black)");
+    private final CheckBox isometric = new CheckBox("Isometric map (top-down is the default; applies to the next run)");
     private final Map<GameAction, Label> keyLabels = new EnumMap<>(GameAction.class);
     private final Label status = new Label();
     private final Button back = new Button("Back");
@@ -78,6 +79,7 @@ public final class SettingsScreen implements Screen {
         audio.addRow(1, new Label("Effects volume"), effects, effectsValue);
 
         reducedMotion.setOnAction(e -> settings.setReducedMotion(reducedMotion.isSelected()));
+        isometric.setOnAction(e -> settings.setIsometricView(isometric.isSelected()));
         highContrast.setOnAction(e -> {
             settings.setHighContrast(highContrast.isSelected());
             if (root.getScene() != null) {
@@ -122,6 +124,7 @@ public final class SettingsScreen implements Screen {
         content.setMaxWidth(820);
         content.getChildren().addAll(heading,
                 section("Audio"), audio,
+                section("Display"), isometric,
                 section("Accessibility"), reducedMotion, highContrast,
                 section("Controls"), controls, fixedKeys,
                 actions, status);
@@ -217,6 +220,7 @@ public final class SettingsScreen implements Screen {
         effectsValue.setText(percent(effects.getValue()));
         reducedMotion.setSelected(settings.reducedMotion());
         highContrast.setSelected(settings.highContrast());
+        isometric.setSelected(settings.isometricView());
         keyLabels.forEach((action, label) -> label.setText(settings.keys().describe(action)));
     }
 

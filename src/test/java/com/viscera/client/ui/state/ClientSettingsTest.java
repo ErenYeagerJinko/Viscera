@@ -41,6 +41,7 @@ class ClientSettingsTest {
         s.setMasterVolume(0.25);
         s.setReducedMotion(true);
         s.setHighContrast(true);
+        s.setIsometricView(true);
         s.keys().rebind(GameAction.ATTACK, 0, KeyCode.J);
         StringWriter file = new StringWriter();
 
@@ -51,6 +52,7 @@ class ClientSettingsTest {
         assertEquals(0.25, result.settings().masterVolume());
         assertTrue(result.settings().reducedMotion());
         assertTrue(result.settings().highContrast());
+        assertTrue(result.settings().isometricView());
         assertEquals(List.of(KeyCode.J), result.settings().keys().keysFor(GameAction.ATTACK));
     }
 

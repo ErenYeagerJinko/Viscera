@@ -25,6 +25,7 @@ public final class ClientSettings {
     private static final String SFX = "audio.effects";
     private static final String REDUCED_MOTION = "access.reducedMotion";
     private static final String HIGH_CONTRAST = "access.highContrast";
+    private static final String ISOMETRIC = "view.isometric";
     private static final String KEY_PREFIX = "key.";
     private static final ClientSettings SHARED = new ClientSettings();
 
@@ -32,6 +33,7 @@ public final class ClientSettings {
     private double sfxVolume = DEFAULT_VOLUME;
     private boolean reducedMotion;
     private boolean highContrast;
+    private boolean isometricView;
     private final KeyBindingConfig keys = KeyBindingConfig.defaults();
 
     /**
@@ -123,6 +125,24 @@ public final class ClientSettings {
     }
 
     /**
+     * Whether the map is drawn in the isometric view instead of top-down (the default).
+     *
+     * @return true for isometric
+     */
+    public boolean isometricView() {
+        return isometricView;
+    }
+
+    /**
+     * Chooses the map view. Takes effect the next time a run starts.
+     *
+     * @param on true for isometric, false for top-down
+     */
+    public void setIsometricView(boolean on) {
+        isometricView = on;
+    }
+
+    /**
      * The key bindings. Changes to the returned object take effect straight away.
      *
      * @return the bindings
@@ -139,6 +159,7 @@ public final class ClientSettings {
         sfxVolume = DEFAULT_VOLUME;
         reducedMotion = false;
         highContrast = false;
+        isometricView = false;
         keys.resetToDefaults();
     }
 
@@ -152,6 +173,7 @@ public final class ClientSettings {
         sfxVolume = other.sfxVolume;
         reducedMotion = other.reducedMotion;
         highContrast = other.highContrast;
+        isometricView = other.isometricView;
         // copy into the existing object so the game's input mapper keeps working with it
         keys.copyFrom(other.keys);
     }
@@ -168,6 +190,7 @@ public final class ClientSettings {
         p.setProperty(SFX, String.valueOf(sfxVolume));
         p.setProperty(REDUCED_MOTION, String.valueOf(reducedMotion));
         p.setProperty(HIGH_CONTRAST, String.valueOf(highContrast));
+        p.setProperty(ISOMETRIC, String.valueOf(isometricView));
         keys.toMap().forEach((action, keyNames) -> p.setProperty(KEY_PREFIX + action, keyNames));
         p.store(out, "Viscera settings");
     }
@@ -208,6 +231,7 @@ public final class ClientSettings {
         s.sfxVolume = readVolume(p, SFX, "Effects volume", warnings);
         s.reducedMotion = readFlag(p, REDUCED_MOTION, "Reduced motion", warnings);
         s.highContrast = readFlag(p, HIGH_CONTRAST, "High contrast", warnings);
+        s.isometricView = readFlag(p, ISOMETRIC, "Isometric view", warnings);
         Map<String, String> keyMap = new LinkedHashMap<>();
         for (String name : p.stringPropertyNames()) {
             if (name.startsWith(KEY_PREFIX)) {
