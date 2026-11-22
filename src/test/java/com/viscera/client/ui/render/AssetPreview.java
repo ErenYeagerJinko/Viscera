@@ -106,7 +106,8 @@ public final class AssetPreview {
         CheckBox highContrast = choice("High contrast", "contrast", contrast);
         CheckBox nativeSize = choice("32 px tiles", "native-size", false);
         StackPane map = new StackPane();
-        map.setMinSize(16 * LARGE_TILE, 9 * LARGE_TILE);
+        map.setMinSize(0, 0);
+        map.setPrefSize(16 * LARGE_TILE, 9 * LARGE_TILE);
         map.setStyle("-fx-background-color: #100e14; -fx-background-radius: 6;");
         VBox inspector = new VBox(9);
         inspector.setPrefWidth(216);
@@ -133,8 +134,10 @@ public final class AssetPreview {
                     case 1 -> enemy + " targets " + host + ".";
                     default -> enemy + " strikes " + host + ".";
                 });
+                int tileSize = nativeSize.isSelected() ? NATIVE_TILE
+                        : Math.max(NATIVE_TILE, Math.min(LARGE_TILE, (int) (map.getWidth() / 16)));
                 map.getChildren().setAll(PreviewMap.draw(images, selected, encounterHost, encounterEnemy,
-                        highContrast.isSelected(), nativeSize.isSelected() ? NATIVE_TILE : LARGE_TILE, phase, this::select));
+                        highContrast.isSelected(), tileSize, phase, this::select));
             }
 
             void renderInspector() {
@@ -180,6 +183,7 @@ public final class AssetPreview {
         impact.setOnAction(e -> review.showPhase(2, impact));
         highContrast.selectedProperty().addListener((obs, before, after) -> review.render());
         nativeSize.selectedProperty().addListener((obs, before, after) -> review.renderMap());
+        map.widthProperty().addListener(obs -> review.renderMap());
         review.render();
 
         HBox toolbar = new HBox(16, matchup, spacer(), nativeSize, highContrast);
