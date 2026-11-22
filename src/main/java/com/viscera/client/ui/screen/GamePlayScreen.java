@@ -1,5 +1,366 @@
 package com.viscera.client.ui.screen;
 
-public class GamePlayScreen implements Screen {
-}
+import com.viscera.client.ui.component.BeliefOverlay;
+import com.viscera.client.ui.component.GameHud;
+import com.viscera.client.ui.component.MessageLogView;
+import com.viscera.client.ui.component.VirtualDpad;
+import com.viscera.client.ui.input.GameAction;
+import com.viscera.client.ui.input.InputMapper;
+import com.viscera.client.ui.input.KeyBindingConfig;
+import com.viscera.client.ui.input.PlayerIntent;
+import com.viscera.client.ui.render.Camera2D;
+import com.viscera.client.ui.render.GameArt;
+import com.viscera.client.ui.render.SpriteRenderer.Actor;
+import com.viscera.client.ui.render.SpriteRenderer.Step;
+import com.viscera.client.ui.render.SpriteRenderer.Target;
+import com.viscera.client.ui.render.TopDownRenderer;
+import com.viscera.client.ui.render.TopDownRenderer.Cell;
+import javafx.animation.AnimationTimer;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Parent;
+import javafx.scene.canvas.Canvas;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Quick Play screen. Until the client is connected to the server it plays a
+ * local mock run ({@link QuickPlayRun}). Keyboard, map clicks, the D-pad and
+ * the HUD buttons all go through the same {@link InputMapper}.
+ */
+public final class GamePlayScreen implements Screen {
+
+    /** Seconds the true map stays visible after a recall (GDD). */
+    public static final int RECALL_SECONDS = 2;
+
+    private static final int TILE = TopDownRenderer.TILE_SIZE;
+
+    private final BorderPane root = new BorderPane();
+    private final Button back = new Button("Main menu");
+    private final Button pauseButton = new Button("Pause");
+    private final Button resumeButton = new Button("Resume");
+    private final StackPane pauseLayer = new StackPane();
+    private final Region pauseShade = new Region();
+    private final Label heading = new Label();
+    private final KeyBindingConfig bindings = KeyBindingConfig.defaults();
+    private final InputMapper mapper = new InputMapper(bindings);
+    private final boolean reducedMotion = false; // comes from the profile settings once BAB-09 is done
+
+    private VBox pauseCard;
+    private AnimationTimer animation;
+    private boolean paused;
+
+    private QuickPlayRun run;
+    private TopDownRenderer renderer;
+    private Camera2D camera;
+    private Canvas canvas;
+    private GameHud hud;
+    private MessageLogView log;
+    private BeliefOverlay overlay;
+    private VirtualDpad dpad;
+    private boolean showingTrueMap;
+    private double clock;
+    private double playerHitAt = Double.NEGATIVE_INFINITY;
+    private double crawlerHitAt = Double.NEGATIVE_INFINITY;
+
+    /** Builds a new guest run screen.
+     * @param screens navigation manager
+     */
+    public GamePlayScreen(ScreenManager screens) {
+        root.setPadding(new Insets(16));
+        back.setOnAction(event -> screens.back());
+        pauseButton.setOnAction(event -> pause());
+        heading.setText("Floor 1   ·   Section 1 / 4");
+        heading.getStyleClass().add("subtitle");
+        Region space = new Region();
+        HBox.setHgrow(space, Priority.ALWAYS);
+        HBox header = new HBox(14, heading, space, new Label("Guest run"), pauseButton, back);
+        header.setAlignment(Pos.CENTER_LEFT);
+        header.setPadding(new Insets(0, 0, 12, 0));
+        root.setTop(header);
+        root.addEventFilter(KeyEvent.KEY_PRESSED, event -> onKey(event, screens));
+        try {
+            buildRun(screens);
+        } catch (IllegalStateException ex) {
+            pauseButton.setDisable(true);
+            Label error = new Label("⚠ " + ex.getMessage());
+            error.setWrapText(true);
+            error.getStyleClass().add("error");
+            root.setCenter(error);
+        }
+    }
+
+    private void buildRun(ScreenManager screens) {
+        run = new QuickPlayRun();
+        renderer = newRenderer(run.beliefCells());
+        camera = new Camera2D(QuickPlayFixture.WIDTH * TILE, QuickPlayFixture.HEIGHT * TILE, 0, 0);
+        canvas = new Canvas();
+        canvas.setManaged(false);
+        Pane viewport = new Pane(canvas);
+        canvas.widthProperty().bind(viewport.widthProperty());
+        canvas.heightProperty().bind(viewport.heightProperty());
+        viewport.widthProperty().addListener(obs -> recentre(true));
+        viewport.heightProperty().addListener(obs -> recentre(true));
+        canvas.addEventHandler(MouseEvent.MOUSE_CLICKED, this::onMapClick);
+
+        overlay = new BeliefOverlay();
+        pauseLayer.getChildren().addAll(viewport, overlay);
+        pauseLayer.setAccessibleText("Pause menu");
+        pauseShade.setStyle("-fx-background-color: rgba(11, 10, 15, 0.82);");
+        pauseShade.setVisible(false);
+        pauseShade.setManaged(false);
+        pauseLayer.getChildren().add(pauseShade);
+        pauseCard = createPauseCard(screens);
+        pauseCard.setVisible(false);
+        pauseCard.setManaged(false);
+        pauseLayer.getChildren().add(pauseCard);
+        StackPane.setAlignment(pauseCard, Pos.CENTER);
+        root.setCenter(pauseLayer);
+
+        hud = new GameHud(bindings, this::onAction);
+        dpad = new VirtualDpad(this::onAction);
+        VBox side = new VBox(12, hud, dpad);
+        side.setPrefWidth(230);
+        root.setRight(side);
+
+        log = new MessageLogView(List.of(
+                "Floor 1 entered. You possess the Guard.",
+                "Section preview ended. Unverified terrain shimmers."));
+        VBox logBox = new VBox(5, new Label("Message log"), log);
+        logBox.setPadding(new Insets(12, 0, 0, 0));
+        root.setBottom(logBox);
+
+        refreshView(null);
+        animation = new AnimationTimer() {
+            @Override
+            public void handle(long now) {
+                clock = now / 1e9;
+                camera.update(reducedMotion);
+                renderer.render(canvas.getGraphicsContext2D(), clock, reducedMotion, camera);
+            }
+        };
+    }
+
+    // -------------------------------------------------------------- input
+
+    private void onKey(KeyEvent event, ScreenManager screens) {
+        if (event.getCode() == KeyCode.ESCAPE) {
+            if (pauseCard == null) {
+                screens.back();
+            } else if (paused) {
+                resume();
+            } else {
+                pause();
+            }
+            event.consume();
+            return;
+        }
+        if (paused || run == null) {
+            return;
+        }
+        Optional<GameAction> action = bindings.actionFor(event.getCode());
+        if (action.isPresent()) {
+            event.consume();
+            onAction(action.get());
+        }
+    }
+
+    private void onAction(GameAction action) {
+        if (paused || run == null) {
+            return;
+        }
+        Optional<PlayerIntent> intent = mapper.fromAction(action, run.inputContext());
+        if (intent.isEmpty()) {
+            log.add(switch (action) {
+                case ATTACK -> "No enemy in range.";
+                case ABILITY -> run.hostless() ? "You need a host to use abilities." : "Your ability isn't ready.";
+                default -> "You can't do that right now.";
+            });
+            return;
+        }
+        play(intent.get());
+    }
+
+    private void onMapClick(MouseEvent event) {
+        if (paused || run == null || showingTrueMap) {
+            return;
+        }
+        int tileX = (int) Math.floor((event.getX() + camera.x()) / TILE);
+        int tileY = (int) Math.floor((event.getY() + camera.y()) / TILE);
+        mapper.fromTileClick(tileX, tileY, run.inputContext()).ifPresent(this::play);
+    }
+
+    private void play(PlayerIntent intent) {
+        if (showingTrueMap) {
+            return; // like the server, ignore gameplay input while the true map is shown
+        }
+        QuickPlayRun.Outcome outcome = run.apply(intent);
+        outcome.messages().forEach(log::add);
+        if (outcome.playerHit()) {
+            playerHitAt = clock;
+        }
+        if (outcome.crawlerHit()) {
+            crawlerHitAt = clock;
+        }
+        refreshView(outcome);
+        if (outcome.lieCaught()) {
+            overlay.showLieCaught(run.hostless() ? QuickPlayRun.LIES_TO_EJECT : run.lies(),
+                    QuickPlayRun.LIES_TO_EJECT, reducedMotion);
+        }
+        if (outcome.recall()) {
+            showingTrueMap = true;
+            renderer = newRenderer(run.trueCells());
+            renderer.setActors(actors(false));
+            overlay.showTrueMap("Recall", RECALL_SECONDS, () -> {
+                showingTrueMap = false;
+                renderer = newRenderer(run.beliefCells());
+                renderer.setActors(actors(false));
+            });
+        }
+        if (run.floorComplete()) {
+            overlay.showSticky("Floor cleared! Press Esc, then Main menu.");
+        } else if (run.gameOver()) {
+            overlay.showSticky("⚠ Run over. Press Esc, then Main menu.");
+        }
+    }
+
+    // -------------------------------------------------------------- view
+
+    private void refreshView(QuickPlayRun.Outcome outcome) {
+        if (outcome != null && outcome.terrainChanged() && !showingTrueMap) {
+            renderer = newRenderer(run.beliefCells());
+        }
+        renderer.setActors(actors(outcome != null && outcome.turnTaken()));
+        recentre(false);
+        int crawlerHp = run.crawlerHp();
+        hud.update(new GameHud.Snapshot(run.hostName(), run.life(), run.maxLife(), run.hostless(), run.trust(),
+                run.turn(), run.par(), run.recalls(), run.lies(), QuickPlayRun.LIES_TO_EJECT, run.ejectUnlocked(),
+                run.abilityName(), run.cooldown(), crawlerHp > 0 ? "Crawler" : null, crawlerHp,
+                QuickPlayRun.CRAWLER_HP));
+        canvas.setAccessibleText("You are the " + run.hostName() + ". Shimmering tiles are unverified.");
+    }
+
+    private List<Actor> actors(boolean animateMoves) {
+        List<Actor> list = new ArrayList<>();
+        for (QuickPlayRun.ActorState a : run.actors()) {
+            List<Target> targets = a.targetX() >= 0 ? List.of(new Target(a.targetX(), a.targetY())) : List.of();
+            double hitAt = a.isPlayer() ? playerHitAt : a.art() == GameArt.CRAWLER ? crawlerHitAt
+                    : Double.NEGATIVE_INFINITY;
+            Step step = animateMoves && a.moved() ? new Step(a.fromX(), a.fromY(), clock) : null;
+            list.add(new Actor(a.art(), a.x(), a.y(), targets, hitAt, step));
+        }
+        return list;
+    }
+
+    private void recentre(boolean instant) {
+        if (canvas == null || run == null) {
+            return;
+        }
+        camera.resize(canvas.getWidth(), canvas.getHeight());
+        camera.centerOn((run.playerX() + 0.5) * TILE, (run.playerY() + 0.5) * TILE);
+        if (instant) {
+            camera.update(true);
+        }
+    }
+
+    private static TopDownRenderer newRenderer(List<Cell> cells) {
+        return new TopDownRenderer(QuickPlayFixture.WIDTH, QuickPlayFixture.HEIGHT, cells);
+    }
+
+    // -------------------------------------------------------------- pause
+
+    private VBox createPauseCard(ScreenManager screens) {
+        Label title = new Label("Paused");
+        title.getStyleClass().add("subtitle");
+        Label saveHint = new Label("Saving is unavailable in this guest preview.");
+        saveHint.setWrapText(true);
+        resumeButton.setDefaultButton(true);
+        resumeButton.setOnAction(event -> resume());
+        Button saveButton = new Button("Save and quit");
+        saveButton.setDisable(true);
+        saveButton.setAccessibleHelp("Saving requires a connected profile run.");
+        Button menuButton = new Button("Main menu");
+        menuButton.setOnAction(event -> screens.back());
+        VBox card = new VBox(12, title, saveHint, resumeButton, saveButton, menuButton);
+        card.setAlignment(Pos.CENTER);
+        card.setPadding(new Insets(28));
+        card.setMaxWidth(360);
+        card.setStyle("-fx-background-color: #201923; -fx-border-color: #5a3c4f;"
+                + " -fx-border-width: 1px; -fx-background-radius: 6px; -fx-border-radius: 6px;");
+        card.setAccessibleText("Paused. Resume play, return to the main menu, or review save availability.");
+        return card;
+    }
+
+    private void pause() {
+        if (paused || pauseCard == null) {
+            return;
+        }
+        paused = true;
+        pauseShade.setManaged(true);
+        pauseShade.setVisible(true);
+        pauseCard.setManaged(true);
+        pauseCard.setVisible(true);
+        if (animation != null) {
+            animation.stop();
+        }
+        resumeButton.requestFocus();
+    }
+
+    private void resume() {
+        if (!paused) {
+            return;
+        }
+        paused = false;
+        pauseShade.setVisible(false);
+        pauseShade.setManaged(false);
+        pauseCard.setVisible(false);
+        pauseCard.setManaged(false);
+        root.requestFocus();
+        if (animation != null) {
+            animation.start();
+        }
+    }
+
+    @Override
+    public Parent root() {
+        return root;
+    }
+
+    @Override
+    public String title() {
+        return "Viscera | Quick Play";
+    }
+
+    @Override
+    public void onShow() {
+        // keep focus off the buttons so Space and arrows drive the game
+        root.requestFocus();
+        if (!paused && animation != null) {
+            animation.start();
+        }
+    }
+
+    @Override
+    public void onHide() {
+        if (animation != null) {
+            animation.stop();
+        }
+        if (overlay != null) {
+            overlay.hide();
+        }
+    }
+}
