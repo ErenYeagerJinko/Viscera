@@ -74,9 +74,9 @@ public class MoveCommand implements Command {
         Position targetPos = currentPos.add(direction);
         Entity activePlayerEntity = parasite.isHostless() ? parasite : parasite.getCurrentHost();
 
-        // Check for entity interactions on target tile
+        // Check for entity interactions on target tile (excluding passable hazards)
         Optional<Entity> occupant = board.getEntityAt(targetPos);
-        if (occupant.isPresent()) {
+        if (occupant.isPresent() && !(occupant.get() instanceof Hazard)) {
             Entity entity = occupant.get();
 
             // 1. Unpossessed host encounter while hostless -> POSSESS

@@ -44,14 +44,13 @@ public abstract class GameEvent implements Serializable {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         GameEvent gameEvent = (GameEvent) o;
-        return timestamp == gameEvent.timestamp &&
-                Objects.equals(eventType, gameEvent.eventType) &&
+        return Objects.equals(eventType, gameEvent.eventType) &&
                 Objects.equals(description, gameEvent.description);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(eventType, description, timestamp);
+        return Objects.hash(eventType, description);
     }
 
     @Override
