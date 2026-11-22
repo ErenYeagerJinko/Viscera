@@ -5,6 +5,7 @@ import com.viscera.client.ui.component.GameHud;
 import com.viscera.client.ui.component.MessageLogView;
 import com.viscera.client.ui.component.RelicChoiceDialog;
 import com.viscera.client.ui.input.SeedParser;
+import com.viscera.client.ui.state.ClientSettings;
 import com.viscera.client.ui.state.RunRecords;
 import com.viscera.client.ui.state.RunRecords.FloorResult;
 import com.viscera.client.ui.state.RunRecords.Relic;
@@ -66,9 +67,9 @@ public final class GamePlayScreen implements Screen {
     private final StackPane pauseLayer = new StackPane();
     private final Region pauseShade = new Region();
     private final Label heading = new Label();
-    private final KeyBindingConfig bindings = KeyBindingConfig.defaults();
+    private final ClientSettings settings = ClientSettings.shared();
+    private final KeyBindingConfig bindings = settings.keys();
     private final InputMapper mapper = new InputMapper(bindings);
-    private final boolean reducedMotion = false; // comes from the profile settings once BAB-09 is done
     private final ScreenManager screens;
     private final String player;
     private final long seed;
@@ -176,8 +177,8 @@ public final class GamePlayScreen implements Screen {
             @Override
             public void handle(long now) {
                 clock = now / 1e9;
-                camera.update(reducedMotion);
-                renderer.render(canvas.getGraphicsContext2D(), clock, reducedMotion, camera);
+                camera.update(settings.reducedMotion());
+                renderer.render(canvas.getGraphicsContext2D(), clock, settings.reducedMotion(), camera);
             }
         };
     }
@@ -246,7 +247,7 @@ public final class GamePlayScreen implements Screen {
         refreshView(outcome);
         if (outcome.lieCaught()) {
             overlay.showLieCaught(run.hostless() ? QuickPlayRun.LIES_TO_EJECT : run.lies(),
-                    QuickPlayRun.LIES_TO_EJECT, reducedMotion);
+                    QuickPlayRun.LIES_TO_EJECT, settings.reducedMotion());
         }
         if (outcome.recall()) {
             showingTrueMap = true;

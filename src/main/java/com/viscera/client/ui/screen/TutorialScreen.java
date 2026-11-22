@@ -1,7 +1,7 @@
 package com.viscera.client.ui.screen;
 
 import com.viscera.client.ui.Theme;
-import com.viscera.client.ui.input.KeyBindingConfig;
+import com.viscera.client.ui.state.ClientSettings;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
@@ -39,7 +39,7 @@ public final class TutorialScreen implements Screen {
      */
     public TutorialScreen(ScreenManager screens) {
         this.screens = screens;
-        this.pages = TutorialPages.pages(KeyBindingConfig.defaults());
+        this.pages = TutorialPages.pages(ClientSettings.shared().keys());
 
         Label heading = new Label("How to play");
         heading.getStyleClass().add(Theme.SUBTITLE_CLASS);

@@ -68,6 +68,17 @@ public class KeyBindingConfig implements Serializable {
     }
 
     /**
+     * Replaces every binding with a copy of another config's bindings. Anyone
+     * holding this object sees the change straight away.
+     *
+     * @param other bindings to copy
+     */
+    public void copyFrom(KeyBindingConfig other) {
+        bindings.clear();
+        other.bindings.forEach((action, keys) -> bindings.put(action, new ArrayList<>(keys)));
+    }
+
+    /**
      * Finds the action bound to a key.
      *
      * @param key the pressed key

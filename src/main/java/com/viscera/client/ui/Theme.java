@@ -116,6 +116,68 @@ public final class Theme {
     }
 
     /**
+     * Turns high-contrast mode on or off for a whole window.
+     *
+     * @param scene        the window's scene
+     * @param highContrast true to use the high-contrast look
+     */
+    public static void applyHighContrast(javafx.scene.Scene scene, boolean highContrast) {
+        String sheet = highContrastStylesheet();
+        scene.getStylesheets().remove(sheet);
+        if (highContrast) {
+            scene.getStylesheets().add(sheet);
+        }
+    }
+
+    /**
+     * The raw high-contrast CSS, mainly for tests.
+     *
+     * @return the stylesheet source
+     */
+    public static String highContrastCss() {
+        return HIGH_CONTRAST_CSS;
+    }
+
+    /**
+     * Extra stylesheet for high-contrast mode: white and yellow outlines on
+     * black. Add it on top of {@link #stylesheet()}.
+     *
+     * @return a {@code data:text/css} URL
+     */
+    public static String highContrastStylesheet() {
+        return "data:text/css;base64," + Base64.getEncoder()
+                .encodeToString(HIGH_CONTRAST_CSS.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static final String HIGH_CONTRAST_CSS = """
+            .root {
+                -fx-background-color: #000000;
+            }
+            .label, .check-box, .tab .tab-label {
+                -fx-text-fill: #FFFFFF;
+            }
+            .title, .subtitle {
+                -fx-text-fill: #FFFF00;
+            }
+            .button {
+                -fx-background-color: #000000;
+                -fx-text-fill: #FFFFFF;
+                -fx-border-color: #FFFFFF;
+                -fx-border-width: 2px;
+            }
+            .button:focused, .list-view:focused, .table-view:focused, .text-field:focused {
+                -fx-border-color: #FFFF00;
+                -fx-border-width: 4px;
+            }
+            .progress-bar > .bar {
+                -fx-background-color: #FFFF00;
+            }
+            .error {
+                -fx-text-fill: #FFFF00;
+            }
+            """;
+
+    /**
      * The raw CSS text, mainly for tests.
      *
      * @return the stylesheet source
