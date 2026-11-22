@@ -173,6 +173,45 @@ public final class RunRecords {
     }
 
     /**
+     * The finished runs shown by the leaderboard, best first. Starts with the
+     * sample runs; the admin screen can delete from it.
+     *
+     * @return the current runs
+     */
+    public static List<RunRecord> runs() {
+        List<RunRecord> sorted = new ArrayList<>(Live.RUNS);
+        sorted.sort(Comparator.comparingLong(RunRecord::score).reversed());
+        return List.copyOf(sorted);
+    }
+
+    /**
+     * Deletes one run record.
+     *
+     * @param run the run to delete
+     * @return true if it was there
+     */
+    public static boolean deleteRun(RunRecord run) {
+        return Live.RUNS.remove(run);
+    }
+
+    /**
+     * Deletes every run of a profile, for example when the profile is reset or deleted.
+     *
+     * @param profileName the profile's name
+     * @return how many runs were deleted
+     */
+    public static int deleteRunsOf(String profileName) {
+        int before = Live.RUNS.size();
+        Live.RUNS.removeIf(r -> r.profileName().equals(profileName));
+        return before - Live.RUNS.size();
+    }
+
+    // holder so the live list is only built when first used
+    private static final class Live {
+        static final List<RunRecord> RUNS = new java.util.concurrent.CopyOnWriteArrayList<>(sampleRuns());
+    }
+
+    /**
      * Sample per-host statistics.
      *
      * @return one entry per host

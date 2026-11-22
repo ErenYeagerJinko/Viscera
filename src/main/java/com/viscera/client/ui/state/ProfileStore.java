@@ -163,6 +163,21 @@ public final class ProfileStore {
     }
 
     /**
+     * Clears a profile's records (runs played, best score, saved run) but keeps the profile.
+     *
+     * @param id profile id
+     * @return true if the profile exists
+     */
+    public boolean resetRecords(String id) {
+        Profile p = profiles.get(id);
+        if (p == null) {
+            return false;
+        }
+        profiles.put(id, new Profile(id, p.name(), 0, 0, false));
+        return true;
+    }
+
+    /**
      * Marks a profile's saved run as used, after it is resumed.
      *
      * @param id profile id

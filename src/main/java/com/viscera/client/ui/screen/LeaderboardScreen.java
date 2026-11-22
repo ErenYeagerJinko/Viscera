@@ -44,7 +44,7 @@ public final class LeaderboardScreen implements Screen {
     public LeaderboardScreen(ScreenManager screens) {
         Label heading = new Label("Leaderboard");
         heading.getStyleClass().add(Theme.SUBTITLE_CLASS);
-        List<RunRecord> runs = RunRecords.sampleRuns();
+        List<RunRecord> runs = RunRecords.runs();
 
         TableView<RunRecord> top = runTable(true);
         top.getItems().setAll(runs.subList(0, Math.min(TOP_RUNS, runs.size())));
