@@ -45,4 +45,20 @@ public class BaseScoreCalculator implements ScoreCalculator, Serializable {
     public int calculateLiePenalty(int liesCaught) {
         return Math.max(0, liesCaught) * LIE_PENALTY_MULTIPLIER;
     }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        return o != null && getClass() == o.getClass();
+    }
+
+    @Override
+    public int hashCode() {
+        return getClass().hashCode();
+    }
+
+    @Override
+    public String toString() {
+        return "BaseScoreCalculator{}";
+    }
 }

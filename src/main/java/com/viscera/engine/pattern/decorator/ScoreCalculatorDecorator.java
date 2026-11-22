@@ -1,5 +1,6 @@
 package com.viscera.engine.pattern.decorator;
 
+import com.viscera.engine.scoring.BaseScoreCalculator;
 import com.viscera.engine.scoring.ScoreCalculator;
 
 import java.io.Serial;
@@ -17,6 +18,10 @@ public abstract class ScoreCalculatorDecorator implements ScoreCalculator, Seria
 
     protected final ScoreCalculator wrapped;
 
+    public ScoreCalculatorDecorator() {
+        this(new BaseScoreCalculator());
+    }
+
     public ScoreCalculatorDecorator(ScoreCalculator wrapped) {
         this.wrapped = Objects.requireNonNull(wrapped, "wrapped ScoreCalculator must not be null");
     }
@@ -28,5 +33,18 @@ public abstract class ScoreCalculatorDecorator implements ScoreCalculator, Seria
     @Override
     public int calculateFloorScore(int hostLifeRemaining, int turnsTaken, int parTurns, int liesCaught) {
         return wrapped.calculateFloorScore(hostLifeRemaining, turnsTaken, parTurns, liesCaught);
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        ScoreCalculatorDecorator that = (ScoreCalculatorDecorator) o;
+        return Objects.equals(wrapped, that.wrapped);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(wrapped);
     }
 }
