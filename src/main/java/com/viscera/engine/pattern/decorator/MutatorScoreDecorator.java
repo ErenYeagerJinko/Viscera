@@ -1,5 +1,6 @@
 package com.viscera.engine.pattern.decorator;
 
+import com.viscera.engine.scoring.BaseScoreCalculator;
 import com.viscera.engine.scoring.ScoreCalculator;
 
 import java.io.Serial;
@@ -18,6 +19,14 @@ public class MutatorScoreDecorator extends ScoreCalculatorDecorator {
     private final String mutatorName;
     private final double scoreMultiplier;
 
+    public MutatorScoreDecorator() {
+        this(new BaseScoreCalculator(), "Challenge Mutator", DEFAULT_MUTATOR_MULTIPLIER);
+    }
+
+    public MutatorScoreDecorator(String mutatorName, double scoreMultiplier) {
+        this(new BaseScoreCalculator(), mutatorName, scoreMultiplier);
+    }
+
     public MutatorScoreDecorator(ScoreCalculator wrapped) {
         this(wrapped, "Challenge Mutator", DEFAULT_MUTATOR_MULTIPLIER);
     }
@@ -28,15 +37,23 @@ public class MutatorScoreDecorator extends ScoreCalculatorDecorator {
 
     public MutatorScoreDecorator(ScoreCalculator wrapped, String mutatorName, double scoreMultiplier) {
         super(wrapped);
-        this.mutatorName = (mutatorName != null) ? mutatorName : "Unknown Mutator";
-        this.scoreMultiplier = Math.max(0.0, scoreMultiplier);
+        this.mutatorName = (mutatorName != null && !mutatorName.trim().isEmpty()) ? mutatorName.trim() : "Unknown Mutator";
+        this.scoreMultiplier = sanitizeMultiplier(scoreMultiplier);
+    }
+
+    private static double sanitizeMultiplier(double multiplier) {
+        if (!Double.isFinite(multiplier) || multiplier < 0.0) {
+            return 1.0;
+        }
+        return Math.min(100.0, multiplier);
     }
 
     @Override
     public int calculateFloorScore(int hostLifeRemaining, int turnsTaken, int parTurns, int liesCaught) {
         int baseScore = super.calculateFloorScore(hostLifeRemaining, turnsTaken, parTurns, liesCaught);
         long scaledScore = Math.round(baseScore * scoreMultiplier);
-        return (int) Math.max(0, scaledScore);
+        long clampedScore = Math.min((long) Integer.MAX_VALUE, Math.max(0L, scaledScore));
+        return (int) clampedScore;
     }
 
     public String getMutatorName() {

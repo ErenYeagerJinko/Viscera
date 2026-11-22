@@ -18,6 +18,15 @@ class MutatorScoreDecoratorTest {
     }
 
     @Test
+    @DisplayName("Should initialize cleanly with default fallback constructor")
+    void testDefaultConstructor() {
+        MutatorScoreDecorator decorator = new MutatorScoreDecorator();
+        assertNotNull(decorator.getWrapped());
+        assertEquals("Challenge Mutator", decorator.getMutatorName());
+        assertEquals(MutatorScoreDecorator.DEFAULT_MUTATOR_MULTIPLIER, decorator.getScoreMultiplier(), 0.001);
+    }
+
+    @Test
     @DisplayName("Should apply default +25% mutator multiplier to floor score")
     void testDefaultMutatorMultiplier() {
         MutatorScoreDecorator decorator = new MutatorScoreDecorator(baseCalculator);
@@ -46,10 +55,36 @@ class MutatorScoreDecoratorTest {
     }
 
     @Test
+    @DisplayName("Should sanitize NaN and Infinity multipliers to fallback defaults")
+    void testSanitizeMultiplierNaNAndInfinity() {
+        MutatorScoreDecorator nanDec = new MutatorScoreDecorator(baseCalculator, "NaN Test", Double.NaN);
+        assertEquals(1.0, nanDec.getScoreMultiplier(), 0.001);
+
+        MutatorScoreDecorator infDec = new MutatorScoreDecorator(baseCalculator, "Inf Test", Double.POSITIVE_INFINITY);
+        assertEquals(1.0, infDec.getScoreMultiplier(), 0.001);
+
+        MutatorScoreDecorator negDec = new MutatorScoreDecorator(baseCalculator, "Neg Test", -2.5);
+        assertEquals(1.0, negDec.getScoreMultiplier(), 0.001);
+    }
+
+    @Test
     @DisplayName("Should clamp floor score to non-negative integer")
     void testNonNegativeScoreFloor() {
         MutatorScoreDecorator decorator = new MutatorScoreDecorator(baseCalculator, "Brutal", 2.0);
         int score = decorator.calculateFloorScore(0, 50, 10, 40);
         assertTrue(score >= 0);
+    }
+
+    @Test
+    @DisplayName("Should verify equals and hashCode contracts when wrapping BaseScoreCalculators")
+    void testEqualsAndHashCode() {
+        MutatorScoreDecorator d1 = new MutatorScoreDecorator(new BaseScoreCalculator(), "Famine", 1.25);
+        MutatorScoreDecorator d2 = new MutatorScoreDecorator(new BaseScoreCalculator(), "Famine", 1.25);
+        MutatorScoreDecorator d3 = new MutatorScoreDecorator(new BaseScoreCalculator(), "Short Memory", 1.15);
+
+        assertEquals(d1, d2);
+        assertNotEquals(d1, d3);
+        assertEquals(d1.hashCode(), d2.hashCode());
+        assertTrue(d1.toString().contains("MutatorScoreDecorator"));
     }
 }

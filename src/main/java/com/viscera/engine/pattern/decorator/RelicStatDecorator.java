@@ -32,7 +32,9 @@ public class RelicStatDecorator extends StatModifierDecorator {
 
     public RelicStatDecorator(StatCalculator wrapped, List<Relic> relics) {
         super(wrapped);
-        this.activeRelics = (relics != null) ? new ArrayList<>(relics) : new ArrayList<>();
+        this.activeRelics = (relics != null)
+                ? new ArrayList<>(relics.stream().filter(Objects::nonNull).toList())
+                : new ArrayList<>();
     }
 
     @Override
