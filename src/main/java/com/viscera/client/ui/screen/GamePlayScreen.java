@@ -3,6 +3,14 @@ package com.viscera.client.ui.screen;
 import com.viscera.client.ui.component.BeliefOverlay;
 import com.viscera.client.ui.component.GameHud;
 import com.viscera.client.ui.component.MessageLogView;
+import com.viscera.client.ui.component.RelicChoiceDialog;
+import com.viscera.client.ui.input.SeedParser;
+import com.viscera.client.ui.state.RunRecords;
+import com.viscera.client.ui.state.RunRecords.FloorResult;
+import com.viscera.client.ui.state.RunRecords.Relic;
+import com.viscera.client.ui.state.RunRecords.RunSummary;
+import javafx.animation.PauseTransition;
+import javafx.util.Duration;
 import com.viscera.client.ui.component.VirtualDpad;
 import com.viscera.client.ui.input.GameAction;
 import com.viscera.client.ui.input.InputMapper;
@@ -46,6 +54,8 @@ public final class GamePlayScreen implements Screen {
 
     /** Seconds the true map stays visible after a recall (GDD). */
     public static final int RECALL_SECONDS = 2;
+    /** Pause between the end of a floor and the relic choice, so the last move can be seen. */
+    public static final Duration END_DELAY = Duration.millis(900);
 
     private static final int TILE = TopDownRenderer.TILE_SIZE;
 
@@ -59,6 +69,10 @@ public final class GamePlayScreen implements Screen {
     private final KeyBindingConfig bindings = KeyBindingConfig.defaults();
     private final InputMapper mapper = new InputMapper(bindings);
     private final boolean reducedMotion = false; // comes from the profile settings once BAB-09 is done
+    private final ScreenManager screens;
+    private final String player;
+    private final long seed;
+    private boolean runEnding;
 
     private VBox pauseCard;
     private AnimationTimer animation;
@@ -81,6 +95,19 @@ public final class GamePlayScreen implements Screen {
      * @param screens navigation manager
      */
     public GamePlayScreen(ScreenManager screens) {
+        this(screens, "Guest run", "Guest", SeedParser.random());
+    }
+
+    /** Builds a run screen for a profile.
+     * @param screens  navigation manager
+     * @param runLabel text shown in the header, for example the profile, host and seed
+     * @param player   name shown on the run summary
+     * @param seed     run seed, shown on the run summary
+     */
+    public GamePlayScreen(ScreenManager screens, String runLabel, String player, long seed) {
+        this.screens = screens;
+        this.player = player;
+        this.seed = seed;
         root.setPadding(new Insets(16));
         back.setOnAction(event -> screens.back());
         pauseButton.setOnAction(event -> pause());
@@ -88,7 +115,7 @@ public final class GamePlayScreen implements Screen {
         heading.getStyleClass().add("subtitle");
         Region space = new Region();
         HBox.setHgrow(space, Priority.ALWAYS);
-        HBox header = new HBox(14, heading, space, new Label("Guest run"), pauseButton, back);
+        HBox header = new HBox(14, heading, space, new Label(runLabel), pauseButton, back);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(0, 0, 12, 0));
         root.setTop(header);
@@ -231,11 +258,43 @@ public final class GamePlayScreen implements Screen {
                 renderer.setActors(actors(false));
             });
         }
-        if (run.floorComplete()) {
-            overlay.showSticky("Floor cleared! Press Esc, then Main menu.");
-        } else if (run.gameOver()) {
-            overlay.showSticky("⚠ Run over. Press Esc, then Main menu.");
+        if ((run.floorComplete() || run.gameOver()) && !runEnding) {
+            runEnding = true;
+            overlay.showSticky(run.floorComplete() ? "Floor cleared!" : "⚠ Run over.");
+            PauseTransition beat = new PauseTransition(END_DELAY);
+            beat.setOnFinished(e -> {
+                if (run.floorComplete()) {
+                    offerRelic();
+                } else {
+                    showSummary(null);
+                }
+            });
+            beat.play();
         }
+    }
+
+    private void offerRelic() {
+        RelicChoiceDialog dialog = new RelicChoiceDialog(1, RunRecords.offer(seed, 1, List.of()));
+        if (root.getScene() != null) {
+            dialog.initOwner(root.getScene().getWindow());
+        }
+        // show() rather than showAndWait(): this runs from an animation callback
+        dialog.setOnHidden(e -> {
+            Relic relic = dialog.getResult();
+            if (relic != null) {
+                log.add("You take " + relic.name() + ".");
+            }
+            showSummary(relic);
+        });
+        dialog.show();
+    }
+
+    private void showSummary(Relic relic) {
+        List<FloorResult> floors = run.floorComplete()
+                ? List.of(new FloorResult(1, run.hostLifeLeft(), run.turn(), run.par(), run.floorLies(),
+                        relic == null ? null : relic.name()))
+                : List.of();
+        screens.replace(new RunSummaryScreen(screens, new RunSummary(seed, player, floors, run.hostsUsed(), false)));
     }
 
     // -------------------------------------------------------------- view

@@ -6,6 +6,7 @@ import com.viscera.client.ui.input.TargetCandidate;
 import com.viscera.client.ui.render.GameArt;
 import com.viscera.client.ui.render.TopDownRenderer.Cell;
 import com.viscera.client.ui.render.TopDownRenderer.Terrain;
+import com.viscera.client.ui.state.ScoreFormula;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -31,7 +32,6 @@ final class QuickPlayRun {
     static final int LIES_TO_EJECT = 2;
     static final int HOSTLESS_TURNS = 5;
     static final int RECALLS = 2;
-    static final double PAR_FACTOR = 1.4;
 
     // placeholder values for the mock
     static final int CRAWLER_HP = 10;
@@ -155,7 +155,7 @@ final class QuickPlayRun {
             }
         }
         verified.add(key(px, py));
-        par = (int) Math.ceil(shortestPathToExit() * PAR_FACTOR);
+        par = ScoreFormula.par(shortestPathToExit());
         refreshTelegraph();
     }
 
@@ -458,8 +458,7 @@ final class QuickPlayRun {
     }
 
     private int floorScore() {
-        int life = host == null ? 0 : hostHp;
-        return Math.max(0, 500 + 2 * life + 3 * Math.max(0, par - turn) - 15 * lieTotal());
+        return ScoreFormula.floorScore(host == null ? 0 : hostHp, par, turn, lieTotal());
     }
 
     private int lieTotal() {
@@ -627,6 +626,21 @@ final class QuickPlayRun {
 
     boolean floorComplete() {
         return floorComplete;
+    }
+
+    /** Lies caught on this floor, across all hosts. */
+    int floorLies() {
+        return lieTotal();
+    }
+
+    /** Hosts possessed so far, in order. */
+    List<String> hostsUsed() {
+        return medicWaiting ? List.of(Host.GUARD.label) : List.of(Host.GUARD.label, Host.MEDIC.label);
+    }
+
+    /** Host life when the floor was cleared, 0 while hostless. */
+    int hostLifeLeft() {
+        return host == null ? 0 : Math.max(0, hostHp);
     }
 
     boolean gameOver() {
