@@ -1,5 +1,141 @@
 package com.viscera.client.ui.component;
 
-public class BeliefOverlay {
-}
+import com.viscera.client.ui.Theme;
+import javafx.animation.Animation;
+import javafx.animation.KeyFrame;
+import javafx.animation.PauseTransition;
+import javafx.animation.Timeline;
+import javafx.animation.TranslateTransition;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.control.Label;
+import javafx.scene.layout.StackPane;
+import javafx.util.Duration;
 
+/**
+ * Banners shown over the map: the lie-caught warning and the recall
+ * countdown. Lets mouse clicks through to the map underneath.
+ */
+public final class BeliefOverlay extends StackPane {
+
+    /** How long the lie-caught banner stays (GDD). */
+    public static final Duration LIE_BANNER = Duration.millis(1500);
+    /** How long the lie-caught banner shakes (GDD). */
+    public static final Duration SHAKE = Duration.millis(200);
+
+    private final Label banner = new Label();
+    private PauseTransition hideLater;
+    private Timeline countdown;
+
+    /**
+     * Creates the overlay with no banner showing.
+     */
+    public BeliefOverlay() {
+        setMouseTransparent(true);
+        setPickOnBounds(false);
+        banner.setVisible(false);
+        banner.setPadding(new Insets(10, 18, 10, 18));
+        banner.setWrapText(true);
+        banner.setMaxWidth(420);
+        StackPane.setAlignment(banner, Pos.TOP_CENTER);
+        StackPane.setMargin(banner, new Insets(16, 0, 0, 0));
+        getChildren().add(banner);
+    }
+
+    /**
+     * Shows the lie-caught banner for 1.5 s, with a short shake unless
+     * reduced motion is on.
+     *
+     * @param lies          lies caught on this host
+     * @param liesToEject   lies needed to eject
+     * @param reducedMotion true to skip the shake
+     */
+    public void showLieCaught(int lies, int liesToEject, boolean reducedMotion) {
+        stopCountdown();
+        show("⚠ Your host lied!  (lies " + lies + "/" + liesToEject + ")", Theme.DANGER);
+        if (!reducedMotion) {
+            TranslateTransition shake = new TranslateTransition(SHAKE.divide(4), banner);
+            shake.setFromX(-8);
+            shake.setToX(8);
+            shake.setAutoReverse(true);
+            shake.setCycleCount(4);
+            shake.setOnFinished(e -> banner.setTranslateX(0));
+            shake.play();
+        }
+        hideAfter(LIE_BANNER, null);
+    }
+
+    /**
+     * Shows a countdown while the true map is visible, then hides it.
+     *
+     * @param title   for example "Recall"
+     * @param seconds how long the true map is shown
+     * @param onDone  called when the time is up
+     */
+    public void showTrueMap(String title, int seconds, Runnable onDone) {
+        stopCountdown();
+        int[] left = {seconds};
+        show(title + ": true map for " + left[0] + " s", Theme.SHIMMER);
+        countdown = new Timeline(new KeyFrame(Duration.seconds(1), e -> {
+            left[0]--;
+            banner.setText(title + ": true map for " + left[0] + " s");
+        }));
+        countdown.setCycleCount(seconds);
+        countdown.play();
+        hideAfter(Duration.seconds(seconds), onDone);
+    }
+
+    /**
+     * Shows a message that stays until {@link #hide()} is called, for example
+     * when the floor is cleared.
+     *
+     * @param text the message
+     */
+    public void showSticky(String text) {
+        stopCountdown();
+        show(text, Theme.PARASITE);
+        if (hideLater != null) {
+            hideLater.stop();
+        }
+    }
+
+    /**
+     * Hides any banner straight away.
+     */
+    public void hide() {
+        stopCountdown();
+        if (hideLater != null) {
+            hideLater.stop();
+        }
+        banner.setVisible(false);
+    }
+
+    private void show(String text, String borderColor) {
+        banner.setText(text);
+        banner.setStyle("-fx-background-color: rgba(11, 10, 15, 0.9); -fx-border-color: " + borderColor
+                + "; -fx-border-width: 2px; -fx-font-size: 16px; -fx-font-weight: bold;");
+        banner.setTranslateX(0);
+        banner.setVisible(true);
+        setAccessibleText(text);
+    }
+
+    private void hideAfter(Duration delay, Runnable then) {
+        if (hideLater != null) {
+            hideLater.stop();
+        }
+        hideLater = new PauseTransition(delay);
+        hideLater.setOnFinished(e -> {
+            banner.setVisible(false);
+            if (then != null) {
+                then.run();
+            }
+        });
+        hideLater.play();
+    }
+
+    private void stopCountdown() {
+        if (countdown != null && countdown.getStatus() == Animation.Status.RUNNING) {
+            countdown.stop();
+        }
+    }
+}

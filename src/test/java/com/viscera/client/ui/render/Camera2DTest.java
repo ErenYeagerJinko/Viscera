@@ -34,6 +34,24 @@ class Camera2DTest {
     }
 
     @Test
+    void centerOnPutsThePointInTheMiddleAndClampsAtEdges() {
+        camera.centerOn(320, 128);
+        camera.update(true);
+        assertEquals(80, camera.x());
+        assertEquals(32, camera.y());
+
+        camera.centerOn(0, 0);
+        camera.update(true);
+        assertEquals(0, camera.x());
+        assertEquals(0, camera.y());
+
+        camera.centerOn(10_000, 10_000);
+        camera.update(true);
+        assertEquals(160, camera.x());
+        assertEquals(64, camera.y());
+    }
+
+    @Test
     void resizingClampsCurrentAndPendingPositionsIndependentlyPerAxis() {
         camera.panBy(900, 900);
         camera.update(true);

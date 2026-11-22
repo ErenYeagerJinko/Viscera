@@ -9,9 +9,15 @@ if not exist "target\art-preview" mkdir "target\art-preview"
 set "viewer=AssetPreview"
 if /i "%~1"=="floor" set "viewer=FloorPreview"
 if /i "%~1"=="benchmark" set "viewer=FloorBenchmark"
-javac -encoding UTF-8 --release 21 -cp "%fx%" -sourcepath "src\main\java;src\test\java" -d "target\art-preview" "src\test\java\com\viscera\client\ui\render\%viewer%.java"
+set "entry=com.viscera.client.ui.render.%viewer%"
+set "source=src\test\java\com\viscera\client\ui\render\%viewer%.java"
+if /i "%~1"=="game" (
+    set "entry=com.viscera.client.Launcher"
+    set "source=src\main\java\com\viscera\client\Launcher.java"
+)
+javac -encoding UTF-8 --release 21 -cp "%fx%" -sourcepath "src\main\java;src\test\java" -d "target\art-preview" "%source%"
 if errorlevel 1 goto failed
-java --module-path "%fx%" --add-modules javafx.controls -cp "target\art-preview;src\main\resources" com.viscera.client.ui.render.%viewer%
+java --module-path "%fx%" --add-modules javafx.controls -cp "target\art-preview;src\main\resources" %entry%
 if /i "%viewer%"=="FloorBenchmark" (
     popd
     exit /b %errorlevel%

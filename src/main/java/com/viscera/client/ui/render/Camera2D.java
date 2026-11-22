@@ -5,7 +5,7 @@ public final class Camera2D {
     private static final double FOLLOW = 0.15;
     private final double mapWidth;
     private final double mapHeight;
-    private double maxX, maxY, x, y, targetX, targetY;
+    private double maxX, maxY, x, y, targetX, targetY, viewWidth, viewHeight;
 
     /**
      * Creates a camera at the top-left of a floor.
@@ -31,6 +31,8 @@ public final class Camera2D {
         if (!(width >= 0 && height >= 0)) {
             throw new IllegalArgumentException("Viewport dimensions must be nonnegative");
         }
+        viewWidth = width;
+        viewHeight = height;
         maxX = Math.max(0, mapWidth - width);
         maxY = Math.max(0, mapHeight - height);
         x = Math.min(x, maxX);
@@ -46,6 +48,15 @@ public final class Camera2D {
     public void panBy(double dx, double dy) {
         targetX = Math.clamp(targetX + dx, 0, maxX);
         targetY = Math.clamp(targetY + dy, 0, maxY);
+    }
+
+    /** Sets the destination so a map point ends up in the middle of the viewport, within the map bounds.
+     * @param mapX point to centre on, in map pixels
+     * @param mapY point to centre on, in map pixels
+     */
+    public void centerOn(double mapX, double mapY) {
+        targetX = Math.clamp(mapX - viewWidth / 2, 0, maxX);
+        targetY = Math.clamp(mapY - viewHeight / 2, 0, maxY);
     }
 
     /** Advances towards the destination by one frame.
