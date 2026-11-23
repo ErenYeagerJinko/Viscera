@@ -164,8 +164,15 @@ public final class GamePlayScreen implements Screen {
         hud = new GameHud(bindings, this::onAction);
         dpad = new VirtualDpad(this::onAction);
         VBox side = new VBox(12, hud, dpad);
-        side.setPrefWidth(230);
-        root.setRight(side);
+        side.setPadding(new Insets(0, 8, 0, 0));
+        // on short screens (e.g. a laptop at 150% scaling) the HUD scrolls instead of pushing the log off screen
+        javafx.scene.control.ScrollPane sideScroll = new javafx.scene.control.ScrollPane(side);
+        sideScroll.setFitToWidth(true);
+        sideScroll.setHbarPolicy(javafx.scene.control.ScrollPane.ScrollBarPolicy.NEVER);
+        sideScroll.setPrefWidth(246);
+        sideScroll.setMinHeight(0);
+        sideScroll.setFocusTraversable(false);
+        root.setRight(sideScroll);
 
         log = new MessageLogView(List.of(
                 "Floor 1 entered. You possess the Guard.",

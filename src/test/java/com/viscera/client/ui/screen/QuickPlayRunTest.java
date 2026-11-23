@@ -270,7 +270,10 @@ class QuickPlayRunTest {
         QuickPlayRun.Outcome outcome = run.apply(RIGHT);
 
         assertTrue(run.floorComplete());
-        assertTrue(outcome.messages().stream().anyMatch(m -> m.startsWith("Floor cleared! Score")));
+        int summaryScore = com.viscera.client.ui.state.ScoreFormula.floorScore(run.hostLifeLeft(), run.par(),
+                run.turn(), run.floorLies());
+        assertTrue(outcome.messages().contains("Floor cleared! Score " + summaryScore + "."),
+                "the log shows the same score as the run summary: " + outcome.messages());
         assertFalse(run.apply(SKIP).turnTaken(), "nothing happens after the floor is done");
     }
 

@@ -101,6 +101,56 @@ public final class Theme {
             .progress-indicator {
                 -fx-progress-color: %5$s;
             }
+            .table-view, .list-view {
+                -fx-background-color: %3$s;
+                -fx-control-inner-background: %3$s;
+                -fx-control-inner-background-alt: #241C29;
+                -fx-table-cell-border-color: transparent;
+                -fx-selection-bar: %4$s;
+                -fx-selection-bar-non-focused: %2$s;
+                -fx-border-color: %4$s;
+            }
+            .table-view .column-header-background, .table-view .column-header, .table-view .filler {
+                -fx-background-color: #2A2030;
+            }
+            .table-view .column-header .label {
+                -fx-text-fill: %8$s;
+                -fx-font-weight: bold;
+            }
+            .text-field, .password-field, .combo-box {
+                -fx-background-color: %3$s;
+                -fx-text-fill: %8$s;
+                -fx-prompt-text-fill: #8A7F90;
+                -fx-border-color: %4$s;
+            }
+            .text-field:focused, .password-field:focused, .combo-box:focused {
+                -fx-border-color: %7$s;
+                -fx-border-width: 2px;
+            }
+            .combo-box .list-cell {
+                -fx-text-fill: %8$s;
+            }
+            .tab-pane > .tab-header-area > .tab-header-background {
+                -fx-background-color: %1$s;
+            }
+            .tab-pane .tab {
+                -fx-background-color: #2A2030;
+            }
+            .tab-pane .tab:selected {
+                -fx-background-color: %4$s;
+            }
+            .tab-pane .tab .tab-label, .check-box {
+                -fx-text-fill: %8$s;
+            }
+            .scroll-pane, .scroll-pane > .viewport {
+                -fx-background-color: transparent;
+            }
+            .dialog-pane {
+                -fx-background-color: #201923;
+            }
+            .dialog-pane .label, .dialog-pane .content {
+                -fx-text-fill: %8$s;
+            }
             """.formatted(VOID, FLOOR, WALL, WALL_TOP, SHIMMER, DANGER, PARASITE, TEXT);
 
     private Theme() {
