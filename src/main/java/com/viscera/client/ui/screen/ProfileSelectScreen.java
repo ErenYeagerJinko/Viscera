@@ -178,7 +178,7 @@ public final class ProfileSelectScreen implements Screen {
         }
         screens.show(new GamePlayScreen(screens, profile.get().name() + "  ·  "
                 + hostChoice.getValue() + "  ·  seed " + SeedParser.format(seed.seed()),
-                profile.get().name(), seed.seed()));
+                profile.get().name(), seed.seed(), hostChoice.getValue()));
     }
 
     private void resumeSelected() {

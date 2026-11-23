@@ -40,6 +40,14 @@ final class MapView {
         return isometric;
     }
 
+    int columns() {
+        return columns;
+    }
+
+    int rows() {
+        return rows;
+    }
+
     /** Builds the matching renderer for the visible cells. */
     CanvasRenderer renderer(List<Cell> cells) {
         return isometric ? new IsometricRenderer(columns, rows, cells) : new TopDownRenderer(columns, rows, cells);

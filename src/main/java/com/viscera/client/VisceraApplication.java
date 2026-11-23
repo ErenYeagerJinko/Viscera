@@ -6,12 +6,16 @@ import javafx.scene.Scene;
 import javafx.scene.layout.StackPane;
 import javafx.geometry.Rectangle2D;
 import javafx.stage.Stage;
+import com.viscera.client.api.ServerConnection;
 import com.viscera.client.ui.Theme;
 import com.viscera.client.ui.screen.MainMenuScreen;
 import com.viscera.client.ui.screen.Screen;
 import com.viscera.client.ui.screen.ScreenManager;
 
-/** Desktop client with a local Quick Play fixture during UI development. */
+/**
+ * Desktop client. Starts the local game server in the background as soon as
+ * the window opens, so a run can begin as quickly as possible.
+ */
 public class VisceraApplication extends Application {
     private ScreenManager screens;
 
@@ -21,6 +25,7 @@ public class VisceraApplication extends Application {
     /** Opens the main menu. */
     @Override
     public void start(Stage primaryStage) {
+        ServerConnection.startInBackground(Platform::runLater);
         Rectangle2D bounds = javafx.stage.Screen.getPrimary().getVisualBounds();
         double width = Math.min(1280, bounds.getWidth() * 0.92);
         double height = Math.min(720, bounds.getHeight() * 0.88);
@@ -35,9 +40,10 @@ public class VisceraApplication extends Application {
         primaryStage.show();
     }
 
-    /** Releases the current screen's animation when the window closes. */
+    /** Releases the current screen's animation and stops the game server when the window closes. */
     @Override public void stop() {
         if (screens != null) screens.current().ifPresent(Screen::onHide);
+        ServerConnection.stop();
     }
 
     /** Starts the desktop client.
