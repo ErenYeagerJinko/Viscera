@@ -73,6 +73,8 @@ public final class RestRoutes {
 
     /** Admin login. */
     public static final String ADMIN_LOGIN = "/admin/login";
+    /** Admin log out. */
+    public static final String ADMIN_LOGOUT = "/admin/logout";
     /** Balance values. */
     public static final String ADMIN_CONTENT = "/admin/content";
     /** Delete a profile as admin. */

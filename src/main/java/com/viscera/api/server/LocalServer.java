@@ -1,11 +1,15 @@
 package com.viscera.api.server;
 
+import com.viscera.api.controller.AdminController;
+import com.viscera.api.controller.AdminTokens;
 import com.viscera.api.controller.LeaderboardController;
 import com.viscera.api.controller.ProfileController;
 import com.viscera.api.controller.RunController;
 import com.viscera.dal.migration.DatabaseMigrator;
 import com.viscera.exception.DatabaseException;
+import com.viscera.service.AdminServiceImpl;
 import com.viscera.service.LeaderboardService;
+import com.viscera.service.ProfileService;
 import com.viscera.service.LeaderboardServiceImpl;
 import com.viscera.service.ProfileServiceImpl;
 import com.viscera.service.RunServiceImpl;
@@ -30,10 +34,12 @@ public final class LocalServer {
     public static ApiServer start() {
         prepareDatabase();
         LeaderboardService leaderboard = new LeaderboardServiceImpl();
+        ProfileService profiles = new ProfileServiceImpl();
         ApiServer server = new ApiServer(List.of(
                 new RunController(new RunServiceImpl()),
-                new ProfileController(new ProfileServiceImpl(), leaderboard),
-                new LeaderboardController(leaderboard)));
+                new ProfileController(profiles, leaderboard),
+                new LeaderboardController(leaderboard),
+                new AdminController(new AdminServiceImpl(), profiles, new AdminTokens())));
         server.start(0);
         return server;
     }

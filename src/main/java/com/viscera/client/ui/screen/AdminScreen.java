@@ -1,5 +1,9 @@
 package com.viscera.client.ui.screen;
 
+import com.viscera.client.api.ApiClient;
+import com.viscera.client.api.ApiExceptionHandler;
+import com.viscera.client.api.ServerConnection;
+import javafx.application.Platform;
 import com.viscera.client.ui.Theme;
 import com.viscera.client.ui.input.SeedParser;
 import com.viscera.client.ui.state.AdminSession;
@@ -40,6 +44,7 @@ import java.util.function.Consumer;
 public final class AdminScreen implements Screen {
 
     private final ScreenManager screens;
+    private final ApiClient api = ServerConnection.client().orElse(null);
     private final AdminSession session = new AdminSession();
     private final ContentValues content = ContentValues.shared();
     private final ProfileStore profiles = ProfileStore.shared();
@@ -84,7 +89,9 @@ public final class AdminScreen implements Screen {
         back.setOnAction(e -> screens.back());
         loginMessage.getStyleClass().add(Theme.ERROR_CLASS);
         loginMessage.setWrapText(true);
-        Label note = new Label("Development login until the admin screen is connected to the server: admin / admin");
+        Label note = new Label(api != null
+                ? "Admin accounts are checked by the game server."
+                : "The game server isn't running. Offline practice login: admin / admin");
         note.getStyleClass().add(Theme.HINT_CLASS);
         VBox form = new VBox(12, heading, username, password, new HBox(10, login, back), loginMessage, note);
         form.setAlignment(Pos.CENTER);
@@ -94,6 +101,21 @@ public final class AdminScreen implements Screen {
     }
 
     private void tryLogin() {
+        if (api != null) {
+            String user = username.getText() == null ? "" : username.getText().trim();
+            String pass = password.getText();
+            password.clear();
+            loginMessage.setText("Checking...");
+            api.adminLogin(user, pass).whenComplete((token, error) -> Platform.runLater(() -> {
+                if (error != null) {
+                    loginMessage.setText("⚠ " + ApiExceptionHandler.friendlyMessage(error));
+                } else {
+                    loginMessage.setText("");
+                    root.getChildren().setAll(new ServerAdminPanel(api, this::showLogin, screens::back).root());
+                }
+            }));
+            return;
+        }
         String error = session.login(username.getText(), password.getText().toCharArray());
         password.clear();
         if (error != null) {
