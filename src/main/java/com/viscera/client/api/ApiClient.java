@@ -4,7 +4,10 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.viscera.api.dto.AdminLoginRequest;
+import com.viscera.api.dto.AdminTokenDto;
 import com.viscera.api.dto.CommandRequest;
+import com.viscera.api.dto.ContentUpdateDto;
 import com.viscera.api.dto.CreateProfileRequest;
 import com.viscera.api.dto.CreateRunRequest;
 import com.viscera.api.dto.ErrorResponse;
@@ -46,6 +49,7 @@ public class ApiClient {
     private final ObjectMapper mapper = ApiServer.createObjectMapper();
     private final String baseUrl;
     private final Executor callbackExecutor;
+    private volatile String adminToken;
 
     /**
      * Creates a client for a server.
@@ -170,6 +174,71 @@ public class ApiClient {
         return send("GET", RestRoutes.HOST_STATS, null, new TypeReference<Map<String, Object>>() { });
     }
 
+    /**
+     * Logs in as admin. On success the token is kept and sent with every admin request.
+     *
+     * @param username admin user name
+     * @param password admin password
+     * @return the token details
+     */
+    public CompletableFuture<AdminTokenDto> adminLogin(String username, String password) {
+        return send("POST", RestRoutes.ADMIN_LOGIN, new AdminLoginRequest(username, password), AdminTokenDto.class)
+                .thenApply(token -> {
+                    adminToken = token.getToken();
+                    return token;
+                });
+    }
+
+    /**
+     * Logs out of the admin session on the server and forgets the token.
+     *
+     * @return completes when logged out
+     */
+    public CompletableFuture<Void> adminLogout() {
+        CompletableFuture<Void> done = send("POST", RestRoutes.ADMIN_LOGOUT, null, Void.class);
+        adminToken = null;
+        return done;
+    }
+
+    /**
+     * Gets the editable content values.
+     *
+     * @return one entry per host, enemy or relic
+     */
+    public CompletableFuture<List<ContentUpdateDto>> getContent() {
+        return send("GET", RestRoutes.ADMIN_CONTENT, null, new TypeReference<List<ContentUpdateDto>>() { });
+    }
+
+    /**
+     * Changes one content entry.
+     *
+     * @param update the new values, matched by name
+     * @return all content after the change
+     */
+    public CompletableFuture<List<ContentUpdateDto>> updateContent(ContentUpdateDto update) {
+        return send("PUT", RestRoutes.ADMIN_CONTENT, update, new TypeReference<List<ContentUpdateDto>>() { });
+    }
+
+    /**
+     * Deletes a profile as admin.
+     *
+     * @param playerId profile id
+     * @return completes when deleted
+     */
+    public CompletableFuture<Void> adminDeleteProfile(String playerId) {
+        return send("DELETE", RestRoutes.path(RestRoutes.ADMIN_PROFILE, playerId), null, Void.class);
+    }
+
+    /**
+     * Removes an invalid run from the records as admin.
+     *
+     * @param runId run id
+     * @return completes when removed
+     */
+    public CompletableFuture<Void> adminDeleteRun(String runId) {
+        return send("DELETE", RestRoutes.path(RestRoutes.ADMIN_RUN, runId), null, Void.class);
+    }
+
     private <T> CompletableFuture<T> send(String method, String path, Object body, Class<T> type) {
         return send(method, path, body, mapper.getTypeFactory().constructType(type));
     }
@@ -187,6 +256,10 @@ public class ApiClient {
                     .timeout(REQUEST_TIMEOUT).header("Accept", JSON).method(method, publisher);
             if (body != null) {
                 builder.header("Content-Type", JSON);
+            }
+            String token = adminToken;
+            if (token != null && path.startsWith("/admin/")) {
+                builder.header(RestRoutes.AUTH_HEADER, RestRoutes.BEARER_PREFIX + token);
             }
             request = builder.build();
         } catch (JsonProcessingException e) {
