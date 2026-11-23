@@ -1,10 +1,15 @@
 package com.viscera.client.api;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.viscera.api.dto.CommandRequest;
+import com.viscera.api.dto.CreateProfileRequest;
 import com.viscera.api.dto.CreateRunRequest;
 import com.viscera.api.dto.ErrorResponse;
+import com.viscera.api.dto.LeaderboardEntryDto;
+import com.viscera.api.dto.ProfileDto;
 import com.viscera.api.dto.RunResponse;
 import com.viscera.api.server.ApiServer;
 import com.viscera.api.server.RestRoutes;
@@ -14,6 +19,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -103,7 +110,75 @@ public class ApiClient {
         return send("POST", RestRoutes.path(RestRoutes.RUN_END, runId) + "?completed=" + completed, null, Void.class);
     }
 
+    /**
+     * Lists all profiles.
+     *
+     * @return the profiles
+     */
+    public CompletableFuture<List<ProfileDto>> listProfiles() {
+        return send("GET", RestRoutes.PROFILES, null, new TypeReference<List<ProfileDto>>() { });
+    }
+
+    /**
+     * Creates a profile.
+     *
+     * @param username profile name
+     * @return the new profile
+     */
+    public CompletableFuture<ProfileDto> createProfile(String username) {
+        return send("POST", RestRoutes.PROFILES, new CreateProfileRequest(username), ProfileDto.class);
+    }
+
+    /**
+     * Deletes a profile.
+     *
+     * @param playerId profile id
+     * @return completes when deleted
+     */
+    public CompletableFuture<Void> deleteProfile(String playerId) {
+        return send("DELETE", RestRoutes.path(RestRoutes.PROFILE, playerId), null, Void.class);
+    }
+
+    /**
+     * Gets a profile's finished runs.
+     *
+     * @param playerId profile id
+     * @return the runs
+     */
+    public CompletableFuture<List<LeaderboardEntryDto>> history(String playerId) {
+        return send("GET", RestRoutes.path(RestRoutes.PROFILE_HISTORY, playerId), null,
+                new TypeReference<List<LeaderboardEntryDto>>() { });
+    }
+
+    /**
+     * Gets the top runs.
+     *
+     * @param limit how many runs
+     * @return the runs, best first
+     */
+    public CompletableFuture<List<LeaderboardEntryDto>> leaderboard(int limit) {
+        return send("GET", RestRoutes.LEADERBOARD + "?limit=" + limit, null,
+                new TypeReference<List<LeaderboardEntryDto>>() { });
+    }
+
+    /**
+     * Gets the per-host statistics.
+     *
+     * @return host name to statistic
+     */
+    public CompletableFuture<Map<String, Object>> hostStats() {
+        return send("GET", RestRoutes.HOST_STATS, null, new TypeReference<Map<String, Object>>() { });
+    }
+
     private <T> CompletableFuture<T> send(String method, String path, Object body, Class<T> type) {
+        return send(method, path, body, mapper.getTypeFactory().constructType(type));
+    }
+
+    private <T> CompletableFuture<T> send(String method, String path, Object body, TypeReference<T> type) {
+        return send(method, path, body, mapper.getTypeFactory().constructType(type));
+    }
+
+    private <T> CompletableFuture<T> send(String method, String path, Object body, JavaType type) {
         HttpRequest request;
         try {
             HttpRequest.BodyPublisher publisher = body == null ? HttpRequest.BodyPublishers.noBody()
@@ -125,16 +200,16 @@ public class ApiClient {
                                 ? error.getCause() : error;
                         throw new ApiException(ApiException.NO_RESPONSE, "The game server didn't answer.", cause);
                     }
-                    return read(response, type);
+                    return this.<T>read(response, type);
                 })
                 .whenCompleteAsync((value, error) -> { }, callbackExecutor);
     }
 
-    private <T> T read(HttpResponse<String> response, Class<T> type) {
+    private <T> T read(HttpResponse<String> response, JavaType type) {
         int status = response.statusCode();
         String text = response.body();
         if (status >= 200 && status < 300) {
-            if (type == Void.class || text == null || text.isBlank()) {
+            if (type.getRawClass() == Void.class || text == null || text.isBlank()) {
                 return null;
             }
             try {

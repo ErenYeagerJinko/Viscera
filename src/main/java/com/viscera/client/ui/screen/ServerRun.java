@@ -64,15 +64,17 @@ final class ServerRun implements RunView {
      * @param api      client for the server
      * @param seed     run seed
      * @param hostType starting host, for example {@code GUARD}
+     * @param playerId server profile the run belongs to, or {@code null} for a guest run
      * @return completes on the JavaFX thread with the run
      */
-    static CompletableFuture<ServerRun> start(ApiClient api, long seed, String hostType) {
+    static CompletableFuture<ServerRun> start(ApiClient api, long seed, String hostType, String playerId) {
         CreateRunRequest req = new CreateRunRequest();
         req.setSeed(seed);
         req.setSelectedHostType(hostType);
-        req.setGuest(true);
+        boolean guest = playerId == null || playerId.isBlank();
+        req.setGuest(guest);
         // the run service currently needs a player id even for guest runs
-        req.setPlayerId("guest");
+        req.setPlayerId(guest ? "guest" : playerId);
         return api.startRun(req).thenApply(first -> new ServerRun(api, first));
     }
 

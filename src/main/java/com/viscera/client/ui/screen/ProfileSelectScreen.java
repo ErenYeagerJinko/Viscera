@@ -3,7 +3,11 @@ package com.viscera.client.ui.screen;
 import com.viscera.client.ui.Theme;
 import com.viscera.client.ui.input.SeedParser;
 import com.viscera.client.ui.state.ProfileStore;
+import com.viscera.client.api.ApiExceptionHandler;
+import com.viscera.client.api.ServerConnection;
+import com.viscera.client.ui.state.ProfileGateway;
 import com.viscera.client.ui.state.ProfileStore.Profile;
+import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
@@ -25,8 +29,8 @@ import java.util.Optional;
 
 /**
  * Pick, create, rename or delete a profile, choose a seed and a starting
- * host, then play or resume. Uses the local profile store until the client
- * is connected to the server.
+ * host, then play or resume. Uses the game server's profiles when it runs,
+ * otherwise a local list that resets when the game closes.
  */
 public final class ProfileSelectScreen implements Screen {
 
@@ -34,7 +38,7 @@ public final class ProfileSelectScreen implements Screen {
     public static final List<String> HOSTS = List.of("Guard", "Bat", "Scout", "Medic");
 
     private final ScreenManager screens;
-    private final ProfileStore store;
+    private final ProfileGateway gateway;
     private final VBox root = new VBox(14);
     private final ListView<Profile> list = new ListView<>();
     private final Label details = new Label();
@@ -47,23 +51,25 @@ public final class ProfileSelectScreen implements Screen {
     private final Button resume = new Button("Resume saved run");
 
     /**
-     * Creates the screen using the shared local profile store.
+     * Creates the screen. Profiles come from the game server when it is
+     * running, otherwise from the local store.
      *
      * @param screens manager used to navigate
      */
     public ProfileSelectScreen(ScreenManager screens) {
-        this(screens, ProfileStore.shared());
+        this(screens, ServerConnection.client().map(ProfileGateway::server)
+                .orElseGet(() -> ProfileGateway.local(ProfileStore.shared())));
     }
 
     /**
-     * Creates the screen with a given profile store.
+     * Creates the screen with a given source of profiles.
      *
      * @param screens manager used to navigate
-     * @param store   where profiles are kept
+     * @param gateway where profiles come from
      */
-    public ProfileSelectScreen(ScreenManager screens, ProfileStore store) {
+    public ProfileSelectScreen(ScreenManager screens, ProfileGateway gateway) {
         this.screens = screens;
-        this.store = store;
+        this.gateway = gateway;
 
         Label heading = new Label("Profiles");
         heading.getStyleClass().add(Theme.SUBTITLE_CLASS);
@@ -107,8 +113,10 @@ public final class ProfileSelectScreen implements Screen {
 
         message.setWrapText(true);
         message.getStyleClass().add(Theme.ERROR_CLASS);
-        Label note = new Label("Profiles are kept locally for now and reset when the game closes. "
-                + "Quick Play uses the same practice floor whatever seed or host you pick.");
+        Label note = new Label(gateway.isServer()
+                ? "Profiles are saved by the game server. Runs you play are recorded on your profile."
+                : "The game server isn't running, so profiles are kept on this screen only"
+                        + " and reset when the game closes.");
         note.setWrapText(true);
         note.getStyleClass().add(Theme.HINT_CLASS);
 
@@ -124,26 +132,44 @@ public final class ProfileSelectScreen implements Screen {
     // -------------------------------------------------------------- actions
 
     private void createProfile() {
-        prompt("New profile", "Name for the new profile:", "").ifPresent(name -> {
-            ProfileStore.Result result = store.create(name);
-            if (result.ok()) {
-                reload(result.profile().id());
-            } else {
-                showError(result.error());
-            }
-        });
+        prompt("New profile", "Name for the new profile:", "").ifPresent(name ->
+                gateway.create(name).whenComplete((created, error) -> onFx(() -> {
+                    if (error == null) {
+                        message.setText("");
+                        reload(created.id());
+                    } else {
+                        showError(messageFor(error));
+                    }
+                })));
     }
 
     private void renameSelected() {
+        if (!gateway.canRename()) {
+            showError("Renaming profiles isn't available on the server yet.");
+            return;
+        }
         selected().ifPresent(p -> prompt("Rename profile", "New name for " + p.name() + ":", p.name())
-                .ifPresent(name -> {
-                    ProfileStore.Result result = store.rename(p.id(), name);
-                    if (result.ok()) {
+                .ifPresent(name -> gateway.rename(p.id(), name).whenComplete((renamed, error) -> onFx(() -> {
+                    if (error == null) {
                         reload(p.id());
                     } else {
-                        showError(result.error());
+                        showError(messageFor(error));
                     }
-                }));
+                }))));
+    }
+
+    private static String messageFor(Throwable error) {
+        Throwable cause = ApiExceptionHandler.unwrap(error);
+        return cause instanceof IllegalArgumentException ? cause.getMessage()
+                : ApiExceptionHandler.friendlyMessage(cause);
+    }
+
+    private static void onFx(Runnable action) {
+        if (Platform.isFxApplicationThread()) {
+            action.run();
+        } else {
+            Platform.runLater(action);
+        }
     }
 
     private void deleteSelected() {
@@ -157,10 +183,13 @@ public final class ProfileSelectScreen implements Screen {
             ((Button) confirm.getDialogPane().lookupButton(ButtonType.OK)).setText("Delete");
             ((Button) confirm.getDialogPane().lookupButton(ButtonType.CANCEL)).setDefaultButton(true);
             ((Button) confirm.getDialogPane().lookupButton(ButtonType.OK)).setDefaultButton(false);
-            confirm.showAndWait().filter(b -> b == ButtonType.OK).ifPresent(b -> {
-                store.delete(p.id());
-                reload(null);
-            });
+            confirm.showAndWait().filter(b -> b == ButtonType.OK).ifPresent(b ->
+                    gateway.delete(p.id()).whenComplete((done, error) -> onFx(() -> {
+                        if (error != null) {
+                            showError(messageFor(error));
+                        }
+                        reload(null);
+                    })));
         });
     }
 
@@ -178,12 +207,15 @@ public final class ProfileSelectScreen implements Screen {
         }
         screens.show(new GamePlayScreen(screens, profile.get().name() + "  ·  "
                 + hostChoice.getValue() + "  ·  seed " + SeedParser.format(seed.seed()),
-                profile.get().name(), seed.seed(), hostChoice.getValue()));
+                profile.get().name(), seed.seed(), hostChoice.getValue(),
+                gateway.isServer() ? profile.get().id() : null));
     }
 
     private void resumeSelected() {
         selected().filter(Profile::hasSavedRun).ifPresent(p -> {
-            store.clearSavedRun(p.id());
+            if (!gateway.isServer()) {
+                ProfileStore.shared().clearSavedRun(p.id());
+            }
             reload(p.id());
             screens.show(new GamePlayScreen(screens, p.name() + "  ·  resumed run", p.name(),
                     SeedParser.random()));
@@ -193,7 +225,17 @@ public final class ProfileSelectScreen implements Screen {
     // -------------------------------------------------------------- view
 
     private void reload(String selectId) {
-        list.getItems().setAll(store.list());
+        gateway.list().whenComplete((profiles, error) -> onFx(() -> {
+            if (error != null) {
+                showError(messageFor(error));
+                return;
+            }
+            show(profiles, selectId);
+        }));
+    }
+
+    private void show(java.util.List<Profile> profiles, String selectId) {
+        list.getItems().setAll(profiles);
         Optional<Profile> target = selectId == null ? Optional.empty()
                 : list.getItems().stream().filter(p -> p.id().equals(selectId)).findFirst();
         if (target.isPresent()) {
@@ -207,12 +249,17 @@ public final class ProfileSelectScreen implements Screen {
 
     private void showDetails(Profile p) {
         boolean none = p == null;
-        rename.setDisable(none);
+        rename.setDisable(none || !gateway.canRename());
         delete.setDisable(none);
         play.setDisable(none);
         resume.setDisable(none || !p.hasSavedRun());
-        details.setText(none ? "No profile selected. Create one to start."
-                : p.name() + "  ·  runs played " + p.runsPlayed() + "  ·  best score " + p.bestScore());
+        if (none) {
+            details.setText("No profile selected. Create one to start.");
+        } else if (gateway.isServer()) {
+            details.setText(p.name() + "  ·  scores and history are on the Leaderboard screen");
+        } else {
+            details.setText(p.name() + "  ·  runs played " + p.runsPlayed() + "  ·  best score " + p.bestScore());
+        }
     }
 
     private Optional<Profile> selected() {
