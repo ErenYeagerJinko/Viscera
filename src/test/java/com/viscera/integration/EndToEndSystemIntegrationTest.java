@@ -25,8 +25,10 @@ import com.viscera.engine.generation.SeededRandom;
 import com.viscera.engine.model.GuardHost;
 import com.viscera.engine.model.Parasite;
 import com.viscera.engine.model.Position;
+import com.viscera.exception.AbilityCooldownException;
 import com.viscera.exception.AuthenticationException;
 import com.viscera.exception.DatabaseException;
+import com.viscera.exception.LieThresholdNotMetException;
 import com.viscera.exception.ProfileNotFoundException;
 import com.viscera.exception.ResourceNotFoundException;
 import com.viscera.exception.RunNotFoundException;
@@ -161,7 +163,8 @@ class EndToEndSystemIntegrationTest {
     @DisplayName("Complete roguelike lifecycle: create profile -> tune settings -> play run -> save/load snapshot -> complete -> rank on leaderboard -> auto-cleanup")
     void testCompleteRoguelikeLifecycleFromCreationToLeaderboard()
             throws ValidationException, DatabaseException, SnapshotException,
-            ProfileNotFoundException, RunNotFoundException {
+            ProfileNotFoundException, RunNotFoundException,
+            AbilityCooldownException, LieThresholdNotMetException {
 
         // 1. Profile Creation
         String username = "Vessel_Commander";
