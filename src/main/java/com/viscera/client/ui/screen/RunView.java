@@ -52,6 +52,12 @@ interface RunView {
     /** Sends one input; completes on the JavaFX thread with what happened. */
     CompletableFuture<Outcome> play(PlayerIntent intent);
 
+    /** Seconds the current view shows the true map (a preview or recall), 0 for the normal belief view. */
+    float previewSeconds();
+
+    /** Asks for the current view again, for example when a preview ends. */
+    CompletableFuture<Outcome> refresh();
+
     /** Lines to start the message log with. */
     List<String> introMessages();
 

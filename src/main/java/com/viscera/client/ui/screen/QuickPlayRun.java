@@ -649,6 +649,17 @@ final class QuickPlayRun implements RunView {
     }
 
     @Override
+    public float previewSeconds() {
+        return 0f; // the practice floor starts just after its preview
+    }
+
+    @Override
+    public java.util.concurrent.CompletableFuture<Outcome> refresh() {
+        return java.util.concurrent.CompletableFuture.completedFuture(
+                new Outcome(List.of(), false, false, false, false, false, false));
+    }
+
+    @Override
     public List<String> introMessages() {
         return List.of("Practice floor. You possess the Guard.",
                 "Section preview ended. Unverified terrain shimmers.");

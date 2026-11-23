@@ -101,7 +101,7 @@ class RunServiceTest {
 
     @Test
     @DisplayName("Process MOVE command advances turn count and updates authoritative state")
-    void testProcessCommandMove() throws ValidationException, DatabaseException, RunNotFoundException {
+    void testProcessCommandMove() throws Exception {
         CreateRunRequest createReq = new CreateRunRequest(98765L, playerId, "GUARD", false);
         RunResponse initial = runService.startNewRun(createReq);
 
@@ -122,7 +122,7 @@ class RunServiceTest {
 
     @Test
     @DisplayName("Process WAIT command advances turn without moving")
-    void testProcessCommandWait() throws ValidationException, DatabaseException, RunNotFoundException {
+    void testProcessCommandWait() throws Exception {
         CreateRunRequest createReq = new CreateRunRequest(55555L, playerId, "BAT", false);
         RunResponse initial = runService.startNewRun(createReq);
 
@@ -151,7 +151,7 @@ class RunServiceTest {
 
     @Test
     @DisplayName("End run atomically persists run metrics and removes active session")
-    void testEndRunAtomicPersistence() throws ValidationException, DatabaseException, RunNotFoundException {
+    void testEndRunAtomicPersistence() throws Exception {
         CreateRunRequest createReq = new CreateRunRequest(44444L, playerId, "GUARD", false);
         RunResponse initial = runService.startNewRun(createReq);
         String runId = initial.getRunId();

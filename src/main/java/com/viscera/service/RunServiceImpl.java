@@ -20,6 +20,14 @@ import com.viscera.engine.generation.FloorGenerator;
 import com.viscera.engine.generation.SeededRandom;
 import com.viscera.engine.model.BatHost;
 import com.viscera.engine.model.Direction;
+import com.viscera.engine.model.Enemy;
+import com.viscera.engine.model.Section;
+import com.viscera.engine.model.TileType;
+import com.viscera.engine.pattern.command.EjectCommand;
+import com.viscera.engine.pattern.command.RecallCommand;
+import com.viscera.engine.pattern.command.UseAbilityCommand;
+import com.viscera.exception.AbilityCooldownException;
+import com.viscera.exception.LieThresholdNotMetException;
 import com.viscera.engine.model.Entity;
 import com.viscera.engine.model.Floor;
 import com.viscera.engine.model.GameBoard;
@@ -44,10 +52,12 @@ import com.viscera.orm.entity.RunRelicEntity;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -63,6 +73,9 @@ public class RunServiceImpl implements RunService {
     private final SaveGameDao saveGameDao;
 
     private final Map<String, ActiveRunSession> activeRuns = new ConcurrentHashMap<>();
+
+    /** Seconds each section's preview lasts, by section index (GDD: 5, 4, 3, 2). */
+    static final float[] PREVIEW_SECONDS = {5f, 4f, 3f, 2f};
 
     /**
      * Default constructor with production JDBC DAOs.
@@ -89,14 +102,18 @@ public class RunServiceImpl implements RunService {
         if (req == null) {
             throw new ValidationException("CreateRunRequest cannot be null");
         }
-        if (req.getPlayerId() == null || req.getPlayerId().trim().isEmpty()) {
+        boolean guest = req.isGuest();
+        String requestedId = req.getPlayerId() == null ? "" : req.getPlayerId().trim();
+        if (!guest && requestedId.isEmpty()) {
             throw new ValidationException("Player ID cannot be null or empty");
         }
 
-        String playerId = req.getPlayerId().trim();
-        String username = "GuestRunner";
+        String runId = UUID.randomUUID().toString();
+        // guest runs (Quick Play) don't need a profile and are never saved (GDD)
+        String playerId = guest ? "guest-" + runId.substring(0, 8) : requestedId;
+        String username = "Guest";
 
-        if (!req.isGuest()) {
+        if (!guest) {
             Optional<PlayerDto> playerOpt = profileDao.findById(playerId);
             if (playerOpt.isEmpty()) {
                 throw new ValidationException("Player profile not found for id: " + playerId);
@@ -105,7 +122,6 @@ public class RunServiceImpl implements RunService {
         }
 
         long seed = (req.getSeed() != 0L) ? req.getSeed() : System.currentTimeMillis();
-        String runId = UUID.randomUUID().toString();
 
         FloorGenerator floorGenerator = new FloorGenerator(seed);
         Floor floor = floorGenerator.generateFloor(1);
@@ -138,6 +154,8 @@ public class RunServiceImpl implements RunService {
         );
         session.getEventLog().add("Run initiated. Floor 1 generated from seed " + seed + ".");
         session.getEventLog().add("Possessed host " + hostType + " at position (" + startPos.getX() + ", " + startPos.getY() + ").");
+        session.setGuest(guest);
+        updateSection(session);
 
         activeRuns.put(runId, session);
 
@@ -146,7 +164,8 @@ public class RunServiceImpl implements RunService {
 
     @Override
     public RunResponse processCommand(String runId, CommandRequest req)
-            throws RunNotFoundException, ValidationException, DatabaseException {
+            throws RunNotFoundException, ValidationException, DatabaseException,
+            AbilityCooldownException, LieThresholdNotMetException {
         validateRunId(runId);
         ActiveRunSession session = activeRuns.get(runId.trim());
         if (session == null) {
@@ -172,16 +191,15 @@ public class RunServiceImpl implements RunService {
                 turnResult = engine.executeMove(dir);
             }
             case "SKIP", "WAIT" -> turnResult = engine.executeWait();
-            case "EJECT" -> {
-                Parasite activeParasite = engine.getActiveParasite();
-                if (activeParasite != null && !activeParasite.isHostless()) {
-                    activeParasite.eject();
-                    turnResult = engine.executeWait();
-                } else {
-                    turnResult = engine.executeWait();
-                }
+            case "ATTACK" -> turnResult = attack(engine, req);
+            case "ABILITY" -> turnResult = useAbility(session);
+            case "EJECT" -> turnResult = eject(session);
+            case "RECALL" -> {
+                // a recall shows the true map of the section and doesn't use a turn (GDD)
+                recall(session);
+                return buildRunResponse(session, null);
             }
-            default -> turnResult = engine.executeWait();
+            default -> throw new ValidationException("Unknown command: " + cmdType);
         }
 
         if (turnResult.getMessage() != null && !turnResult.getMessage().trim().isEmpty()) {
@@ -191,8 +209,101 @@ public class RunServiceImpl implements RunService {
         if (turnResult.isFloorCompleted()) {
             recordFloorCompletion(session);
         }
+        updateSection(session);
 
         return buildRunResponse(session, turnResult);
+    }
+
+    /** Melee attack: the engine attacks by moving into an adjacent enemy's tile. */
+    private TurnResult attack(TurnEngine engine, CommandRequest req) throws ValidationException {
+        Parasite parasite = engine.getActiveParasite();
+        if (parasite == null || parasite.isHostless()) {
+            throw new ValidationException("You need a host to attack.");
+        }
+        Position from = parasite.getPosition();
+        int dx = req.getTargetX() - from.getX();
+        int dy = req.getTargetY() - from.getY();
+        if (Math.abs(dx) + Math.abs(dy) != 1) {
+            throw new ValidationException("That target is out of reach.");
+        }
+        boolean enemyThere = engine.getBoard().getEntities().stream().anyMatch(e -> e instanceof Enemy enemy
+                && enemy.isAlive() && e.getPosition().getX() == req.getTargetX()
+                && e.getPosition().getY() == req.getTargetY());
+        if (!enemyThere) {
+            throw new ValidationException("There's no enemy there.");
+        }
+        Direction dir = dx == 1 ? Direction.RIGHT : dx == -1 ? Direction.LEFT : dy == 1 ? Direction.DOWN : Direction.UP;
+        return engine.executeMove(dir);
+    }
+
+    /** Uses the current host's ability, then ends the turn. */
+    private TurnResult useAbility(ActiveRunSession session) throws ValidationException, AbilityCooldownException {
+        TurnEngine engine = session.getTurnEngine();
+        Parasite parasite = engine.getActiveParasite();
+        if (parasite == null || parasite.isHostless()) {
+            throw new ValidationException("You need a host to use abilities.");
+        }
+        UseAbilityCommand ability = new UseAbilityCommand();
+        if (!ability.isValid(engine.getBoard(), parasite, engine.getRunState())) {
+            throw new AbilityCooldownException("Your host's ability isn't ready yet.");
+        }
+        ability.execute(engine.getBoard(), parasite, engine.getRunState());
+        session.getEventLog().add("Your host used its ability.");
+        return engine.executeWait();
+    }
+
+    /** Leaves the host; only allowed after enough caught lies (GDD: 2). */
+    private TurnResult eject(ActiveRunSession session) throws ValidationException, LieThresholdNotMetException {
+        TurnEngine engine = session.getTurnEngine();
+        Parasite parasite = engine.getActiveParasite();
+        if (parasite == null || parasite.isHostless()) {
+            throw new ValidationException("You have no host to leave.");
+        }
+        EjectCommand eject = new EjectCommand(true);
+        if (!eject.isValid(engine.getBoard(), parasite, engine.getRunState())) {
+            throw new LieThresholdNotMetException("You can't eject yet. Catch 2 lies on this host first.");
+        }
+        eject.execute(engine.getBoard(), parasite, engine.getRunState());
+        session.getEventLog().add("You leave your host. Find a new one quickly.");
+        return engine.executeWait();
+    }
+
+    /** Spends a recall: the true map of the current section is shown for 2 seconds. */
+    private void recall(ActiveRunSession session) throws ValidationException {
+        TurnEngine engine = session.getTurnEngine();
+        RunState state = engine.getRunState();
+        if (state.getRecallsRemaining() <= 0) {
+            throw new ValidationException("No recalls left on this floor.");
+        }
+        new RecallCommand(state.getCurrentSectionIndex()).execute(engine.getBoard(), engine.getActiveParasite(), state);
+        session.setPendingPreview(RecallCommand.RECALL_DURATION_SECONDS);
+        session.getEventLog().add("You recall the true layout of this section.");
+    }
+
+    /**
+     * Tracks which section the player is in. The first time a section is
+     * entered its true terrain is previewed for 5, 4, 3 or 2 seconds (GDD).
+     */
+    private void updateSection(ActiveRunSession session) {
+        TurnEngine engine = session.getTurnEngine();
+        Parasite parasite = engine.getActiveParasite();
+        if (parasite == null) {
+            return;
+        }
+        Floor floor = engine.getBoard().getCurrentFloor();
+        if (session.getPreviewedFloor() != session.getFloorNumber()) {
+            session.getPreviewedSections().clear();
+            session.setPreviewedFloor(session.getFloorNumber());
+        }
+        floor.getSectionForPosition(parasite.getPosition()).ifPresent(section -> {
+            int index = section.getSectionIndex();
+            engine.getRunState().setCurrentSectionIndex(index);
+            if (session.getPreviewedSections().add(index)) {
+                float seconds = PREVIEW_SECONDS[Math.min(index, PREVIEW_SECONDS.length - 1)];
+                session.setPendingPreview(seconds);
+                session.getEventLog().add("Section " + (index + 1) + " of 4: memorise the layout.");
+            }
+        });
     }
 
     @Override
@@ -202,6 +313,9 @@ public class RunServiceImpl implements RunService {
         ActiveRunSession session = activeRuns.remove(runId.trim());
         if (session == null) {
             throw new RunNotFoundException("Active run session not found for id: " + runId);
+        }
+        if (session.isGuest()) {
+            return; // guest runs have no profile to record them on
         }
 
         PlayerEntity playerEntity = new PlayerEntity(session.getPlayerId(), session.getUsername(), session.getStartTime().toString());
@@ -314,25 +428,33 @@ public class RunServiceImpl implements RunService {
         int width = floor.getWidth();
         int height = floor.getHeight();
 
+        // a preview or recall shows the true terrain of the current section for a few seconds
+        float preview = session.takePendingPreview();
+        Optional<Section> previewSection = preview > 0
+                ? floor.getSections().stream()
+                        .filter(s -> s.getSectionIndex() == runState.getCurrentSectionIndex()).findFirst()
+                : Optional.empty();
+
         for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {
                 Position pos = new Position(x, y);
+                if (previewSection.isPresent() && previewSection.get().contains(x, y) && floor.inBounds(pos)) {
+                    TileType actual = floor.getTile(pos).getActualType();
+                    // previews show terrain and the exit only; hazards stay hidden (GDD)
+                    tileDtos.add(new TileDto(x, y, actual.isHazard() ? TileType.FLOOR.name() : actual.name(),
+                            false, false));
+                    continue;
+                }
                 BeliefTile bTile = (beliefMap != null) ? beliefMap.getBelief(pos) : null;
                 if (bTile != null) {
-                    tileDtos.add(new TileDto(
-                            x, y,
-                            bTile.getBelievedType().name(),
-                            bTile.isLie() && !bTile.isVerified(),
-                            bTile.isVerified()
-                    ));
-                } else if (floor.inBounds(pos)) {
-                    tileDtos.add(new TileDto(
-                            x, y,
-                            floor.getTile(pos).getActualType().name(),
-                            false,
-                            true
-                    ));
+                    TileType believed = bTile.getBelievedType();
+                    boolean verified = bTile.isVerified();
+                    // the client only learns what the host believes: every unverified tile shimmers
+                    // the same way, and a believed hazard is never sent as a hazard (GDD FR-S1, D-13)
+                    String shown = !verified && believed.isHazard() ? TileType.FLOOR.name() : believed.name();
+                    tileDtos.add(new TileDto(x, y, shown, !verified, verified));
                 }
+                // tiles the host knows nothing about are not sent at all, so they stay dark
             }
         }
 
@@ -355,11 +477,11 @@ public class RunServiceImpl implements RunService {
         boolean isFloorComplete = (turnResult != null && turnResult.isFloorCompleted()) || runState.isVictory();
         boolean isGameOver = (turnResult != null && turnResult.isGameOver()) || runState.isGameOver();
 
-        return new RunResponse(
+        RunResponse response = new RunResponse(
                 session.getRunId(),
                 session.getFloorNumber(),
                 runState.getCurrentSectionIndex(),
-                0.0f,
+                preview,
                 runState.getTrustScore(),
                 runState.getTurnCount(),
                 floorDto,
@@ -368,6 +490,14 @@ public class RunServiceImpl implements RunService {
                 isFloorComplete,
                 isGameOver
         );
+        response.setParTurns(floor.getParTurns());
+        response.setRecallsRemaining(runState.getRecallsRemaining());
+        response.setLiesCaught(runState.getFloorLiesCaught());
+        Parasite parasite = engine.getActiveParasite();
+        if (parasite != null && !parasite.isHostless() && parasite.getCurrentHost() != null) {
+            response.setPossessedHostId(parasite.getCurrentHost().getId());
+        }
+        return response;
     }
 
     private Host createHostEntity(String hostType, String id, Position pos) {
@@ -414,6 +544,24 @@ public class RunServiceImpl implements RunService {
 
         private int hostTurnsHeld = 0;
         private int hostDamageAbsorbed = 0;
+        private boolean guest;
+        private final Set<Integer> previewedSections = new HashSet<>();
+        private int previewedFloor = -1;
+        private float pendingPreview;
+
+        public boolean isGuest() { return guest; }
+        public void setGuest(boolean guest) { this.guest = guest; }
+        public Set<Integer> getPreviewedSections() { return previewedSections; }
+        public int getPreviewedFloor() { return previewedFloor; }
+        public void setPreviewedFloor(int floor) { this.previewedFloor = floor; }
+        public void setPendingPreview(float seconds) { this.pendingPreview = seconds; }
+
+        /** Returns the preview time waiting to be sent and clears it, so it is sent once. */
+        public float takePendingPreview() {
+            float seconds = pendingPreview;
+            pendingPreview = 0f;
+            return seconds;
+        }
 
         private final List<String> eventLog = Collections.synchronizedList(new ArrayList<>());
         private final List<FloorStatEntity> floorStats = new ArrayList<>();

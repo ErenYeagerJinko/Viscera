@@ -47,10 +47,15 @@ public final class VisibilityFilter {
                 safe.add(safeTile(tile));
             }
         }
-        return new RunResponse(response.getRunId(), response.getFloorNumber(), response.getSectionIndex(),
+        RunResponse copy = new RunResponse(response.getRunId(), response.getFloorNumber(), response.getSectionIndex(),
                 response.getPreviewTimeLeft(), response.getTrustScore(), response.getTurnCount(),
                 new FloorDto(floor.getWidth(), floor.getHeight(), safe), response.getVisibleEntities(),
                 response.getEventLog(), response.isFloorComplete(), response.isGameOver());
+        copy.setParTurns(response.getParTurns());
+        copy.setRecallsRemaining(response.getRecallsRemaining());
+        copy.setLiesCaught(response.getLiesCaught());
+        copy.setPossessedHostId(response.getPossessedHostId());
+        return copy;
     }
 
     private static TileDto safeTile(TileDto tile) {

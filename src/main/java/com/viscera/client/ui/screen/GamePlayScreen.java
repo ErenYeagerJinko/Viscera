@@ -196,6 +196,9 @@ public final class GamePlayScreen implements Screen {
         try {
             buildRun(screens, chosen, note);
             pauseButton.setDisable(false);
+            if (run.previewSeconds() > 0) {
+                showServerTrueMap("Section preview"); // the run opens with the first section's preview
+            }
             if (animation != null && root.getScene() != null) {
                 animation.start();
             }
@@ -348,7 +351,12 @@ public final class GamePlayScreen implements Screen {
             overlay.showLieCaught(run.hostless() ? run.liesToEject() : run.lies(),
                     run.liesToEject(), settings.reducedMotion());
         }
-        if (outcome.recall() && run.trueCells() != null) {
+        if (outcome.recall() && run.trueCells() == null) {
+            // a server preview or recall: the response already holds the true map of the section
+            boolean recalled = outcome.messages().stream().anyMatch(m -> m.toLowerCase(java.util.Locale.ROOT)
+                    .contains("recall"));
+            showServerTrueMap(recalled ? "Recall" : "Section preview");
+        } else if (outcome.recall() && run.trueCells() != null) {
             showingTrueMap = true;
             renderer = newRenderer(run.trueCells());
             renderer.setActors(actors(false));
@@ -374,6 +382,24 @@ public final class GamePlayScreen implements Screen {
             });
             beat.play();
         }
+    }
+
+    /**
+     * Keeps the true map from the server on screen for its preview time, with a
+     * countdown, then asks for the normal belief view again. Input is ignored
+     * meanwhile, like the server does until the preview is over (GDD).
+     */
+    private void showServerTrueMap(String title) {
+        showingTrueMap = true;
+        int seconds = Math.max(1, Math.round(run.previewSeconds()));
+        overlay.showTrueMap(title, seconds, () -> run.refresh().whenComplete((back, error) -> onFx(() -> {
+            showingTrueMap = false;
+            if (error != null) {
+                log.add("⚠ " + ApiExceptionHandler.friendlyMessage(error));
+            } else {
+                handle(back);
+            }
+        })));
     }
 
     private void offerRelic(int floor, boolean runWon) {
