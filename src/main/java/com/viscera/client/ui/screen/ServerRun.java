@@ -1,0 +1,497 @@
+package com.viscera.client.ui.screen;
+
+import com.viscera.api.dto.CommandRequest;
+import com.viscera.api.dto.CreateRunRequest;
+import com.viscera.api.dto.EntityDto;
+import com.viscera.api.dto.RunResponse;
+import com.viscera.api.dto.TileDto;
+import com.viscera.client.ui.input.InputContext;
+import com.viscera.client.ui.input.PlayerIntent;
+import com.viscera.client.ui.input.TargetCandidate;
+import com.viscera.client.ui.render.GameArt;
+import com.viscera.client.ui.render.TopDownRenderer.Cell;
+import com.viscera.client.ui.render.TopDownRenderer.Terrain;
+import com.viscera.client.api.ApiClient;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+
+/**
+ * A real run on the game server. Every input is sent as a command, and each
+ * response is turned into what the screen draws: belief cells, sprites and
+ * HUD values.
+ *
+ * <p>The server's response doesn't say directly when a lie was caught or the
+ * player was hit, so this class works it out by comparing two responses:
+ * trust falling means a caught lie (GDD: -10 per lie), and host life falling
+ * by more than the turn's drain means a hit.</p>
+ */
+final class ServerRun implements RunView {
+
+    /** Lies needed before eject unlocks (GDD). */
+    static final int LIES_TO_EJECT = 2;
+
+    private static final Set<String> ENEMIES = Set.of("CRAWLER", "SENTRY", "BOMBER", "HUNTER", "WARDEN");
+    private static final Set<String> HOSTS = Set.of("GUARD", "BAT", "SCOUT", "MEDIC");
+    private static final Map<String, String> ABILITIES = Map.of(
+            "GUARD", "Brace", "BAT", "Echo", "SCOUT", "Flare", "MEDIC", "Mend");
+    private static final Map<String, Integer> DRAIN = Map.of("GUARD", 1, "BAT", 2, "SCOUT", 1, "MEDIC", 2);
+
+    private final ApiClient api;
+    private RunResponse current;
+    private RunResponse previous;
+    private int logSeen;
+    private int lies;
+    private int floorLies;
+    private final Set<String> hostsUsed = new LinkedHashSet<>();
+
+    private ServerRun(ApiClient api, RunResponse first) {
+        this.api = api;
+        this.current = first;
+        this.logSeen = first.getEventLog() == null ? 0 : first.getEventLog().size();
+        rememberHost();
+    }
+
+    /**
+     * Starts a run on the server.
+     *
+     * @param api      client for the server
+     * @param seed     run seed
+     * @param hostType starting host, for example {@code GUARD}
+     * @return completes on the JavaFX thread with the run
+     */
+    static CompletableFuture<ServerRun> start(ApiClient api, long seed, String hostType) {
+        CreateRunRequest req = new CreateRunRequest();
+        req.setSeed(seed);
+        req.setSelectedHostType(hostType);
+        req.setGuest(true);
+        // the run service currently needs a player id even for guest runs
+        req.setPlayerId("guest");
+        return api.startRun(req).thenApply(first -> new ServerRun(api, first));
+    }
+
+    @Override
+    public CompletableFuture<Outcome> play(PlayerIntent intent) {
+        CommandRequest cmd = new CommandRequest();
+        String type = intent.commandType();
+        cmd.setCommandType("SKIP".equals(type) ? "WAIT" : type);
+        if (intent.direction() != null) {
+            cmd.setDirection(intent.direction());
+        }
+        if (intent.targetX() != null && intent.targetY() != null) {
+            cmd.setTargetX(intent.targetX());
+            cmd.setTargetY(intent.targetY());
+        }
+        return api.sendCommand(current.getRunId(), cmd).thenApply(this::accept);
+    }
+
+    /** Takes in a new response and works out what changed since the last one. */
+    Outcome accept(RunResponse next) {
+        previous = current;
+        current = next;
+        List<String> log = next.getEventLog() == null ? List.of() : next.getEventLog();
+        List<String> fresh = new ArrayList<>(log.subList(Math.min(logSeen, log.size()), log.size()));
+        logSeen = log.size();
+
+        boolean turnTaken = next.getTurnCount() > previous.getTurnCount();
+        boolean lieCaught = next.getTrustScore() < previous.getTrustScore();
+        if (lieCaught) {
+            lies++;
+            floorLies++;
+        }
+        EntityDto before = playerEntity(previous);
+        EntityDto after = playerEntity(next);
+        boolean hostChanged = before == null || after == null || !before.getId().equals(after.getId());
+        if (hostChanged) {
+            lies = 0;
+        }
+        int drain = after == null ? 0 : DRAIN.getOrDefault(upper(after.getType()), 1);
+        boolean playerHit = !hostChanged && after != null && before.getHp() - after.getHp() > drain;
+        boolean enemyHit = enemyHpTotal(next) < enemyHpTotal(previous);
+        boolean terrainChanged = !sameTiles(previous, next);
+        if (next.getFloorNumber() != previous.getFloorNumber()) {
+            floorLies = 0;
+        }
+        rememberHost();
+        return new Outcome(fresh, turnTaken, terrainChanged, lieCaught, playerHit, enemyHit, false);
+    }
+
+    // -------------------------------------------------------------- map
+
+    @Override
+    public List<String> introMessages() {
+        return current.getEventLog() == null ? List.of() : List.copyOf(current.getEventLog());
+    }
+
+    @Override
+    public int width() {
+        return current.getFloor().getWidth();
+    }
+
+    @Override
+    public int height() {
+        return current.getFloor().getHeight();
+    }
+
+    @Override
+    public int floorNumber() {
+        return current.getFloorNumber();
+    }
+
+    @Override
+    public int sectionIndex() {
+        return current.getSectionIndex();
+    }
+
+    @Override
+    public List<Cell> beliefCells() {
+        List<Cell> cells = new ArrayList<>();
+        for (TileDto t : current.getFloor().getTiles()) {
+            Terrain terrain = terrain(t.getVisualType());
+            if (terrain != null && t.getX() >= 0 && t.getY() >= 0 && t.getX() < width() && t.getY() < height()) {
+                cells.add(new Cell(t.getX(), t.getY(), terrain, t.isShimmering()));
+            }
+        }
+        return cells;
+    }
+
+    @Override
+    public List<Cell> trueCells() {
+        return null; // the server shows the true map through previews, not on request
+    }
+
+    static Terrain terrain(String visualType) {
+        if (visualType == null) {
+            return null;
+        }
+        return switch (upper(visualType)) {
+            case "FLOOR" -> Terrain.FLOOR;
+            case "WALL" -> Terrain.WALL;
+            case "EXIT", "EXIT_DOOR" -> Terrain.EXIT;
+            case "SPIKE", "SPIKES" -> Terrain.SPIKES;
+            case "POISON_VENT" -> Terrain.POISON_VENT;
+            case "DEEP_WATER" -> Terrain.DEEP_WATER;
+            case "CAUTION" -> Terrain.CAUTION;
+            default -> null; // EMPTY and anything unknown stays black
+        };
+    }
+
+    @Override
+    public List<ActorState> actors() {
+        List<ActorState> list = new ArrayList<>();
+        EntityDto player = playerEntity(current);
+        Map<String, int[]> before = new HashMap<>();
+        if (previous != null) {
+            for (EntityDto e : previous.getVisibleEntities()) {
+                before.put(e.getId(), new int[]{e.getX(), e.getY()});
+            }
+        }
+        if (player != null) {
+            list.add(actor(player, before, true));
+        }
+        for (EntityDto e : current.getVisibleEntities()) {
+            if (player != null && e.getId().equals(player.getId())) {
+                continue;
+            }
+            if (isParasite(e) && player != null && e.getX() == player.getX() && e.getY() == player.getY()) {
+                continue; // the parasite is inside the host, so only the host is drawn
+            }
+            if (art(e) != null) {
+                list.add(actor(e, before, false));
+            }
+        }
+        return list;
+    }
+
+    private ActorState actor(EntityDto e, Map<String, int[]> before, boolean isPlayer) {
+        int[] from = before.getOrDefault(e.getId(), new int[]{e.getX(), e.getY()});
+        if (Math.abs(from[0] - e.getX()) + Math.abs(from[1] - e.getY()) != 1) {
+            from = new int[]{e.getX(), e.getY()}; // only single steps slide; anything else jumps
+        }
+        int tx = -1;
+        int ty = -1;
+        EntityDto player = playerEntity(current);
+        if (!isPlayer && e.isTelegraphed() && player != null
+                && Math.abs(e.getX() - player.getX()) + Math.abs(e.getY() - player.getY()) == 1) {
+            tx = player.getX();
+            ty = player.getY();
+        }
+        GameArt art = isPlayer && art(e) == null ? GameArt.PARASITE : art(e);
+        return new ActorState(art, e.getX(), e.getY(), from[0], from[1], tx, ty, isPlayer);
+    }
+
+    static GameArt art(EntityDto e) {
+        String type = upper(e.getType());
+        if (type.startsWith("PARASITE")) {
+            return GameArt.PARASITE;
+        }
+        for (String name : List.of("GUARD", "BAT", "SCOUT", "MEDIC", "CRAWLER", "SENTRY", "BOMBER", "HUNTER",
+                "WARDEN")) {
+            if (type.contains(name)) {
+                return GameArt.valueOf(name);
+            }
+        }
+        return null;
+    }
+
+    // -------------------------------------------------------------- HUD
+
+    @Override
+    public InputContext inputContext() {
+        EntityDto player = playerEntity(current);
+        List<TargetCandidate> enemies = new ArrayList<>();
+        for (EntityDto e : current.getVisibleEntities()) {
+            if (isEnemy(e)) {
+                enemies.add(new TargetCandidate(e.getId(), e.getX(), e.getY()));
+            }
+        }
+        int x = player == null ? 0 : player.getX();
+        int y = player == null ? 0 : player.getY();
+        if (hostless()) {
+            return new InputContext(x, y, 0, enemies, null, false, 0);
+        }
+        int range = "SCOUT".equals(hostType()) ? 3 : 1;
+        return new InputContext(x, y, range, enemies, upper(abilityName()), false, 0);
+    }
+
+    @Override
+    public String hostName() {
+        return hostless() ? "Parasite (hostless)" : capitalise(hostType());
+    }
+
+    @Override
+    public int life() {
+        EntityDto p = playerEntity(current);
+        return p == null ? 0 : Math.max(0, p.getHp());
+    }
+
+    @Override
+    public int maxLife() {
+        EntityDto p = playerEntity(current);
+        return p == null ? 0 : p.getMaxHp();
+    }
+
+    @Override
+    public boolean hostless() {
+        EntityDto p = playerEntity(current);
+        return p == null || isParasite(p);
+    }
+
+    @Override
+    public int trust() {
+        return current.getTrustScore();
+    }
+
+    @Override
+    public int turn() {
+        return current.getTurnCount();
+    }
+
+    @Override
+    public int par() {
+        return 0; // not in the server response yet
+    }
+
+    @Override
+    public int recalls() {
+        return -1; // not in the server response yet
+    }
+
+    @Override
+    public int lies() {
+        return lies;
+    }
+
+    @Override
+    public int liesToEject() {
+        return LIES_TO_EJECT;
+    }
+
+    @Override
+    public boolean ejectUnlocked() {
+        return !hostless() && lies >= LIES_TO_EJECT;
+    }
+
+    @Override
+    public String abilityName() {
+        return hostless() ? null : ABILITIES.get(hostType());
+    }
+
+    @Override
+    public int cooldown() {
+        return 0; // not in the server response yet
+    }
+
+    @Override
+    public String enemyName() {
+        EntityDto e = nearestEnemy();
+        return e == null ? null : capitalise(upper(e.getType()));
+    }
+
+    @Override
+    public int enemyHp() {
+        EntityDto e = nearestEnemy();
+        return e == null ? 0 : e.getHp();
+    }
+
+    @Override
+    public int enemyMaxHp() {
+        EntityDto e = nearestEnemy();
+        return e == null ? 0 : e.getMaxHp();
+    }
+
+    @Override
+    public int playerX() {
+        EntityDto p = playerEntity(current);
+        return p == null ? 0 : p.getX();
+    }
+
+    @Override
+    public int playerY() {
+        EntityDto p = playerEntity(current);
+        return p == null ? 0 : p.getY();
+    }
+
+    @Override
+    public boolean floorComplete() {
+        return current.isFloorComplete();
+    }
+
+    @Override
+    public boolean gameOver() {
+        return current.isGameOver();
+    }
+
+    @Override
+    public int hostLifeLeft() {
+        return hostless() ? 0 : life();
+    }
+
+    @Override
+    public int floorLies() {
+        return floorLies;
+    }
+
+    @Override
+    public List<String> hostsUsed() {
+        return List.copyOf(hostsUsed);
+    }
+
+    /** Builds a run from a first response without a server, for tests. */
+    static ServerRun ofResponse(RunResponse first) {
+        return new ServerRun(null, first);
+    }
+
+    /** Run id on the server. */
+    String runId() {
+        return current.getRunId();
+    }
+
+    // -------------------------------------------------------------- helpers
+
+    /** The entity the player controls: the host the parasite is in, or the parasite while hostless. */
+    static EntityDto playerEntity(RunResponse r) {
+        if (r == null || r.getVisibleEntities() == null) {
+            return null;
+        }
+        EntityDto parasite = null;
+        for (EntityDto e : r.getVisibleEntities()) {
+            if (isParasite(e)) {
+                parasite = e;
+            }
+        }
+        if (parasite == null) {
+            return null;
+        }
+        for (EntityDto e : r.getVisibleEntities()) {
+            if (!isParasite(e) && HOSTS.contains(hostKey(e)) && e.getX() == parasite.getX()
+                    && e.getY() == parasite.getY()) {
+                return e;
+            }
+        }
+        return parasite;
+    }
+
+    private static boolean isParasite(EntityDto e) {
+        return upper(e.getType()).startsWith("PARASITE") || upper(e.getId()).startsWith("PARASITE");
+    }
+
+    private static boolean isEnemy(EntityDto e) {
+        String type = upper(e.getType());
+        return ENEMIES.stream().anyMatch(type::contains);
+    }
+
+    private static String hostKey(EntityDto e) {
+        String type = upper(e.getType());
+        return HOSTS.stream().filter(type::contains).findFirst().orElse("");
+    }
+
+    private String hostType() {
+        EntityDto p = playerEntity(current);
+        return p == null ? "" : hostKey(p);
+    }
+
+    private EntityDto nearestEnemy() {
+        EntityDto best = null;
+        int bestDist = Integer.MAX_VALUE;
+        int px = playerX();
+        int py = playerY();
+        for (EntityDto e : current.getVisibleEntities()) {
+            if (isEnemy(e) && e.getHp() > 0) {
+                int d = Math.abs(e.getX() - px) + Math.abs(e.getY() - py);
+                if (d < bestDist) {
+                    bestDist = d;
+                    best = e;
+                }
+            }
+        }
+        return best;
+    }
+
+    private static int enemyHpTotal(RunResponse r) {
+        int total = 0;
+        for (EntityDto e : r.getVisibleEntities()) {
+            if (isEnemy(e)) {
+                total += Math.max(0, e.getHp());
+            }
+        }
+        return total;
+    }
+
+    private static boolean sameTiles(RunResponse a, RunResponse b) {
+        List<TileDto> ta = a.getFloor().getTiles();
+        List<TileDto> tb = b.getFloor().getTiles();
+        if (a.getFloor().getWidth() != b.getFloor().getWidth() || ta.size() != tb.size()) {
+            return false;
+        }
+        for (int i = 0; i < ta.size(); i++) {
+            TileDto x = ta.get(i);
+            TileDto y = tb.get(i);
+            if (x.getX() != y.getX() || x.getY() != y.getY() || x.isShimmering() != y.isShimmering()
+                    || !String.valueOf(x.getVisualType()).equals(String.valueOf(y.getVisualType()))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void rememberHost() {
+        if (!hostless()) {
+            hostsUsed.add(capitalise(hostType()));
+        }
+    }
+
+    private static String upper(String s) {
+        return s == null ? "" : s.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private static String capitalise(String upper) {
+        return upper.isEmpty() ? upper : upper.charAt(0) + upper.substring(1).toLowerCase(Locale.ROOT);
+    }
+}

@@ -3,7 +3,10 @@ package com.viscera.client.ui.screen;
 import com.viscera.client.ui.component.BeliefOverlay;
 import com.viscera.client.ui.component.GameHud;
 import com.viscera.client.ui.component.MessageLogView;
+import com.viscera.client.api.ApiExceptionHandler;
+import com.viscera.client.api.ServerConnection;
 import com.viscera.client.ui.component.RelicChoiceDialog;
+import javafx.application.Platform;
 import com.viscera.client.ui.input.SeedParser;
 import com.viscera.client.ui.state.ClientSettings;
 import com.viscera.client.ui.state.RunRecords;
@@ -47,9 +50,10 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Quick Play screen. Until the client is connected to the server it plays a
- * local mock run ({@link QuickPlayRun}). Keyboard, map clicks, the D-pad and
- * the HUD buttons all go through the same {@link InputMapper}.
+ * The game screen. It plays a real run on the game server ({@link ServerRun});
+ * if the server isn't available it says why and falls back to the practice
+ * floor ({@link QuickPlayRun}). Keyboard, map clicks, the D-pad and the HUD
+ * buttons all go through the same {@link InputMapper}.
  */
 public final class GamePlayScreen implements Screen {
 
@@ -57,6 +61,10 @@ public final class GamePlayScreen implements Screen {
     public static final int RECALL_SECONDS = 2;
     /** Pause between the end of a floor and the relic choice, so the last move can be seen. */
     public static final Duration END_DELAY = Duration.millis(900);
+    /** Floor of the Warden; clearing it wins the run (GDD). */
+    public static final int LAST_FLOOR = 6;
+    /** How long to wait for the game server before using the practice floor. */
+    public static final long SERVER_WAIT_SECONDS = 15;
 
 
     private final BorderPane root = new BorderPane();
@@ -78,7 +86,10 @@ public final class GamePlayScreen implements Screen {
     private AnimationTimer animation;
     private boolean paused;
 
-    private QuickPlayRun run;
+    private RunView run;
+    private boolean waiting;
+    private final String hostType;
+    private final List<FloorResult> clearedFloors = new ArrayList<>();
     private CanvasRenderer renderer;
     private MapView view;
     private Camera2D camera;
@@ -106,9 +117,21 @@ public final class GamePlayScreen implements Screen {
      * @param seed     run seed, shown on the run summary
      */
     public GamePlayScreen(ScreenManager screens, String runLabel, String player, long seed) {
+        this(screens, runLabel, player, seed, "GUARD");
+    }
+
+    /** Builds a run screen for a profile with a chosen starting host.
+     * @param screens  navigation manager
+     * @param runLabel text shown in the header
+     * @param player   name shown on the run summary
+     * @param seed     run seed
+     * @param hostType starting host, for example {@code GUARD}
+     */
+    public GamePlayScreen(ScreenManager screens, String runLabel, String player, long seed, String hostType) {
         this.screens = screens;
         this.player = player;
         this.seed = seed;
+        this.hostType = hostType == null ? "GUARD" : hostType.toUpperCase(java.util.Locale.ROOT);
         root.setPadding(new Insets(16));
         back.setOnAction(event -> screens.back());
         pauseButton.setOnAction(event -> pause());
@@ -121,10 +144,48 @@ public final class GamePlayScreen implements Screen {
         header.setPadding(new Insets(0, 0, 12, 0));
         root.setTop(header);
         root.addEventFilter(KeyEvent.KEY_PRESSED, event -> onKey(event, screens));
+        pauseButton.setDisable(true);
+        Label starting = new Label("Starting a run on the game server...");
+        starting.getStyleClass().add("subtitle");
+        root.setCenter(starting);
+        ServerConnection.whenReady()
+                .thenCompose(api -> ServerRun.start(api, seed, this.hostType))
+                .orTimeout(SERVER_WAIT_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
+                .whenComplete((serverRun, error) -> onFx(() -> {
+                    if (error == null) {
+                        startRun(screens, serverRun, null);
+                    } else {
+                        startRun(screens, new QuickPlayRun(), "⚠ " + whyNoServer(error)
+                                + " Playing the practice floor instead.");
+                    }
+                }));
+    }
+
+    private static String whyNoServer(Throwable error) {
+        Throwable cause = ApiExceptionHandler.unwrap(error);
+        if (cause instanceof java.util.concurrent.TimeoutException) {
+            return ServerConnection.problem() == null ? "The game server took too long." : ServerConnection.problem();
+        }
+        return ApiExceptionHandler.friendlyMessage(cause);
+    }
+
+    private static void onFx(Runnable action) {
+        if (Platform.isFxApplicationThread()) {
+            action.run();
+        } else {
+            Platform.runLater(action);
+        }
+    }
+
+    private void startRun(ScreenManager screens, RunView chosen, String note) {
         try {
-            buildRun(screens);
+            buildRun(screens, chosen, note);
+            pauseButton.setDisable(false);
+            if (animation != null && root.getScene() != null) {
+                animation.start();
+            }
+            root.requestFocus();
         } catch (IllegalStateException ex) {
-            pauseButton.setDisable(true);
             Label error = new Label("⚠ " + ex.getMessage());
             error.setWrapText(true);
             error.getStyleClass().add("error");
@@ -132,10 +193,10 @@ public final class GamePlayScreen implements Screen {
         }
     }
 
-    private void buildRun(ScreenManager screens) {
-        run = new QuickPlayRun();
+    private void buildRun(ScreenManager screens, RunView chosen, String note) {
+        run = chosen;
         // the view is chosen when the run starts; changing it in Settings applies to the next run
-        view = MapView.of(settings.isometricView(), QuickPlayFixture.WIDTH, QuickPlayFixture.HEIGHT);
+        view = MapView.of(settings.isometricView(), run.width(), run.height());
         renderer = newRenderer(run.beliefCells());
         camera = new Camera2D(view.pixelWidth(), view.pixelHeight(), 0, 0);
         canvas = new Canvas();
@@ -174,9 +235,11 @@ public final class GamePlayScreen implements Screen {
         sideScroll.setFocusTraversable(false);
         root.setRight(sideScroll);
 
-        log = new MessageLogView(List.of(
-                "Floor 1 entered. You possess the Guard.",
-                "Section preview ended. Unverified terrain shimmers."));
+        List<String> intro = new ArrayList<>(run.introMessages());
+        if (note != null) {
+            intro.add(note);
+        }
+        log = new MessageLogView(intro);
         VBox logBox = new VBox(5, new Label("Message log"), log);
         logBox.setPadding(new Insets(12, 0, 0, 0));
         root.setBottom(logBox);
@@ -243,10 +306,21 @@ public final class GamePlayScreen implements Screen {
     }
 
     private void play(PlayerIntent intent) {
-        if (showingTrueMap) {
-            return; // like the server, ignore gameplay input while the true map is shown
+        if (showingTrueMap || waiting || runEnding) {
+            return; // ignore input while the true map is shown or the server is still answering
         }
-        QuickPlayRun.Outcome outcome = run.apply(intent);
+        waiting = true;
+        run.play(intent).whenComplete((outcome, error) -> onFx(() -> {
+            waiting = false;
+            if (error != null) {
+                log.add("⚠ " + ApiExceptionHandler.friendlyMessage(error));
+            } else {
+                handle(outcome);
+            }
+        }));
+    }
+
+    private void handle(RunView.Outcome outcome) {
         outcome.messages().forEach(log::add);
         if (outcome.playerHit()) {
             playerHitAt = clock;
@@ -256,10 +330,10 @@ public final class GamePlayScreen implements Screen {
         }
         refreshView(outcome);
         if (outcome.lieCaught()) {
-            overlay.showLieCaught(run.hostless() ? QuickPlayRun.LIES_TO_EJECT : run.lies(),
-                    QuickPlayRun.LIES_TO_EJECT, settings.reducedMotion());
+            overlay.showLieCaught(run.hostless() ? run.liesToEject() : run.lies(),
+                    run.liesToEject(), settings.reducedMotion());
         }
-        if (outcome.recall()) {
+        if (outcome.recall() && run.trueCells() != null) {
             showingTrueMap = true;
             renderer = newRenderer(run.trueCells());
             renderer.setActors(actors(false));
@@ -271,21 +345,27 @@ public final class GamePlayScreen implements Screen {
         }
         if ((run.floorComplete() || run.gameOver()) && !runEnding) {
             runEnding = true;
-            overlay.showSticky(run.floorComplete() ? "Floor cleared!" : "⚠ Run over.");
+            boolean practice = run instanceof QuickPlayRun;
+            boolean won = run.floorComplete() && (practice || run.floorNumber() >= LAST_FLOOR);
+            overlay.showSticky(run.gameOver() ? "⚠ Run over." : "Floor " + run.floorNumber() + " cleared!");
+            int floor = run.floorNumber();
             PauseTransition beat = new PauseTransition(END_DELAY);
             beat.setOnFinished(e -> {
                 if (run.floorComplete()) {
-                    offerRelic();
+                    offerRelic(floor, won);
                 } else {
-                    showSummary(null);
+                    showSummary();
                 }
             });
             beat.play();
         }
     }
 
-    private void offerRelic() {
-        RelicChoiceDialog dialog = new RelicChoiceDialog(1, RunRecords.offer(seed, 1, List.of()));
+    private void offerRelic(int floor, boolean runWon) {
+        List<String> owned = clearedFloors.stream().map(FloorResult::relic).filter(java.util.Objects::nonNull)
+                .map(name -> RunRecords.catalog().stream().filter(r -> r.name().equals(name)).findFirst()
+                        .map(Relic::id).orElse(name)).toList();
+        RelicChoiceDialog dialog = new RelicChoiceDialog(floor, RunRecords.offer(seed, floor, owned));
         if (root.getScene() != null) {
             dialog.initOwner(root.getScene().getWindow());
         }
@@ -295,41 +375,59 @@ public final class GamePlayScreen implements Screen {
             if (relic != null) {
                 log.add("You take " + relic.name() + ".");
             }
-            showSummary(relic);
+            clearedFloors.add(new FloorResult(floor, run.hostLifeLeft(), run.turn(), run.par(), run.floorLies(),
+                    relic == null ? null : relic.name()));
+            if (runWon || run.gameOver()) {
+                showSummary();
+            } else {
+                // a server run carries on: the next command takes the player down a floor
+                overlay.hide();
+                runEnding = false;
+                log.add("Head on to floor " + (floor + 1) + ".");
+            }
         });
         dialog.show();
     }
 
-    private void showSummary(Relic relic) {
-        List<FloorResult> floors = run.floorComplete()
-                ? List.of(new FloorResult(1, run.hostLifeLeft(), run.turn(), run.par(), run.floorLies(),
-                        relic == null ? null : relic.name()))
-                : List.of();
-        screens.replace(new RunSummaryScreen(screens, new RunSummary(seed, player, floors, run.hostsUsed(), false)));
+    private void showSummary() {
+        boolean victory = run.floorComplete() && run.floorNumber() >= LAST_FLOOR;
+        if (run instanceof ServerRun serverRun) {
+            ServerConnection.client().ifPresent(api -> api.endRun(serverRun.runId(), victory));
+        }
+        screens.replace(new RunSummaryScreen(screens,
+                new RunSummary(seed, player, clearedFloors, run.hostsUsed(), victory)));
     }
 
     // -------------------------------------------------------------- view
 
-    private void refreshView(QuickPlayRun.Outcome outcome) {
-        if (outcome != null && outcome.terrainChanged() && !showingTrueMap) {
+    private void refreshView(RunView.Outcome outcome) {
+        if (run.width() != view.columns() || run.height() != view.rows()) {
+            // a new floor of a different size: rebuild the view and camera
+            view = MapView.of(view.isometric(), run.width(), run.height());
+            camera = new Camera2D(view.pixelWidth(), view.pixelHeight(), canvas.getWidth(), canvas.getHeight());
+            renderer = newRenderer(run.beliefCells());
+            recentre(true);
+        } else if (outcome != null && outcome.terrainChanged() && !showingTrueMap) {
             renderer = newRenderer(run.beliefCells());
         }
+        heading.setText("Floor " + run.floorNumber() + "   ·   Section " + (run.sectionIndex() + 1) + " / 4");
         renderer.setActors(actors(outcome != null && outcome.turnTaken()));
         recentre(false);
-        int crawlerHp = run.crawlerHp();
         hud.update(new GameHud.Snapshot(run.hostName(), run.life(), run.maxLife(), run.hostless(), run.trust(),
-                run.turn(), run.par(), run.recalls(), run.lies(), QuickPlayRun.LIES_TO_EJECT, run.ejectUnlocked(),
-                run.abilityName(), run.cooldown(), crawlerHp > 0 ? "Crawler" : null, crawlerHp,
-                QuickPlayRun.CRAWLER_HP));
+                run.turn(), run.par(), run.recalls(), run.lies(), run.liesToEject(), run.ejectUnlocked(),
+                run.abilityName(), run.cooldown(), run.enemyName(), run.enemyHp(), run.enemyMaxHp()));
         canvas.setAccessibleText("You are the " + run.hostName() + ". Shimmering tiles are unverified.");
     }
 
     private List<Actor> actors(boolean animateMoves) {
         List<Actor> list = new ArrayList<>();
-        for (QuickPlayRun.ActorState a : run.actors()) {
+        for (RunView.ActorState a : run.actors()) {
             List<Target> targets = a.targetX() >= 0 ? List.of(new Target(a.targetX(), a.targetY())) : List.of();
-            double hitAt = a.isPlayer() ? playerHitAt : a.art() == GameArt.CRAWLER ? crawlerHitAt
-                    : Double.NEGATIVE_INFINITY;
+            boolean enemy = switch (a.art()) {
+                case CRAWLER, SENTRY, BOMBER, HUNTER, WARDEN -> true;
+                default -> false;
+            };
+            double hitAt = a.isPlayer() ? playerHitAt : enemy ? crawlerHitAt : Double.NEGATIVE_INFINITY;
             Step step = animateMoves && a.moved() ? new Step(a.fromX(), a.fromY(), clock) : null;
             list.add(new Actor(a.art(), a.x(), a.y(), targets, hitAt, step));
         }

@@ -23,7 +23,7 @@ import java.util.Set;
  * <p>It only uses client types, so swapping it for the real server later
  * doesn't touch the API contract.</p>
  */
-final class QuickPlayRun {
+final class QuickPlayRun implements RunView {
 
     // GDD values
     static final int MAX_TRUST = 100;
@@ -70,38 +70,6 @@ final class QuickPlayRun {
         }
     }
 
-    /**
-     * What happened after one input.
-     *
-     * @param messages       lines for the message log
-     * @param turnTaken      true when the input used a turn
-     * @param terrainChanged true when tiles were verified, so the map must be redrawn
-     * @param lieCaught      true when a lie was caught (show the banner)
-     * @param playerHit      true when the player took damage (flash)
-     * @param crawlerHit     true when the Crawler took damage (flash)
-     * @param recall         true when a recall started (show the true map)
-     */
-    record Outcome(List<String> messages, boolean turnTaken, boolean terrainChanged, boolean lieCaught,
-                   boolean playerHit, boolean crawlerHit, boolean recall) {
-    }
-
-    /**
-     * A visible character for the renderer.
-     *
-     * @param art      sprite
-     * @param x        column
-     * @param y        row
-     * @param fromX    column before this turn's move, or the same as x
-     * @param fromY    row before this turn's move, or the same as y
-     * @param targetX  column the actor will attack next turn, or -1
-     * @param targetY  row the actor will attack next turn, or -1
-     * @param isPlayer true for the player's character
-     */
-    record ActorState(GameArt art, int x, int y, int fromX, int fromY, int targetX, int targetY, boolean isPlayer) {
-        boolean moved() {
-            return x != fromX || y != fromY;
-        }
-    }
 
     private final char[][] map;
     private final Set<Long> verified = new HashSet<>();
@@ -507,7 +475,8 @@ final class QuickPlayRun {
      *
      * @return visible cells
      */
-    List<Cell> beliefCells() {
+    @Override
+    public List<Cell> beliefCells() {
         List<Cell> cells = new ArrayList<>();
         forEachKnown((x, y) -> {
             char tile = symbol(x, y);
@@ -525,7 +494,8 @@ final class QuickPlayRun {
      *
      * @return visible cells
      */
-    List<Cell> trueCells() {
+    @Override
+    public List<Cell> trueCells() {
         List<Cell> cells = new ArrayList<>();
         forEachKnown((x, y) -> {
             Terrain t = truth(x, y);
@@ -540,7 +510,8 @@ final class QuickPlayRun {
      *
      * @return visible actors
      */
-    List<ActorState> actors() {
+    @Override
+    public List<ActorState> actors() {
         List<ActorState> list = new ArrayList<>();
         GameArt playerArt = host == null ? GameArt.PARASITE : host.art;
         list.add(new ActorState(playerArt, px, py, prevPx, prevPy, -1, -1, true));
@@ -559,7 +530,8 @@ final class QuickPlayRun {
      *
      * @return the context
      */
-    InputContext inputContext() {
+    @Override
+    public InputContext inputContext() {
         List<TargetCandidate> enemies = crawlerAlive ? List.of(new TargetCandidate("crawler", cx, cy)) : List.of();
         if (host == null) {
             return new InputContext(px, py, 0, enemies, null, false, 0);
@@ -567,51 +539,63 @@ final class QuickPlayRun {
         return new InputContext(px, py, 1, enemies, cooldown == 0 ? host.abilityId : null, false, 0);
     }
 
-    String hostName() {
+    @Override
+    public String hostName() {
         return host == null ? "Parasite (hostless)" : host.label;
     }
 
-    int life() {
+    @Override
+    public int life() {
         return host == null ? Math.max(0, hostlessTurns) : Math.max(0, hostHp);
     }
 
-    int maxLife() {
+    @Override
+    public int maxLife() {
         return host == null ? HOSTLESS_TURNS : host.maxHp;
     }
 
-    boolean hostless() {
+    @Override
+    public boolean hostless() {
         return host == null;
     }
 
-    int trust() {
+    @Override
+    public int trust() {
         return trust;
     }
 
-    int turn() {
+    @Override
+    public int turn() {
         return turn;
     }
 
-    int par() {
+    @Override
+    public int par() {
         return par;
     }
 
-    int recalls() {
+    @Override
+    public int recalls() {
         return recalls;
     }
 
-    int lies() {
+    @Override
+    public int lies() {
         return lies;
     }
 
-    boolean ejectUnlocked() {
+    @Override
+    public boolean ejectUnlocked() {
         return host != null && lies >= LIES_TO_EJECT;
     }
 
-    String abilityName() {
+    @Override
+    public String abilityName() {
         return host == null ? null : host.abilityName;
     }
 
-    int cooldown() {
+    @Override
+    public int cooldown() {
         return cooldown;
     }
 
@@ -619,35 +603,95 @@ final class QuickPlayRun {
         return crawlerAlive ? crawlerHp : 0;
     }
 
-    int playerX() {
+    @Override
+    public int playerX() {
         return px;
     }
 
-    int playerY() {
+    @Override
+    public int playerY() {
         return py;
     }
 
-    boolean floorComplete() {
+    @Override
+    public boolean floorComplete() {
         return floorComplete;
     }
 
     /** Lies caught on this floor, across all hosts. */
-    int floorLies() {
+    @Override
+    public int floorLies() {
         return lieTotal();
     }
 
     /** Hosts possessed so far, in order. */
-    List<String> hostsUsed() {
+    @Override
+    public List<String> hostsUsed() {
         return medicWaiting ? List.of(Host.GUARD.label) : List.of(Host.GUARD.label, Host.MEDIC.label);
     }
 
     /** Host life when the floor was cleared, 0 while hostless. */
-    int hostLifeLeft() {
+    @Override
+    public int hostLifeLeft() {
         return host == null ? 0 : Math.max(0, hostHp);
     }
 
-    boolean gameOver() {
+    @Override
+    public boolean gameOver() {
         return gameOver;
+    }
+
+    // -------------------------------------------------------------- RunView
+
+    @Override
+    public java.util.concurrent.CompletableFuture<Outcome> play(PlayerIntent intent) {
+        return java.util.concurrent.CompletableFuture.completedFuture(apply(intent));
+    }
+
+    @Override
+    public List<String> introMessages() {
+        return List.of("Practice floor. You possess the Guard.",
+                "Section preview ended. Unverified terrain shimmers.");
+    }
+
+    @Override
+    public int width() {
+        return QuickPlayFixture.WIDTH;
+    }
+
+    @Override
+    public int height() {
+        return QuickPlayFixture.HEIGHT;
+    }
+
+    @Override
+    public int floorNumber() {
+        return 1;
+    }
+
+    @Override
+    public int sectionIndex() {
+        return 0;
+    }
+
+    @Override
+    public int liesToEject() {
+        return LIES_TO_EJECT;
+    }
+
+    @Override
+    public String enemyName() {
+        return crawlerAlive ? "Crawler" : null;
+    }
+
+    @Override
+    public int enemyHp() {
+        return crawlerHp();
+    }
+
+    @Override
+    public int enemyMaxHp() {
+        return CRAWLER_HP;
     }
 
     // -------------------------------------------------------------- test hooks

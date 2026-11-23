@@ -98,7 +98,8 @@ public final class GameHud extends VBox {
         lifeBar.setProgress(s.maxLife() == 0 ? 0 : (double) s.life() / s.maxLife());
         trustText.setText("Trust  " + s.trust() + " / 100");
         trustBar.setProgress(s.trust() / 100.0);
-        turnText.setText("Turn  " + s.turn() + " / par " + s.par());
+        // par and recalls are 0 / -1 when the run doesn't report them
+        turnText.setText(s.par() > 0 ? "Turn  " + s.turn() + " / par " + s.par() : "Turn  " + s.turn());
         if (s.enemyName() == null) {
             enemyText.setText("No enemy in sight");
             enemyBar.setVisible(false);
@@ -120,7 +121,7 @@ public final class GameHud extends VBox {
             ability.setText(label(s.abilityName(), GameAction.ABILITY));
             ability.setDisable(false);
         }
-        recall.setText(label("Recall (" + s.recalls() + " left)", GameAction.RECALL));
+        recall.setText(label(s.recalls() >= 0 ? "Recall (" + s.recalls() + " left)" : "Recall", GameAction.RECALL));
         recall.setDisable(s.recalls() == 0);
         eject.setText(label("Eject (lies " + s.lies() + "/" + s.liesToEject() + ")", GameAction.EJECT));
         eject.setDisable(!s.ejectUnlocked());
