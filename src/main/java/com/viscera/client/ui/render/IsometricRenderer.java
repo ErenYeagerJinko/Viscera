@@ -22,7 +22,11 @@ public final class IsometricRenderer implements CanvasRenderer {
     private final int height;
     private final Cell[][] grid;
     private final EnumMap<GameArt, Image> art = new EnumMap<>(GameArt.class);
+    private static final Color HC_YELLOW = Color.web("#FFFF00");
     private final Band[] bands;
+    private final double[] outlineX = new double[4];
+    private final double[] outlineY = new double[4];
+    private boolean highContrast;
 
     // Foreground terrain must cover sprites and overlays on the preceding diagonal.
     private static final class Band {
@@ -102,6 +106,63 @@ public final class IsometricRenderer implements CanvasRenderer {
         if (caution) gc.drawImage(art.computeIfAbsent(GameArt.CAUTION, GameArt::load), cx - 10, WALL_HEIGHT + 6, 20, 20);
     }
 
+    /** Switches the high-contrast look: walls outlined in white, the exit and hazards in yellow.
+     * @param on true for high contrast
+     */
+    @Override
+    public void setHighContrast(boolean on) {
+        highContrast = on;
+    }
+
+    /** Outlines the important tiles of one diagonal band on top of their art. */
+    private void outlineBand(GraphicsContext gc, int depth, int top) {
+        int first = Math.max(0, depth - height + 1);
+        int last = Math.min(grid[0].length - 1, depth);
+        gc.save();
+        gc.setLineWidth(2);
+        for (int x = first; x <= last; x++) {
+            Cell cell = grid[depth - x][x];
+            if (cell == null || cell.terrain() == Terrain.FLOOR) {
+                continue;
+            }
+            boolean wall = cell.terrain() == Terrain.WALL;
+            gc.setStroke(wall ? Color.WHITE : HC_YELLOW);
+            if (cell.terrain() == Terrain.CAUTION) {
+                gc.setLineDashes(3, 3);
+            }
+            double cx = centerX(x, depth - x);
+            double y0 = top + (wall ? 0 : WALL_HEIGHT);
+            outlineX[0] = cx;
+            outlineX[1] = cx + HALF_W;
+            outlineX[2] = cx;
+            outlineX[3] = cx - HALF_W;
+            outlineY[0] = y0;
+            outlineY[1] = y0 + HALF_H;
+            outlineY[2] = y0 + 2 * HALF_H;
+            outlineY[3] = y0 + HALF_H;
+            gc.strokePolygon(outlineX, outlineY, 4);
+            gc.setLineDashes((double[]) null);
+        }
+        gc.restore();
+    }
+
+    /** High contrast belief marker: a white dashed diamond instead of the cyan shimmer. */
+    private void dashedBelief(GraphicsContext gc, double cx, double top) {
+        outlineX[0] = cx;
+        outlineX[1] = cx + HALF_W - 3;
+        outlineX[2] = cx;
+        outlineX[3] = cx - HALF_W + 3;
+        outlineY[0] = top + 2;
+        outlineY[1] = top + HALF_H;
+        outlineY[2] = top + 2 * HALF_H - 2;
+        outlineY[3] = top + HALF_H;
+        gc.setStroke(Color.WHITE);
+        gc.setLineWidth(2);
+        gc.setLineDashes(4, 3);
+        gc.strokePolygon(outlineX, outlineY, 4);
+        gc.setLineDashes((double[]) null);
+    }
+
     private boolean visible(int x, int y) {
         return y >= 0 && y < height && x >= 0 && x < grid[y].length && grid[y][x] != null;
     }
@@ -128,7 +189,7 @@ public final class IsometricRenderer implements CanvasRenderer {
     @Override
     public void render(GraphicsContext gc, double seconds, boolean reducedMotion, Camera2D camera) {
         gc.save();
-        gc.setFill(VOID);
+        gc.setFill(highContrast ? Color.BLACK : VOID);
         gc.fillRect(0, 0, gc.getCanvas().getWidth(), gc.getCanvas().getHeight());
         gc.translate(-Math.round(camera.x()), -Math.round(camera.y()));
         gc.setImageSmoothing(false);
@@ -142,12 +203,20 @@ public final class IsometricRenderer implements CanvasRenderer {
             gc.drawImage(b.terrain, left - b.left, 0, right - left, b.terrain.getHeight(),
                     left, top, right - left, b.terrain.getHeight());
             int cy = top + WALL_HEIGHT + HALF_H;
+            if (highContrast) {
+                outlineBand(gc, d, top);
+            }
             gc.setGlobalAlpha(ShimmerEffectRenderer.alpha(seconds, d, reducedMotion));
             for (int i = 0; i < b.beliefs.size(); i++) {
                 Cell cell = b.beliefs.get(i);
                 int x = centerX(cell.x(), cell.y()) - HALF_W;
                 if (x + 2 * HALF_W > left && x < right) {
-                    gc.drawImage(shimmer.frame(reducedMotion), x, cy - HALF_H - (cell.terrain() == Terrain.WALL ? WALL_HEIGHT : 0));
+                    int y = cy - HALF_H - (cell.terrain() == Terrain.WALL ? WALL_HEIGHT : 0);
+                    if (highContrast) {
+                        dashedBelief(gc, x + HALF_W, y);
+                    } else {
+                        gc.drawImage(shimmer.frame(reducedMotion), x, y);
+                    }
                 }
             }
             gc.setGlobalAlpha(1);

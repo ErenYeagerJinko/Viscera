@@ -17,5 +17,12 @@ public interface CanvasRenderer {
      * @param camera scroll offsets in projected pixels
      */
     void render(GraphicsContext gc, double seconds, boolean reducedMotion, Camera2D camera);
+
+    /** Switches the high-contrast look (white and yellow outlines on black, GDD accessibility).
+     * Renderers that have no such look ignore it.
+     * @param on true for high contrast
+     */
+    default void setHighContrast(boolean on) {
+    }
 }
 

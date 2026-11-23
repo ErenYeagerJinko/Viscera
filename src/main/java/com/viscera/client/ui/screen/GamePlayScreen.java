@@ -268,6 +268,7 @@ public final class GamePlayScreen implements Screen {
             public void handle(long now) {
                 clock = now / 1e9;
                 camera.update(settings.reducedMotion());
+                renderer.setHighContrast(settings.highContrast());
                 renderer.render(canvas.getGraphicsContext2D(), clock, settings.reducedMotion(), camera);
             }
         };
