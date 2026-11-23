@@ -89,6 +89,7 @@ public final class GamePlayScreen implements Screen {
     private RunView run;
     private boolean waiting;
     private final String hostType;
+    private final String playerId;
     private final List<FloorResult> clearedFloors = new ArrayList<>();
     private CanvasRenderer renderer;
     private MapView view;
@@ -128,6 +129,20 @@ public final class GamePlayScreen implements Screen {
      * @param hostType starting host, for example {@code GUARD}
      */
     public GamePlayScreen(ScreenManager screens, String runLabel, String player, long seed, String hostType) {
+        this(screens, runLabel, player, seed, hostType, null);
+    }
+
+    /** Builds a run screen whose result is recorded on a server profile.
+     * @param screens  navigation manager
+     * @param runLabel text shown in the header
+     * @param player   name shown on the run summary
+     * @param seed     run seed
+     * @param hostType starting host, for example {@code GUARD}
+     * @param playerId server profile id the run belongs to, or {@code null} for a guest run
+     */
+    public GamePlayScreen(ScreenManager screens, String runLabel, String player, long seed, String hostType,
+                          String playerId) {
+        this.playerId = playerId;
         this.screens = screens;
         this.player = player;
         this.seed = seed;
@@ -149,7 +164,7 @@ public final class GamePlayScreen implements Screen {
         starting.getStyleClass().add("subtitle");
         root.setCenter(starting);
         ServerConnection.whenReady()
-                .thenCompose(api -> ServerRun.start(api, seed, this.hostType))
+                .thenCompose(api -> ServerRun.start(api, seed, this.hostType, this.playerId))
                 .orTimeout(SERVER_WAIT_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
                 .whenComplete((serverRun, error) -> onFx(() -> {
                     if (error == null) {
