@@ -1,5 +1,70 @@
 package com.viscera.service;
 
-public interface RunService {
-}
+import com.viscera.api.dto.CommandRequest;
+import com.viscera.api.dto.CreateRunRequest;
+import com.viscera.api.dto.RunResponse;
+import com.viscera.exception.DatabaseException;
+import com.viscera.exception.RunNotFoundException;
+import com.viscera.exception.ValidationException;
 
+/**
+ * Service contract orchestrating authoritative game run lifecycle, turn simulation,
+ * in-memory session management, and persistent run completion per GDD §8.6 and plan.md §2.4.1.
+ */
+public interface RunService {
+
+    /**
+     * Instantiates a new roguelike game run session.
+     * Generates floor 1, initializes in-memory TurnEngine state, and returns the initial authoritative view.
+     *
+     * @param req run creation parameters (seed, playerId, selectedHostType, isGuest)
+     * @return initial RunResponse containing floor tiles, entities, and status
+     * @throws ValidationException if request parameters are missing or invalid
+     * @throws DatabaseException   if initial state persistence encounters a database error
+     */
+    RunResponse startNewRun(CreateRunRequest req) throws ValidationException, DatabaseException;
+
+    /**
+     * Validates and executes a player turn action against the authoritative turn engine.
+     *
+     * @param runId active game run session identifier
+     * @param req   player action command (MOVE, SKIP, EJECT, ABILITY, RECALL)
+     * @return updated authoritative RunResponse reflecting post-turn state
+     * @throws RunNotFoundException if runId does not match an active session
+     * @throws ValidationException  if command arguments are invalid
+     * @throws DatabaseException    if snapshot auto-save fails
+     */
+    RunResponse processCommand(String runId, CommandRequest req)
+            throws RunNotFoundException, ValidationException, DatabaseException;
+
+    /**
+     * Terminates an active game run session, calculates final score breakdown,
+     * and atomically persists all run metrics and child records across 4 database tables.
+     *
+     * @param runId     active run session identifier
+     * @param completed whether the run concluded via dungeon completion (true) or death/surrender (false)
+     * @throws RunNotFoundException if runId is not found
+     * @throws ValidationException  if runId is null or blank
+     * @throws DatabaseException    if database persistence fails
+     */
+    void endRun(String runId, boolean completed)
+            throws RunNotFoundException, ValidationException, DatabaseException;
+
+    /**
+     * Retrieves the current authoritative state of an active run without advancing a turn.
+     *
+     * @param runId active run session identifier
+     * @return current RunResponse
+     * @throws RunNotFoundException if runId is not found
+     * @throws ValidationException  if runId is invalid
+     */
+    RunResponse getRunState(String runId) throws RunNotFoundException, ValidationException;
+
+    /**
+     * Checks if a run session is actively managed in memory.
+     *
+     * @param runId run session identifier
+     * @return true if an active session exists
+     */
+    boolean hasActiveRun(String runId);
+}
