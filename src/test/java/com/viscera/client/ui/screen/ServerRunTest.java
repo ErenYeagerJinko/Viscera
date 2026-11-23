@@ -33,8 +33,37 @@ class ServerRunTest {
     private static RunResponse response(int turn, int trust, List<String> log, EntityDto... entities) {
         List<TileDto> tiles = List.of(new TileDto(0, 0, "WALL", false, true), new TileDto(1, 0, "FLOOR", true, false),
                 new TileDto(2, 0, "EXIT_DOOR", false, true), new TileDto(3, 0, "EMPTY", false, false));
-        return new RunResponse("r1", 1, 0, 0f, trust, turn, new FloorDto(4, 3, tiles), List.of(entities),
+        RunResponse r = new RunResponse("r1", 1, 0, 0f, trust, turn, new FloorDto(4, 3, tiles), List.of(entities),
                 new ArrayList<>(log), false, false);
+        // like the server: name the host the parasite is in, if there is one
+        for (EntityDto e : entities) {
+            if (e.getId().startsWith("host_")) {
+                r.setPossessedHostId(e.getId());
+            }
+        }
+        return r;
+    }
+
+    @Test
+    void afterEjectTheEmptyHostOnTheSameTileIsNotThePlayer() {
+        RunResponse r = response(0, 100, List.of(),
+                entity("parasite_r1", "Parasite", 1, 1, 5, 5), entity("host_r1", "Guard", 1, 1, 20, 30));
+        r.setPossessedHostId(null);
+        ServerRun run = ServerRun.ofResponse(r);
+
+        assertTrue(run.hostless());
+        assertEquals("Parasite (hostless)", run.hostName());
+    }
+
+    @Test
+    void serverLieCounterShowsTheLieBannerEvenWithoutATrustDrop() {
+        EntityDto[] cast = {entity("parasite_r1", "Parasite", 1, 1, 5, 5), entity("host_r1", "Guard", 1, 1, 30, 30)};
+        ServerRun run = ServerRun.ofResponse(response(0, 100, List.of(), cast));
+        RunResponse next = response(1, 100, List.of(), cast);
+        next.setLiesCaught(1);
+
+        assertTrue(run.accept(next).lieCaught());
+        assertEquals(1, run.lies());
     }
 
     @Test

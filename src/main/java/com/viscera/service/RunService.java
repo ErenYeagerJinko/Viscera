@@ -3,7 +3,9 @@ package com.viscera.service;
 import com.viscera.api.dto.CommandRequest;
 import com.viscera.api.dto.CreateRunRequest;
 import com.viscera.api.dto.RunResponse;
+import com.viscera.exception.AbilityCooldownException;
 import com.viscera.exception.DatabaseException;
+import com.viscera.exception.LieThresholdNotMetException;
 import com.viscera.exception.RunNotFoundException;
 import com.viscera.exception.ValidationException;
 
@@ -33,9 +35,12 @@ public interface RunService {
      * @throws RunNotFoundException if runId does not match an active session
      * @throws ValidationException  if command arguments are invalid
      * @throws DatabaseException    if snapshot auto-save fails
+     * @throws AbilityCooldownException     if the host's ability isn't ready
+     * @throws LieThresholdNotMetException  if the player tries to eject before catching enough lies
      */
     RunResponse processCommand(String runId, CommandRequest req)
-            throws RunNotFoundException, ValidationException, DatabaseException;
+            throws RunNotFoundException, ValidationException, DatabaseException,
+            AbilityCooldownException, LieThresholdNotMetException;
 
     /**
      * Terminates an active game run session, calculates final score breakdown,

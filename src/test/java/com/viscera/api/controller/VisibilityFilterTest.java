@@ -78,6 +78,20 @@ class VisibilityFilterTest {
     }
 
     @Test
+    void hudFieldsAreKept() {
+        RunResponse raw = view(0, new TileDto(0, 0, "FLOOR", false, false));
+        raw.setParTurns(17);
+        raw.setRecallsRemaining(1);
+        raw.setLiesCaught(2);
+
+        RunResponse safe = VisibilityFilter.apply(raw);
+
+        assertEquals(17, safe.getParTurns());
+        assertEquals(1, safe.getRecallsRemaining());
+        assertEquals(2, safe.getLiesCaught());
+    }
+
+    @Test
     void nullsAreHandled() {
         assertEquals(null, VisibilityFilter.apply(null));
         RunResponse noFloor = new RunResponse();

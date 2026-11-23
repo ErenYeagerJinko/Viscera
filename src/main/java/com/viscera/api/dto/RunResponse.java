@@ -28,6 +28,10 @@ public class RunResponse implements Serializable {
 
     private boolean isFloorComplete = false;
     private boolean isGameOver = false;
+    private int parTurns = 0;            // 0 when unknown
+    private int recallsRemaining = -1;   // -1 when unknown
+    private int liesCaught = 0;          // lies caught on this floor
+    private String possessedHostId;      // entity id of the host the parasite is in; null while hostless
 
     public RunResponse() {
         this.visibleEntities = new ArrayList<>();
@@ -137,6 +141,78 @@ public class RunResponse implements Serializable {
 
     public void setGameOver(boolean gameOver) {
         isGameOver = gameOver;
+    }
+
+    /**
+     * Par for the current floor (GDD: shortest path x 1.4, rounded up).
+     *
+     * @return par in turns, or 0 when unknown
+     */
+    public int getParTurns() {
+        return parTurns;
+    }
+
+    /**
+     * Sets the par for the current floor.
+     *
+     * @param parTurns par in turns
+     */
+    public void setParTurns(int parTurns) {
+        this.parTurns = parTurns;
+    }
+
+    /**
+     * Recalls left on this floor (GDD: 2 per floor).
+     *
+     * @return recalls left, or -1 when unknown
+     */
+    public int getRecallsRemaining() {
+        return recallsRemaining;
+    }
+
+    /**
+     * Sets the recalls left on this floor.
+     *
+     * @param recallsRemaining recalls left
+     */
+    public void setRecallsRemaining(int recallsRemaining) {
+        this.recallsRemaining = recallsRemaining;
+    }
+
+    /**
+     * Lies caught on the current floor.
+     *
+     * @return the number of lies
+     */
+    public int getLiesCaught() {
+        return liesCaught;
+    }
+
+    /**
+     * Sets the lies caught on the current floor.
+     *
+     * @param liesCaught the number of lies
+     */
+    public void setLiesCaught(int liesCaught) {
+        this.liesCaught = liesCaught;
+    }
+
+    /**
+     * The entity id of the host the parasite is in.
+     *
+     * @return the host's id, or {@code null} while the parasite is hostless
+     */
+    public String getPossessedHostId() {
+        return possessedHostId;
+    }
+
+    /**
+     * Sets the entity id of the host the parasite is in.
+     *
+     * @param possessedHostId the host's id, or {@code null} while hostless
+     */
+    public void setPossessedHostId(String possessedHostId) {
+        this.possessedHostId = possessedHostId;
     }
 
     @Override

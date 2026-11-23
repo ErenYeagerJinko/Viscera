@@ -93,6 +93,16 @@ final class ServerRun implements RunView {
         return api.sendCommand(current.getRunId(), cmd).thenApply(this::accept);
     }
 
+    @Override
+    public float previewSeconds() {
+        return Math.max(0f, current.getPreviewTimeLeft());
+    }
+
+    @Override
+    public CompletableFuture<Outcome> refresh() {
+        return api.getState(current.getRunId()).thenApply(this::accept);
+    }
+
     /** Takes in a new response and works out what changed since the last one. */
     Outcome accept(RunResponse next) {
         previous = current;
@@ -102,10 +112,12 @@ final class ServerRun implements RunView {
         logSeen = log.size();
 
         boolean turnTaken = next.getTurnCount() > previous.getTurnCount();
-        boolean lieCaught = next.getTrustScore() < previous.getTrustScore();
+        // a caught lie shows as the server's lie counter going up, or trust going down (GDD: -10 per lie)
+        int newLies = Math.max(0, next.getLiesCaught() - previous.getLiesCaught());
+        boolean lieCaught = newLies > 0 || next.getTrustScore() < previous.getTrustScore();
         if (lieCaught) {
-            lies++;
-            floorLies++;
+            lies += Math.max(1, newLies);
+            floorLies += Math.max(1, newLies);
         }
         EntityDto before = playerEntity(previous);
         EntityDto after = playerEntity(next);
@@ -121,7 +133,9 @@ final class ServerRun implements RunView {
             floorLies = 0;
         }
         rememberHost();
-        return new Outcome(fresh, turnTaken, terrainChanged, lieCaught, playerHit, enemyHit, false);
+        // the server sends the true map with previewTimeLeft > 0 for a section preview or a recall
+        boolean trueMap = next.getPreviewTimeLeft() > 0;
+        return new Outcome(fresh, turnTaken, terrainChanged || trueMap, lieCaught, playerHit, enemyHit, trueMap);
     }
 
     // -------------------------------------------------------------- map
@@ -297,12 +311,12 @@ final class ServerRun implements RunView {
 
     @Override
     public int par() {
-        return 0; // not in the server response yet
+        return current.getParTurns();
     }
 
     @Override
     public int recalls() {
-        return -1; // not in the server response yet
+        return current.getRecallsRemaining();
     }
 
     @Override
@@ -377,7 +391,7 @@ final class ServerRun implements RunView {
 
     @Override
     public int floorLies() {
-        return floorLies;
+        return Math.max(floorLies, current.getLiesCaught());
     }
 
     @Override
@@ -411,9 +425,13 @@ final class ServerRun implements RunView {
         if (parasite == null) {
             return null;
         }
+        // the server says which host the parasite is in; an empty host body can share its tile after an eject
+        String hostId = r.getPossessedHostId();
+        if (hostId == null) {
+            return parasite;
+        }
         for (EntityDto e : r.getVisibleEntities()) {
-            if (!isParasite(e) && HOSTS.contains(hostKey(e)) && e.getX() == parasite.getX()
-                    && e.getY() == parasite.getY()) {
+            if (hostId.equals(e.getId())) {
                 return e;
             }
         }
