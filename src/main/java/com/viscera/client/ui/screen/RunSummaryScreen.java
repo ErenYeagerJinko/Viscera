@@ -35,7 +35,9 @@ public final class RunSummaryScreen implements Screen {
      * @param summary the finished run
      */
     public RunSummaryScreen(ScreenManager screens, RunSummary summary) {
-        Label heading = new Label(summary.victory() ? "Victory!" : "Run over");
+        String headingText = summary.victory() ? "Victory!"
+                : summary.floors().isEmpty() ? "Run over" : "Floor cleared";
+        Label heading = new Label(headingText);
         heading.getStyleClass().add(Theme.TITLE_CLASS);
         Label who = new Label(summary.label() + "  ·  seed " + SeedParser.format(summary.seed()));
 

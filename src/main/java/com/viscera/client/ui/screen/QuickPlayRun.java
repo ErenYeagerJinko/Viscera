@@ -201,6 +201,10 @@ final class QuickPlayRun {
         if (turnTaken) {
             endTurn(hostlessAtStart);
         }
+        if (floorComplete && "MOVE".equals(intent.commandType())) {
+            // scored after the turn ends, so the log matches the run summary
+            messages.add("Floor cleared! Score " + floorScore() + ".");
+        }
         return outcome(turnTaken, recall);
     }
 
@@ -273,7 +277,6 @@ final class QuickPlayRun {
         }
         if (truth == Terrain.EXIT) {
             floorComplete = true;
-            messages.add("Floor cleared! Score " + floorScore() + ".");
         }
         return true;
     }
