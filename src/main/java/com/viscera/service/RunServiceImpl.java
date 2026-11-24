@@ -573,18 +573,34 @@ public class RunServiceImpl implements RunService {
 
         FloorDto floorDto = new FloorDto(width, height, tileDtos);
 
+        // only what the parasite can see is sent: itself, its host, anything in view, and enemies
+        // that announce an attack (GDD App. D.3, FR-S1); the rest of the floor stays unknown
         List<EntityDto> entityDtos = new ArrayList<>();
+        Parasite viewer = engine.getActiveParasite();
+        Position eye = viewer == null ? null : viewer.getPosition();
+        Host body = viewer == null || viewer.isHostless() ? null : viewer.getCurrentHost();
         for (Entity e : engine.getBoard().getEntities()) {
-            if (e.isAlive()) {
-                entityDtos.add(new EntityDto(
-                        e.getId(),
-                        e.getName(),
-                        e.getPosition().getX(),
-                        e.getPosition().getY(),
-                        e.getCurrentHp(),
-                        e.getMaxHp()
-                ));
+            if (!e.isAlive()) {
+                continue;
             }
+            Position attack = e instanceof Enemy enemy ? enemy.getTelegraphedAttackTile() : null;
+            Position next = e instanceof Enemy enemy ? enemy.getTelegraphedMove() : null;
+            boolean self = e == viewer || e == body;
+            boolean announced = attack != null || next != null;
+            if (!self && !announced && !EntityVision.canSee(floor, eye, e.getPosition())) {
+                continue;
+            }
+            EntityDto dto = new EntityDto(e.getId(), e.getName(), e.getPosition().getX(), e.getPosition().getY(),
+                    e.getCurrentHp(), e.getMaxHp(), announced, attack != null ? "ATTACK" : next != null ? "MOVE" : null);
+            if (attack != null) {
+                dto.setAttackX(attack.getX());
+                dto.setAttackY(attack.getY());
+            }
+            if (next != null) {
+                dto.setNextX(next.getX());
+                dto.setNextY(next.getY());
+            }
+            entityDtos.add(dto);
         }
 
         boolean isFloorComplete = (turnResult != null && turnResult.isFloorCompleted()) || runState.isVictory();

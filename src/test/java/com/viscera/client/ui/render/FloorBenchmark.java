@@ -14,6 +14,7 @@ import javafx.stage.Stage;
 /** Measures JavaFX frame intervals while displaying the largest procedural floor. */
 public final class FloorBenchmark {
     private static final int COLS = 52, ROWS = 36, WIDTH = 1280, HEIGHT = 720;
+    private static final int ZOOM = TopDownRenderer.ZOOM;
     private static final int SAMPLES = 360;
     private static final long WARMUP_NS = 3_000_000_000L;
     private static final double TURN_SECONDS = 0.5;
@@ -46,8 +47,24 @@ public final class FloorBenchmark {
                 }
             }
             var actors = actorsForTurn(0);
+            long built = System.nanoTime();
             var top = new TopDownRenderer(COLS, ROWS, cells);
+            long topBuild = System.nanoTime() - built;
+            built = System.nanoTime();
             var iso = new IsometricRenderer(COLS, ROWS, cells);
+            long isoBuild = System.nanoTime() - built;
+            System.out.printf("First layer build (loads the art): top-down %.1f ms, isometric %.1f ms%n",
+                    topBuild / 1e6, isoBuild / 1e6);
+            // the game rebuilds the layer whenever terrain changes, so the warm rebuild is what a move costs
+            for (int round = 0; round < 3; round++) {
+                built = System.nanoTime();
+                new TopDownRenderer(COLS, ROWS, cells);
+                topBuild = System.nanoTime() - built;
+                built = System.nanoTime();
+                new IsometricRenderer(COLS, ROWS, cells);
+                isoBuild = System.nanoTime() - built;
+            }
+            System.out.printf("Rebuild after a move: top-down %.1f ms, isometric %.1f ms%n", topBuild / 1e6, isoBuild / 1e6);
             top.setActors(actors);
             iso.setActors(actors);
             var canvas = new Canvas(WIDTH, HEIGHT);
@@ -64,15 +81,17 @@ public final class FloorBenchmark {
                 int count;
                 int previousTurn = -1;
                 long start, previous;
-                final Camera2D topCamera = new Camera2D(COLS * 32, ROWS * 32, WIDTH, HEIGHT);
-                final Camera2D isoCamera = new Camera2D(iso.pixelWidth(), iso.pixelHeight(), WIDTH, HEIGHT);
+                // like the game: the map is drawn ZOOM times larger, so the camera sees a smaller part of it
+                final double viewW = (double) WIDTH / ZOOM, viewH = (double) HEIGHT / ZOOM;
+                final Camera2D topCamera = new Camera2D(COLS * 32, ROWS * 32, viewW, viewH);
+                final Camera2D isoCamera = new Camera2D(iso.pixelWidth(), iso.pixelHeight(), viewW, viewH);
 
                 @Override public void handle(long now) {
                     if (start == 0) start = now;
                     double seconds = (now - start) / 1e9;
                     var camera = isometric ? isoCamera : topCamera;
-                    double maxX = (isometric ? iso.pixelWidth() : COLS * 32) - WIDTH;
-                    double maxY = (isometric ? iso.pixelHeight() : ROWS * 32) - HEIGHT;
+                    double maxX = (isometric ? iso.pixelWidth() : COLS * 32) - viewW;
+                    double maxY = (isometric ? iso.pixelHeight() : ROWS * 32) - viewH;
                     camera.panBy(maxX * (0.5 + 0.32 * Math.sin(seconds)) - camera.x(),
                             maxY * (0.5 + 0.32 * Math.cos(seconds)) - camera.y());
                     camera.update(true);
@@ -82,7 +101,11 @@ public final class FloorBenchmark {
                         renderer.setActors(actorsForTurn(turn));
                         previousTurn = turn;
                     }
-                    renderer.render(canvas.getGraphicsContext2D(), seconds, false, camera);
+                    var gc = canvas.getGraphicsContext2D();
+                    gc.save();
+                    gc.scale(ZOOM, ZOOM);
+                    renderer.render(gc, seconds, false, camera);
+                    gc.restore();
                     if (now - start < WARMUP_NS) return;
                     if (previous != 0) intervals[count++] = now - previous;
                     previous = now;

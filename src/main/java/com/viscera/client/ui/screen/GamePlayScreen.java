@@ -26,12 +26,14 @@ import com.viscera.client.ui.render.SpriteRenderer.Actor;
 import com.viscera.client.ui.render.SpriteRenderer.Step;
 import com.viscera.client.ui.render.SpriteRenderer.Target;
 import com.viscera.client.ui.render.CanvasRenderer;
+import com.viscera.client.ui.render.TopDownRenderer;
 import com.viscera.client.ui.render.TopDownRenderer.Cell;
 import javafx.animation.AnimationTimer;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.canvas.Canvas;
+import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.input.KeyCode;
@@ -56,6 +58,9 @@ import java.util.Optional;
  * buttons all go through the same {@link InputMapper}.
  */
 public final class GamePlayScreen implements Screen {
+
+    /** Screen pixels per map pixel: tiles are shown 64 pixels wide. */
+    private static final double ZOOM = TopDownRenderer.ZOOM;
 
     /** Seconds the true map stays visible after a recall (GDD). */
     public static final int RECALL_SECONDS = 2;
@@ -297,7 +302,11 @@ public final class GamePlayScreen implements Screen {
                 clock = now / 1e9;
                 camera.update(settings.reducedMotion());
                 renderer.setHighContrast(settings.highContrast());
-                renderer.render(canvas.getGraphicsContext2D(), clock, settings.reducedMotion(), camera);
+                GraphicsContext gc = canvas.getGraphicsContext2D();
+                gc.save();
+                gc.scale(ZOOM, ZOOM); // the map is drawn at 64 px a tile
+                renderer.render(gc, clock, settings.reducedMotion(), camera);
+                gc.restore();
             }
         };
     }
@@ -346,7 +355,8 @@ public final class GamePlayScreen implements Screen {
         if (paused || run == null || showingTrueMap) {
             return;
         }
-        int[] tile = view.tileAt(event.getX() + Math.round(camera.x()), event.getY() + Math.round(camera.y()));
+        int[] tile = view.tileAt(event.getX() / ZOOM + Math.round(camera.x()),
+                event.getY() / ZOOM + Math.round(camera.y()));
         int tileX = tile[0];
         int tileY = tile[1];
         mapper.fromTileClick(tileX, tileY, run.inputContext()).ifPresent(this::play);
@@ -478,7 +488,8 @@ public final class GamePlayScreen implements Screen {
         if (run.width() != view.columns() || run.height() != view.rows()) {
             // a new floor of a different size: rebuild the view and camera
             view = MapView.of(view.isometric(), run.width(), run.height());
-            camera = new Camera2D(view.pixelWidth(), view.pixelHeight(), canvas.getWidth(), canvas.getHeight());
+            camera = new Camera2D(view.pixelWidth(), view.pixelHeight(), canvas.getWidth() / ZOOM,
+                    canvas.getHeight() / ZOOM);
             renderer = newRenderer(run.beliefCells());
             recentre(true);
         } else if (outcome != null && outcome.terrainChanged() && !showingTrueMap) {
@@ -508,7 +519,7 @@ public final class GamePlayScreen implements Screen {
             };
             double hitAt = a.isPlayer() ? playerHitAt : enemy ? crawlerHitAt : Double.NEGATIVE_INFINITY;
             Step step = animateMoves && a.moved() ? new Step(a.fromX(), a.fromY(), clock) : null;
-            list.add(new Actor(a.art(), a.x(), a.y(), targets, hitAt, step));
+            list.add(new Actor(a.art(), a.x(), a.y(), targets, hitAt, step, a.vacant()));
         }
         return list;
     }
@@ -517,7 +528,7 @@ public final class GamePlayScreen implements Screen {
         if (canvas == null || run == null) {
             return;
         }
-        camera.resize(canvas.getWidth(), canvas.getHeight());
+        camera.resize(canvas.getWidth() / ZOOM, canvas.getHeight() / ZOOM);
         camera.centerOn(view.centerX(run.playerX(), run.playerY()), view.centerY(run.playerX(), run.playerY()));
         if (instant) {
             camera.update(true);

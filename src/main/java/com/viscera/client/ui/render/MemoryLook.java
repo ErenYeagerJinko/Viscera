@@ -104,7 +104,8 @@ final class MemoryLook {
             for (int q = 0; q < 4; q++) {
                 int qx = q & 1, qy = q >> 1;
                 double dx = (qx == 0 ? -1 : 1) * push, dy = (qy == 0 ? -1 : 1) * push;
-                gc.drawImage(memory, left + qx * half, top + qy * half, half, half,
+                double z = TopDownRenderer.ZOOM; // the old layer was baked zoomed in
+                gc.drawImage(memory, (left + qx * half) * z, (top + qy * half) * z, half * z, half * z,
                         left + qx * half + dx, top + qy * half + dy, half * (1 - 0.3 * t), half * (1 - 0.3 * t));
             }
             if (age < 0.2) {

@@ -6,16 +6,25 @@ import java.util.EnumMap;
 import java.util.List;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
+import java.nio.IntBuffer;
 import javafx.scene.image.Image;
+import javafx.scene.image.PixelFormat;
+import javafx.scene.image.PixelWriter;
+import javafx.scene.image.WritableImage;
+import javafx.scene.image.WritablePixelFormat;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.CycleMethod;
 import javafx.scene.paint.RadialGradient;
 import javafx.scene.paint.Stop;
 
-/** Draws a player's visible terrain at 32 pixels per tile. Construct on the JavaFX thread. */
+/** Draws a player's visible terrain at 32 logical pixels per tile, shown {@link #ZOOM} times larger.
+ * Construct on the JavaFX thread. */
 public final class TopDownRenderer implements CanvasRenderer {
     /** Side of a square map tile in logical pixels. */
     public static final int TILE_SIZE = 32;
+    /** Screen pixels per logical pixel: a tile is shown 64 pixels wide. Cached layers are baked at
+     * this density so the team's detailed art stays sharp instead of being blown up. */
+    public static final int ZOOM = 2;
     private static final Color VOID = Color.web(Theme.VOID);
 
     /** Terrain symbols that can appear in the client's map. Omitted cells are unknown. */
@@ -95,14 +104,12 @@ public final class TopDownRenderer implements CanvasRenderer {
         this.cells = List.copyOf(cells);
         this.columns = width;
         this.rows = height;
-        Canvas layer = new Canvas(Math.multiplyExact(width, TILE_SIZE), Math.multiplyExact(height, TILE_SIZE));
-        GraphicsContext gc = layer.getGraphicsContext2D();
-        gc.setImageSmoothing(false);
-        gc.setFill(VOID);
-        gc.fillRect(0, 0, layer.getWidth(), layer.getHeight());
+        // the layer is put together from pre-baked tile pixels: no drawing or GPU read-back per move
+        int px = TILE_SIZE * ZOOM;
+        WritableImage layer = new WritableImage(Math.multiplyExact(width, px), Math.multiplyExact(height, px));
+        PixelWriter out = layer.getPixelWriter();
         occupied = new boolean[height][width];
         grid = new Cell[height][width];
-        EnumMap<GameArt, Image> images = new EnumMap<>(GameArt.class);
         for (Cell cell : cells) {
             int x = cell.x(), y = cell.y();
             if (x < 0 || x >= width || y < 0 || y >= height || occupied[y][x]) {
@@ -110,29 +117,76 @@ public final class TopDownRenderer implements CanvasRenderer {
             }
             occupied[y][x] = true;
             grid[y][x] = cell;
-            int left = x * TILE_SIZE, top = y * TILE_SIZE;
-            Image tile = images.computeIfAbsent(cell.terrain().art, GameArt::load);
-            boolean memory = cell.believed();
-            gc.save();
-            if (memory) {
-                // the host's memory: faded, cool and grainy; the same for every believed tile
-                gc.setEffect(MemoryLook.adjust(cell.terrain() == Terrain.WALL));
-            }
-            if (cell.terrain() == Terrain.CAUTION) {
-                gc.drawImage(images.computeIfAbsent(GameArt.FLOOR, GameArt::load), left, top, TILE_SIZE, TILE_SIZE);
-                gc.setEffect(null); // the caution marker stays readable
-                gc.drawImage(tile, left + 5, top + 5, TILE_SIZE - 10, TILE_SIZE - 10);
-            } else {
-                gc.drawImage(tile, left, top, TILE_SIZE, TILE_SIZE);
-            }
-            gc.restore();
-            if (memory) {
-                MemoryLook.grain(gc, left, top, TILE_SIZE, x, y);
+            out.setPixels(x * px, y * px, px, px, FORMAT, look(cell.terrain(), cell.believed(), x, y), 0, px);
+            if (cell.believed()) {
                 beliefs.add(cell);
             }
         }
-        base = layer.snapshot(null, null);
+        int[] unknown = voidTile();
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                if (!occupied[y][x]) {
+                    out.setPixels(x * px, y * px, px, px, FORMAT, unknown, 0, px);
+                }
+            }
+        }
+        base = layer;
         frontier = BeliefChanges.frontier(grid);
+    }
+
+    private static final WritablePixelFormat<IntBuffer> FORMAT = PixelFormat.getIntArgbPreInstance();
+    /** Remembered tiles come in a few grain patterns, picked by position so the grain never crawls. */
+    private static final int GRAIN_VARIANTS = 8;
+    /** Each tile's finished look as pixels, baked once: index 0 is sight, then the memory variants. */
+    private static final EnumMap<Terrain, int[][]> LOOKS = new EnumMap<>(Terrain.class);
+    private static int[] voidPixels;
+
+    private static int[] voidTile() {
+        if (voidPixels == null) {
+            voidPixels = new int[TILE_SIZE * ZOOM * TILE_SIZE * ZOOM];
+            java.util.Arrays.fill(voidPixels, argbPre(VOID));
+        }
+        return voidPixels;
+    }
+
+    private static int argbPre(Color c) {
+        int a = (int) Math.round(c.getOpacity() * 255);
+        return a << 24 | (int) Math.round(c.getRed() * a) << 16 | (int) Math.round(c.getGreen() * a) << 8
+                | (int) Math.round(c.getBlue() * a);
+    }
+
+    private static int[] look(Terrain terrain, boolean memory, int x, int y) {
+        int[][] looks = LOOKS.computeIfAbsent(terrain, t -> new int[1 + GRAIN_VARIANTS][]);
+        int i = memory ? 1 + Math.floorMod(x * 7 + y * 13, GRAIN_VARIANTS) : 0;
+        if (looks[i] == null) {
+            int px = TILE_SIZE * ZOOM;
+            Canvas tile = new Canvas(px, px);
+            GraphicsContext gc = tile.getGraphicsContext2D();
+            gc.scale(ZOOM, ZOOM);
+            gc.setImageSmoothing(true); // the pack's tiles are larger than a tile on screen
+            gc.setFill(VOID);
+            gc.fillRect(0, 0, TILE_SIZE, TILE_SIZE);
+            gc.save();
+            if (memory) {
+                // the host's memory: faded, cool and grainy; the same for every believed tile
+                gc.setEffect(MemoryLook.adjust(terrain == Terrain.WALL));
+            }
+            if (terrain == Terrain.CAUTION) {
+                gc.drawImage(GameArt.FLOOR.load(), 0, 0, TILE_SIZE, TILE_SIZE);
+                gc.setEffect(null); // the caution marker stays readable
+                gc.drawImage(GameArt.CAUTION.load(), 5, 5, TILE_SIZE - 10, TILE_SIZE - 10);
+            } else {
+                gc.drawImage(terrain.art.load(), 0, 0, TILE_SIZE, TILE_SIZE);
+            }
+            gc.restore();
+            if (memory) {
+                MemoryLook.grain(gc, 0, 0, TILE_SIZE, i, i * 31);
+            }
+            int[] pixels = new int[px * px];
+            tile.snapshot(null, null).getPixelReader().getPixels(0, 0, px, px, FORMAT, pixels, 0, px);
+            looks[i] = pixels;
+        }
+        return looks[i];
     }
 
     /**
@@ -187,8 +241,9 @@ public final class TopDownRenderer implements CanvasRenderer {
 
     /** Draws every tile as shape-coded outlines on black, so colour is never the only cue. */
     private Image buildHighContrastLayer() {
-        Canvas layer = new Canvas((double) columns * TILE_SIZE, (double) rows * TILE_SIZE);
+        Canvas layer = new Canvas((double) columns * TILE_SIZE * ZOOM, (double) rows * TILE_SIZE * ZOOM);
         GraphicsContext gc = layer.getGraphicsContext2D();
+        gc.scale(ZOOM, ZOOM);
         gc.setFill(Color.BLACK);
         gc.fillRect(0, 0, layer.getWidth(), layer.getHeight());
         for (Cell cell : cells) {
@@ -292,16 +347,19 @@ public final class TopDownRenderer implements CanvasRenderer {
     private void renderAt(GraphicsContext gc, double seconds, boolean reducedMotion, double x, double y) {
         gc.save();
         Image terrain = highContrast && highContrastBase != null ? highContrastBase : base;
-        double width = gc.getCanvas().getWidth(), height = gc.getCanvas().getHeight();
-        double visibleWidth = Math.min(width, terrain.getWidth() - x);
-        double visibleHeight = Math.min(height, terrain.getHeight() - y);
+        // the screen may be drawing zoomed in: work out the visible area in map pixels
+        double zoom = gc.getTransform().getMxx();
+        double width = gc.getCanvas().getWidth() / zoom, height = gc.getCanvas().getHeight() / zoom;
+        double visibleWidth = Math.min(width, terrain.getWidth() / ZOOM - x);
+        double visibleHeight = Math.min(height, terrain.getHeight() / ZOOM - y);
         if (visibleWidth < width || visibleHeight < height) {
             gc.setFill(highContrast ? Color.BLACK : VOID);
             gc.fillRect(0, 0, width, height);
         }
         gc.translate(-x, -y);
         if (visibleWidth > 0 && visibleHeight > 0) {
-            gc.drawImage(terrain, x, y, visibleWidth, visibleHeight, x, y, visibleWidth, visibleHeight);
+            gc.drawImage(terrain, x * ZOOM, y * ZOOM, visibleWidth * ZOOM, visibleHeight * ZOOM,
+                    x, y, visibleWidth, visibleHeight);
         }
         double right = x + width, bottom = y + height;
         if (highContrast) {
@@ -342,7 +400,8 @@ public final class TopDownRenderer implements CanvasRenderer {
         for (int i = 0; i < changed.length; i += 3) {
             double left = changed[i] * TILE_SIZE, top = changed[i + 1] * TILE_SIZE;
             gc.setGlobalAlpha(fade);
-            gc.drawImage(oldBase, left, top, TILE_SIZE, TILE_SIZE, left, top, TILE_SIZE, TILE_SIZE);
+            gc.drawImage(oldBase, left * ZOOM, top * ZOOM, TILE_SIZE * ZOOM, TILE_SIZE * ZOOM,
+                    left, top, TILE_SIZE, TILE_SIZE);
             if (changed[i + 2] == 1) {
                 // memory developing into sight: a brief warm light
                 gc.setGlobalAlpha(0.3 * fade);

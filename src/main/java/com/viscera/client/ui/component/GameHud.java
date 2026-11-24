@@ -123,7 +123,7 @@ public final class GameHud extends VBox {
         }
         recall.setText(label(s.recalls() >= 0 ? "Recall (" + s.recalls() + " left)" : "Recall", GameAction.RECALL));
         recall.setDisable(s.recalls() == 0);
-        eject.setText(label("Eject (lies " + s.lies() + "/" + s.liesToEject() + ")", GameAction.EJECT));
+        eject.setText(label("Eject (" + lieProgress(s.lies(), s.liesToEject()) + ")", GameAction.EJECT));
         eject.setDisable(!s.ejectUnlocked());
         skip.setText(label("Skip turn", GameAction.SKIP));
     }
@@ -146,5 +146,14 @@ public final class GameHud extends VBox {
         bar.setAccessibleText(name);
         bar.setStyle("-fx-accent: " + color + ";");
         return bar;
+    }
+
+    /** Lies caught towards unlocking eject: "lies 1/2", then "eject ready" instead of counting past the goal.
+     * @param lies lies caught on this host
+     * @param liesToEject lies needed to eject
+     * @return the short progress text
+     */
+    static String lieProgress(int lies, int liesToEject) {
+        return lies >= liesToEject ? "eject ready" : "lies " + lies + "/" + liesToEject;
     }
 }

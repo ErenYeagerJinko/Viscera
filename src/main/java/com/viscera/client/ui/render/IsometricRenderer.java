@@ -6,15 +6,25 @@ import com.viscera.client.ui.render.TopDownRenderer.Terrain;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.SnapshotParameters;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
+import java.nio.IntBuffer;
 import javafx.scene.image.Image;
+import javafx.scene.image.PixelFormat;
+import javafx.scene.image.PixelWriter;
+import javafx.scene.image.WritableImage;
+import javafx.scene.image.WritablePixelFormat;
 import javafx.scene.paint.Color;
 
 /** Draws 64 by 32 diamonds with upright sprites and 24-pixel wall faces. */
 public final class IsometricRenderer implements CanvasRenderer {
     private static final int HALF_W = 32, HALF_H = 16, WALL_HEIGHT = 24;
+    private static final double SPRITE_HEIGHT = 30;
+    private static final int ZOOM = TopDownRenderer.ZOOM;
+    /** Tiles per baked piece of a band: 16 tiles is 2048 pixels, inside every GPU's texture limit. */
+    private static final int PART_TILES = 16;
     private static final Color VOID = Color.web(Theme.VOID);
     private final ShimmerEffectRenderer shimmer = new ShimmerEffectRenderer();
     private static final Color LEFT = Color.web(Theme.WALL), RIGHT = Color.web(Theme.WALL_TOP);
@@ -30,8 +40,10 @@ public final class IsometricRenderer implements CanvasRenderer {
 
     // Foreground terrain must cover sprites and overlays on the preceding diagonal.
     private static final class Band {
-        Image terrain;
+        final List<Image> parts = new ArrayList<>(); // the band's terrain, in pieces narrow enough for any GPU
+        final List<Integer> partLefts = new ArrayList<>();
         int left;
+        int width;
         final List<Cell> beliefs = new ArrayList<>(); // believed tiles on the edge of what is known
         final List<Cell> allBeliefs = new ArrayList<>();
         final List<SpriteRenderer.Actor> actors = new ArrayList<>();
@@ -55,28 +67,34 @@ public final class IsometricRenderer implements CanvasRenderer {
             }
             grid[c.y()][c.x()] = c;
         }
-        SnapshotParameters transparent = new SnapshotParameters();
-        transparent.setFill(Color.TRANSPARENT);
         bands = new Band[width + height - 1];
         for (int depth = 0; depth < bands.length; depth++) {
             int first = Math.max(0, depth - height + 1), last = Math.min(width - 1, depth);
             Band band = new Band();
             bands[depth] = band;
             band.left = centerX(first, depth - first) - HALF_W;
-            Canvas strip = new Canvas((last - first + 1) * 2 * HALF_W, WALL_HEIGHT + 2 * HALF_H);
-            GraphicsContext gc = strip.getGraphicsContext2D();
-            gc.setImageSmoothing(false);
-            for (int x = first; x <= last; x++) {
-                Cell cell = grid[depth - x][x];
-                if (cell != null) {
-                    tile(gc, cell.terrain(), centerX(x, depth - x) - band.left, cell.believed());
-                    if (cell.believed()) {
-                        band.allBeliefs.add(cell);
-                        if (onEdge(cell)) band.beliefs.add(cell);
+            band.width = (last - first + 1) * 2 * HALF_W;
+            for (int from = first; from <= last; from += PART_TILES) {
+                int to = Math.min(last, from + PART_TILES - 1);
+                int partLeft = centerX(from, depth - from) - HALF_W;
+                // put together from pre-baked tile pixels (zoomed in, so the art stays sharp);
+                // tiles in one band sit side by side and never overlap
+                WritableImage strip = new WritableImage((to - from + 1) * LOOK_W, LOOK_H);
+                PixelWriter out = strip.getPixelWriter();
+                for (int x = from; x <= to; x++) {
+                    Cell cell = grid[depth - x][x];
+                    if (cell != null) {
+                        out.setPixels((centerX(x, depth - x) - partLeft - HALF_W) * ZOOM, 0, LOOK_W, LOOK_H, FORMAT,
+                                look(cell.terrain(), cell.believed()), 0, LOOK_W);
+                        if (cell.believed()) {
+                            band.allBeliefs.add(cell);
+                            if (onEdge(cell)) band.beliefs.add(cell);
+                        }
                     }
                 }
+                band.parts.add(strip);
+                band.partLefts.add(partLeft);
             }
-            band.terrain = strip.snapshot(transparent, null);
         }
     }
 
@@ -102,6 +120,30 @@ public final class IsometricRenderer implements CanvasRenderer {
             }
         }
         return false;
+    }
+
+    /** One tile's finished look, baked once and reused (the memory effect is too slow to run per tile).
+     * Index 0 is sight, 1 is memory. */
+    private static final EnumMap<Terrain, int[][]> LOOKS = new EnumMap<>(Terrain.class);
+    private static final int LOOK_W = 2 * HALF_W * ZOOM, LOOK_H = (WALL_HEIGHT + 2 * HALF_H) * ZOOM;
+    private static final WritablePixelFormat<IntBuffer> FORMAT = PixelFormat.getIntArgbPreInstance();
+
+    private int[] look(Terrain terrain, boolean memory) {
+        int[][] looks = LOOKS.computeIfAbsent(terrain, t -> new int[2][]);
+        int i = memory ? 1 : 0;
+        if (looks[i] == null) {
+            Canvas one = new Canvas(LOOK_W, LOOK_H);
+            GraphicsContext gc = one.getGraphicsContext2D();
+            gc.scale(ZOOM, ZOOM);
+            gc.setImageSmoothing(true);
+            tile(gc, terrain, HALF_W, memory);
+            SnapshotParameters transparent = new SnapshotParameters();
+            transparent.setFill(Color.TRANSPARENT);
+            int[] pixels = new int[LOOK_W * LOOK_H];
+            one.snapshot(transparent, null).getPixelReader().getPixels(0, 0, LOOK_W, LOOK_H, FORMAT, pixels, 0, LOOK_W);
+            looks[i] = pixels;
+        }
+        return looks[i];
     }
 
     private void tile(GraphicsContext gc, Terrain terrain, int cx, boolean memory) {
@@ -201,7 +243,7 @@ public final class IsometricRenderer implements CanvasRenderer {
         }
         for (var actor : actors) {
             if (!visible(actor.x(), actor.y())) continue;
-            art.computeIfAbsent(actor.frame(), GameArt::load);
+            CharacterFrames.preload(actor.art());
             if (Double.isFinite(actor.hitAtSeconds())) art.computeIfAbsent(GameArt.HIT, GameArt::load);
             bands[actor.x() + actor.y()].actors.add(actor);
             var step = actor.step();
@@ -217,17 +259,27 @@ public final class IsometricRenderer implements CanvasRenderer {
         gc.save();
         gc.setFill(highContrast ? Color.BLACK : VOID);
         gc.fillRect(0, 0, gc.getCanvas().getWidth(), gc.getCanvas().getHeight());
+        // the screen may be drawing zoomed in: work out the visible area in map pixels
+        double zoom = gc.getTransform().getMxx();
+        double viewWidth = gc.getCanvas().getWidth() / zoom, viewHeight = gc.getCanvas().getHeight() / zoom;
         gc.translate(-Math.round(camera.x()), -Math.round(camera.y()));
         gc.setImageSmoothing(false);
         for (int d = 0; d < bands.length; d++) {
             int top = d * HALF_H;
-            if (top + WALL_HEIGHT + 2 * HALF_H < camera.y() || top > camera.y() + gc.getCanvas().getHeight()) continue;
+            if (top + WALL_HEIGHT + 2 * HALF_H < camera.y() || top > camera.y() + viewHeight) continue;
             Band b = bands[d];
             double left = Math.max(b.left, Math.round(camera.x()));
-            double right = Math.min(b.left + b.terrain.getWidth(), Math.round(camera.x()) + gc.getCanvas().getWidth());
+            double right = Math.min(b.left + b.width, Math.round(camera.x()) + viewWidth);
             if (right <= left) continue;
-            gc.drawImage(b.terrain, left - b.left, 0, right - left, b.terrain.getHeight(),
-                    left, top, right - left, b.terrain.getHeight());
+            for (int p = 0; p < b.parts.size(); p++) {
+                Image part = b.parts.get(p);
+                double partLeft = b.partLefts.get(p);
+                double from = Math.max(partLeft, left), to = Math.min(partLeft + part.getWidth() / ZOOM, right);
+                if (to > from) {
+                    gc.drawImage(part, (from - partLeft) * ZOOM, 0, (to - from) * ZOOM, part.getHeight(),
+                            from, top, to - from, part.getHeight() / ZOOM);
+                }
+            }
             int cy = top + WALL_HEIGHT + HALF_H;
             if (highContrast) {
                 outlineBand(gc, d, top);
@@ -260,10 +312,21 @@ public final class IsometricRenderer implements CanvasRenderer {
                     cx += Math.round((centerX(step.x(), step.y()) - cx) * remaining);
                     foot += Math.round((sourceDepth - depth) * HALF_H * remaining);
                 }
-                Image image = art.get(actor.frame());
-                double scale = 30 / Math.max(image.getWidth(), image.getHeight());
-                double w = image.getWidth() * scale, h = image.getHeight() * scale;
-                gc.drawImage(image, cx - w / 2, foot - h, w, h);
+                Image image = CharacterFrames.frame(actor, seconds, reducedMotion);
+                Rectangle2D anchor = CharacterFrames.anchor(actor.art());
+                double scale = SPRITE_HEIGHT / Math.max(anchor.getWidth(), anchor.getHeight());
+                double h = anchor.getHeight() * scale;
+                // stand the idle silhouette on the tile; every frame shares that anchor
+                gc.setImageSmoothing(true);
+                if (actor.vacant()) {
+                    SpriteRenderer.drawVacancy(gc, cx, foot - 4, HALF_W * 0.6, seconds, reducedMotion);
+                    gc.setGlobalAlpha(SpriteRenderer.VACANT_ALPHA); // an empty body: present, but nobody home
+                }
+                gc.drawImage(image, cx - (anchor.getMinX() + anchor.getWidth() / 2) * scale,
+                        foot - (anchor.getMinY() + anchor.getHeight()) * scale,
+                        image.getWidth() * scale, image.getHeight() * scale);
+                gc.setGlobalAlpha(1);
+                gc.setImageSmoothing(false);
                 SpriteRenderer.drawHit(gc, actor, seconds, reducedMotion, cx, foot - h / 2, art.get(GameArt.HIT));
             }
             gc.setStroke(WARNING);
