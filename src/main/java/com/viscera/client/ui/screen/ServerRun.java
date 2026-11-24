@@ -73,9 +73,37 @@ final class ServerRun implements RunView {
         req.setSelectedHostType(hostType);
         boolean guest = playerId == null || playerId.isBlank();
         req.setGuest(guest);
-        // the run service currently needs a player id even for guest runs
-        req.setPlayerId(guest ? "guest" : playerId);
+        req.setPlayerId(guest ? null : playerId);
         return api.startRun(req).thenApply(first -> new ServerRun(api, first));
+    }
+
+    /**
+     * Resumes a profile's saved run on the server.
+     *
+     * @param api      client for the server
+     * @param playerId server profile whose saved run to resume
+     * @return completes with the run, under the new id the server gave it
+     */
+    static CompletableFuture<ServerRun> resume(ApiClient api, String playerId) {
+        return api.resumeRun(playerId).thenApply(first -> new ServerRun(api, first));
+    }
+
+    /**
+     * The seed the server generated this run from.
+     *
+     * @return the seed, 0 if the server didn't say
+     */
+    long seed() {
+        return current.getSeed();
+    }
+
+    /**
+     * Saves this run on its profile and closes it on the server (save and quit).
+     *
+     * @return completes when the server has saved it
+     */
+    CompletableFuture<Void> save() {
+        return api.saveRun(current.getRunId());
     }
 
     @Override

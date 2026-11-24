@@ -13,6 +13,7 @@ import com.viscera.exception.ResourceNotFoundException;
 import com.viscera.exception.RunNotFoundException;
 import com.viscera.exception.UnauthorizedException;
 import com.viscera.exception.ValidationException;
+import com.viscera.exception.SnapshotCorruptedException;
 import com.viscera.exception.VersionMismatchException;
 import io.javalin.http.HttpResponseException;
 import io.javalin.http.HttpStatus;
@@ -46,6 +47,8 @@ public final class ErrorMapper {
             new Rule(RunNotFoundException.class, HttpStatus.NOT_FOUND, "That run doesn't exist."),
             new Rule(ProfileNotFoundException.class, HttpStatus.NOT_FOUND, "That profile doesn't exist."),
             new Rule(ResourceNotFoundException.class, HttpStatus.NOT_FOUND, "Not found."),
+            new Rule(SnapshotCorruptedException.class, HttpStatus.CONFLICT,
+                    "This saved run is damaged and can't be loaded."),
             new Rule(VersionMismatchException.class, HttpStatus.CONFLICT,
                     "This save was made by a different version of the game."),
             new Rule(AbilityCooldownException.class, HttpStatus.CONFLICT, "That ability is still on cooldown."),

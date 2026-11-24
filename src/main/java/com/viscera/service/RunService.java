@@ -6,7 +6,9 @@ import com.viscera.api.dto.RunResponse;
 import com.viscera.exception.AbilityCooldownException;
 import com.viscera.exception.DatabaseException;
 import com.viscera.exception.LieThresholdNotMetException;
+import com.viscera.exception.ResourceNotFoundException;
 import com.viscera.exception.RunNotFoundException;
+import com.viscera.exception.SnapshotException;
 import com.viscera.exception.ValidationException;
 
 /**
@@ -72,4 +74,31 @@ public interface RunService {
      * @return true if an active session exists
      */
     boolean hasActiveRun(String runId);
+
+    /**
+     * Saves an active run in its player's save slot and closes it ("save and quit").
+     * The slot holds one run; saving again replaces it. Guest runs can't be saved.
+     *
+     * @param runId active run session identifier
+     * @throws RunNotFoundException if runId is not found
+     * @throws ValidationException  if runId is invalid or the run is a guest run
+     * @throws DatabaseException    if the save slot can't be written
+     * @throws SnapshotException    if the run can't be turned into a snapshot
+     */
+    void saveRun(String runId)
+            throws RunNotFoundException, ValidationException, DatabaseException, SnapshotException;
+
+    /**
+     * Resumes the run saved for a player under a new run id. The save slot is used up,
+     * so a run can't be reloaded again and again to undo mistakes.
+     *
+     * @param playerId profile whose saved run to resume
+     * @return the view of the resumed run
+     * @throws ResourceNotFoundException if the player has no saved run
+     * @throws ValidationException       if playerId is invalid
+     * @throws DatabaseException         if the save slot can't be read
+     * @throws SnapshotException         if the save is damaged or from another game version
+     */
+    RunResponse resumeRun(String playerId)
+            throws ResourceNotFoundException, ValidationException, DatabaseException, SnapshotException;
 }

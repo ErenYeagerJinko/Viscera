@@ -217,8 +217,12 @@ public final class ProfileSelectScreen implements Screen {
                 ProfileStore.shared().clearSavedRun(p.id());
             }
             reload(p.id());
-            screens.show(new GamePlayScreen(screens, p.name() + "  ·  resumed run", p.name(),
-                    SeedParser.random()));
+            if (gateway.isServer()) {
+                screens.show(GamePlayScreen.resumed(screens, p.name() + "  ·  resumed run", p.name(), p.id()));
+            } else {
+                screens.show(new GamePlayScreen(screens, p.name() + "  ·  resumed run", p.name(),
+                        SeedParser.random()));
+            }
         });
     }
 

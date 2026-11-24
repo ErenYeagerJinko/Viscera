@@ -17,6 +17,7 @@ public class ProfileDto implements Serializable {
     private String keyBindingsJson = "{}";
     private boolean colorblindMode = false;
     private boolean reducedMotion = false;
+    private boolean hasSavedRun = false; // filled in by the API so the client knows when to offer Resume
 
     public ProfileDto() {
     }
@@ -92,6 +93,24 @@ public class ProfileDto implements Serializable {
 
     public void setReducedMotion(boolean reducedMotion) {
         this.reducedMotion = reducedMotion;
+    }
+
+    /**
+     * Whether this profile has a saved run waiting to be resumed.
+     *
+     * @return true when a saved run exists
+     */
+    public boolean isHasSavedRun() {
+        return hasSavedRun;
+    }
+
+    /**
+     * Sets whether this profile has a saved run waiting to be resumed.
+     *
+     * @param hasSavedRun true when a saved run exists
+     */
+    public void setHasSavedRun(boolean hasSavedRun) {
+        this.hasSavedRun = hasSavedRun;
     }
 
     @Override

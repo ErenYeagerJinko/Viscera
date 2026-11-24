@@ -14,7 +14,7 @@ import java.io.ObjectInputFilter;
 public class SnapshotFilter implements ObjectInputFilter {
 
     private static final int MAX_DEPTH = 30;
-    private static final long MAX_REFERENCES = 10000L;
+    private static final long MAX_REFERENCES = 50_000L; // the largest floor with its belief map needs about 12,000
     private static final long MAX_STREAM_BYTES = 10_000_000L; // 10 MB
 
     @Override
@@ -35,6 +35,10 @@ public class SnapshotFilter implements ObjectInputFilter {
         }
 
         String className = serialClass.getName();
+        // a 2D array like Tile[][] is "[[L...": judge it by its element type, like a 1D array
+        while (className.startsWith("[[")) {
+            className = className.substring(1);
+        }
 
         // 1. Viscera domain classes and arrays
         if (className.startsWith("com.viscera.")

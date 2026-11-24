@@ -10,7 +10,10 @@ import com.viscera.api.dto.TileDto;
 import com.viscera.api.server.ApiServer;
 import com.viscera.api.server.ErrorMapper;
 import com.viscera.api.server.RestRoutes;
+import com.viscera.exception.ResourceNotFoundException;
 import com.viscera.exception.RunNotFoundException;
+import com.viscera.exception.SnapshotCorruptedException;
+import com.viscera.exception.ValidationException;
 import com.viscera.service.RunService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -176,6 +179,69 @@ class RunControllerTest {
 
         assertEquals(204, r.statusCode());
         verify(runs).endRun("run-1", true);
+    }
+
+    @Test
+    void saveIs204() throws Exception {
+        HttpResponse<String> r = send("POST", RestRoutes.path(RestRoutes.RUN_SAVE, "run-1"), null);
+
+        assertEquals(204, r.statusCode());
+        verify(runs).saveRun("run-1");
+    }
+
+    @Test
+    void savingAGuestRunIs400WithTheReason() throws Exception {
+        org.mockito.Mockito.doThrow(new ValidationException("Guest runs can't be saved. Make a profile to save your runs."))
+                .when(runs).saveRun("run-1");
+
+        HttpResponse<String> r = send("POST", RestRoutes.path(RestRoutes.RUN_SAVE, "run-1"), null);
+
+        assertEquals(400, r.statusCode());
+        assertTrue(json(r).get("message").asText().contains("Guest runs can't be saved"));
+    }
+
+    @Test
+    void resumeIs201AndStillHidesBelievedHazards() throws Exception {
+        when(runs.resumeRun("p1")).thenReturn(view(new TileDto(0, 0, "SPIKES", false, false)));
+
+        HttpResponse<String> r = send("POST", RestRoutes.path(RestRoutes.PROFILE_RESUME, "p1"), null);
+
+        assertEquals(201, r.statusCode());
+        assertEquals("FLOOR", json(r).get("floor").get("tiles").get(0).get("visualType").asText());
+    }
+
+    @Test
+    void resumeWithoutASaveIs404() throws Exception {
+        when(runs.resumeRun("p1")).thenThrow(new ResourceNotFoundException("There's no saved run on this profile."));
+
+        HttpResponse<String> r = send("POST", RestRoutes.path(RestRoutes.PROFILE_RESUME, "p1"), null);
+
+        assertEquals(404, r.statusCode());
+        assertEquals("There's no saved run on this profile.", json(r).get("message").asText());
+    }
+
+    @Test
+    void damagedSaveIs409() throws Exception {
+        when(runs.resumeRun("p1")).thenThrow(new SnapshotCorruptedException("This saved run is damaged and can't be loaded."));
+
+        HttpResponse<String> r = send("POST", RestRoutes.path(RestRoutes.PROFILE_RESUME, "p1"), null);
+
+        assertEquals(409, r.statusCode());
+        assertEquals("This saved run is damaged and can't be loaded.", json(r).get("message").asText());
+    }
+
+    @Test
+    void attackIsAccepted() throws Exception {
+        when(runs.processCommand(eq("run-1"), any())).thenReturn(view());
+
+        HttpResponse<String> r = send("POST", RestRoutes.path(RestRoutes.RUN_COMMAND, "run-1"),
+                "{\"commandType\":\"attack\",\"targetX\":2,\"targetY\":1}");
+
+        assertEquals(200, r.statusCode());
+        ArgumentCaptor<CommandRequest> req = ArgumentCaptor.forClass(CommandRequest.class);
+        verify(runs).processCommand(eq("run-1"), req.capture());
+        assertEquals("ATTACK", req.getValue().getCommandType());
+        assertEquals(2, req.getValue().getTargetX());
     }
 
     @Test
