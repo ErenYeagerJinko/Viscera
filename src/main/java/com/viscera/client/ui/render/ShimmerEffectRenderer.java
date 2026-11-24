@@ -34,8 +34,22 @@ public final class ShimmerEffectRenderer {
 
     Image frame(boolean reducedMotion) { return reducedMotion ? dashed : solid; }
 
+    /** Average opacity of a belief outline. Most of a fresh floor is believed, so it stays faint. */
+    static final double BASE_ALPHA = 0.30;
+    /** How far the opacity breathes either side of {@link #BASE_ALPHA}. */
+    static final double PULSE = 0.12;
+    /** Seconds per breath. Slower than a flicker so a screen full of beliefs stays calm. */
+    static final double CYCLE_SECONDS = 1.6;
+    /** Phase offset per tile diagonal, kept small: neighbours drift together instead of rippling. */
+    static final double PHASE_STEP = 0.12;
+    /** Fixed opacity of the dashed outlines under reduced motion. */
+    static final double STATIC_ALPHA = 0.45;
+
     static double alpha(double seconds, int phase, boolean reducedMotion) {
-        return reducedMotion ? 0.8 : 0.55 + 0.35 * Math.sin(4 * Math.PI * seconds + phase);
+        if (reducedMotion) {
+            return STATIC_ALPHA;
+        }
+        return BASE_ALPHA + PULSE * Math.sin(2 * Math.PI * seconds / CYCLE_SECONDS + phase * PHASE_STEP);
     }
 }
 

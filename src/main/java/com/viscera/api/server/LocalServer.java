@@ -13,6 +13,7 @@ import com.viscera.service.ProfileService;
 import com.viscera.service.LeaderboardServiceImpl;
 import com.viscera.service.ProfileServiceImpl;
 import com.viscera.service.RunServiceImpl;
+import com.viscera.service.SaveGameServiceImpl;
 
 import java.util.List;
 
@@ -37,7 +38,7 @@ public final class LocalServer {
         ProfileService profiles = new ProfileServiceImpl();
         ApiServer server = new ApiServer(List.of(
                 new RunController(new RunServiceImpl()),
-                new ProfileController(profiles, leaderboard),
+                new ProfileController(profiles, leaderboard, new SaveGameServiceImpl()),
                 new LeaderboardController(leaderboard),
                 new AdminController(new AdminServiceImpl(), profiles, new AdminTokens())));
         server.start(0);

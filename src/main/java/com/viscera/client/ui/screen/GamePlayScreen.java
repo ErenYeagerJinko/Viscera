@@ -71,6 +71,8 @@ public final class GamePlayScreen implements Screen {
     private final Button back = new Button("Main menu");
     private final Button pauseButton = new Button("Pause");
     private final Button resumeButton = new Button("Resume");
+    private final Button saveButton = new Button("Save and quit");
+    private final Label saveHint = new Label();
     private final StackPane pauseLayer = new StackPane();
     private final Region pauseShade = new Region();
     private final Label heading = new Label();
@@ -142,6 +144,25 @@ public final class GamePlayScreen implements Screen {
      */
     public GamePlayScreen(ScreenManager screens, String runLabel, String player, long seed, String hostType,
                           String playerId) {
+        this(screens, runLabel, player, seed, hostType, playerId, null);
+    }
+
+    /**
+     * Opens a profile's saved run, resumed on the game server where it was left.
+     * If it can't be resumed the reason is shown instead of a practice floor.
+     *
+     * @param screens  navigation manager
+     * @param runLabel text shown in the header
+     * @param player   name shown on the run summary
+     * @param playerId server profile whose saved run to resume
+     * @return the screen
+     */
+    public static GamePlayScreen resumed(ScreenManager screens, String runLabel, String player, String playerId) {
+        return new GamePlayScreen(screens, runLabel, player, 0L, null, playerId, playerId);
+    }
+
+    private GamePlayScreen(ScreenManager screens, String runLabel, String player, long seed, String hostType,
+                           String playerId, String resumeFor) {
         this.playerId = playerId;
         this.screens = screens;
         this.player = player;
@@ -160,15 +181,22 @@ public final class GamePlayScreen implements Screen {
         root.setTop(header);
         root.addEventFilter(KeyEvent.KEY_PRESSED, event -> onKey(event, screens));
         pauseButton.setDisable(true);
-        Label starting = new Label("Starting a run on the game server...");
+        boolean resuming = resumeFor != null;
+        Label starting = new Label(resuming ? "Resuming your saved run..." : "Starting a run on the game server...");
         starting.getStyleClass().add("subtitle");
         root.setCenter(starting);
         ServerConnection.whenReady()
-                .thenCompose(api -> ServerRun.start(api, seed, this.hostType, this.playerId))
+                .thenCompose(api -> resuming ? ServerRun.resume(api, resumeFor)
+                        : ServerRun.start(api, seed, this.hostType, this.playerId))
                 .orTimeout(SERVER_WAIT_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
                 .whenComplete((serverRun, error) -> onFx(() -> {
                     if (error == null) {
-                        startRun(screens, serverRun, null);
+                        startRun(screens, serverRun, resuming ? "Run resumed where you saved it." : null);
+                    } else if (resuming) {
+                        Label failed = new Label("⚠ " + whyNoServer(error));
+                        failed.setWrapText(true);
+                        failed.getStyleClass().add("error");
+                        root.setCenter(failed);
                     } else {
                         startRun(screens, new QuickPlayRun(), "⚠ " + whyNoServer(error)
                                 + " Playing the practice floor instead.");
@@ -407,7 +435,7 @@ public final class GamePlayScreen implements Screen {
         List<String> owned = clearedFloors.stream().map(FloorResult::relic).filter(java.util.Objects::nonNull)
                 .map(name -> RunRecords.catalog().stream().filter(r -> r.name().equals(name)).findFirst()
                         .map(Relic::id).orElse(name)).toList();
-        RelicChoiceDialog dialog = new RelicChoiceDialog(floor, RunRecords.offer(seed, floor, owned));
+        RelicChoiceDialog dialog = new RelicChoiceDialog(floor, RunRecords.offer(runSeed(), floor, owned));
         if (root.getScene() != null) {
             dialog.initOwner(root.getScene().getWindow());
         }
@@ -437,7 +465,7 @@ public final class GamePlayScreen implements Screen {
             ServerConnection.client().ifPresent(api -> api.endRun(serverRun.runId(), victory));
         }
         screens.replace(new RunSummaryScreen(screens,
-                new RunSummary(seed, player, clearedFloors, run.hostsUsed(), victory)));
+                new RunSummary(runSeed(), player, clearedFloors, run.hostsUsed(), victory)));
     }
 
     // -------------------------------------------------------------- view
@@ -496,13 +524,10 @@ public final class GamePlayScreen implements Screen {
     private VBox createPauseCard(ScreenManager screens) {
         Label title = new Label("Paused");
         title.getStyleClass().add("subtitle");
-        Label saveHint = new Label("Saving is unavailable in this guest preview.");
         saveHint.setWrapText(true);
         resumeButton.setDefaultButton(true);
         resumeButton.setOnAction(event -> resume());
-        Button saveButton = new Button("Save and quit");
-        saveButton.setDisable(true);
-        saveButton.setAccessibleHelp("Saving requires a connected profile run.");
+        saveButton.setOnAction(event -> saveAndQuit(screens));
         Button menuButton = new Button("Main menu");
         menuButton.setOnAction(event -> screens.back());
         VBox card = new VBox(12, title, saveHint, resumeButton, saveButton, menuButton);
@@ -511,8 +536,54 @@ public final class GamePlayScreen implements Screen {
         card.setMaxWidth(360);
         card.setStyle("-fx-background-color: #201923; -fx-border-color: #5a3c4f;"
                 + " -fx-border-width: 1px; -fx-background-radius: 6px; -fx-border-radius: 6px;");
-        card.setAccessibleText("Paused. Resume play, return to the main menu, or review save availability.");
+        card.setAccessibleText("Paused. Resume play, save and quit, or return to the main menu.");
         return card;
+    }
+
+    /** The seed the run really uses: the server's when it says, otherwise the one this screen was given. */
+    private long runSeed() {
+        return run instanceof ServerRun serverRun && serverRun.seed() != 0 ? serverRun.seed() : seed;
+    }
+
+    /** Saving needs a run on the server that belongs to a profile (guests can't save, GDD). */
+    private boolean canSave() {
+        return run instanceof ServerRun && playerId != null && !playerId.isBlank();
+    }
+
+    private void refreshSaveOption() {
+        boolean can = canSave();
+        saveButton.setDisable(!can);
+        saveButton.setAccessibleHelp(can ? "Saves this run on your profile and returns to the menu."
+                : "Saving needs a profile run on the game server.");
+        saveHint.getStyleClass().remove("error");
+        if (can) {
+            saveHint.setText("Save and quit keeps this run on your profile. Resume it from the Profiles screen.");
+        } else if (run instanceof ServerRun) {
+            saveHint.setText("Guest runs can't be saved. Pick a profile to save your runs.");
+        } else {
+            saveHint.setText("The practice floor can't be saved.");
+        }
+    }
+
+    /** Saves the run on the server, then leaves; the run is closed there, so it isn't ended or scored. */
+    private void saveAndQuit(ScreenManager screens) {
+        if (!(run instanceof ServerRun serverRun) || !canSave()) {
+            return;
+        }
+        saveButton.setDisable(true);
+        saveHint.setText("Saving...");
+        serverRun.save().whenComplete((ok, error) -> onFx(() -> {
+            if (error != null) {
+                saveButton.setDisable(false);
+                saveHint.setText("⚠ " + ApiExceptionHandler.friendlyMessage(error));
+                saveHint.getStyleClass().add("error");
+                return;
+            }
+            if (animation != null) {
+                animation.stop();
+            }
+            screens.back();
+        }));
     }
 
     private void pause() {
@@ -520,6 +591,7 @@ public final class GamePlayScreen implements Screen {
             return;
         }
         paused = true;
+        refreshSaveOption();
         pauseShade.setManaged(true);
         pauseShade.setVisible(true);
         pauseCard.setManaged(true);

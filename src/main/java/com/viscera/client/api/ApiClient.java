@@ -115,6 +115,26 @@ public class ApiClient {
     }
 
     /**
+     * Saves a run in its profile's save slot and closes it (save and quit).
+     *
+     * @param runId run id
+     * @return completes when saved
+     */
+    public CompletableFuture<Void> saveRun(String runId) {
+        return send("POST", RestRoutes.path(RestRoutes.RUN_SAVE, runId), null, Void.class);
+    }
+
+    /**
+     * Resumes a profile's saved run; the server gives it a new run id.
+     *
+     * @param playerId profile id
+     * @return the view of the resumed run
+     */
+    public CompletableFuture<RunResponse> resumeRun(String playerId) {
+        return send("POST", RestRoutes.path(RestRoutes.PROFILE_RESUME, playerId), null, RunResponse.class);
+    }
+
+    /**
      * Lists all profiles.
      *
      * @return the profiles

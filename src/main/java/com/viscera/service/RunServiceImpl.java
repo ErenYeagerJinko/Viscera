@@ -41,7 +41,11 @@ import com.viscera.engine.model.ScoutHost;
 import com.viscera.engine.turn.TurnEngine;
 import com.viscera.engine.turn.TurnResult;
 import com.viscera.exception.DatabaseException;
+import com.viscera.exception.ResourceNotFoundException;
 import com.viscera.exception.RunNotFoundException;
+import com.viscera.exception.SnapshotCorruptedException;
+import com.viscera.exception.SnapshotException;
+import com.viscera.snapshot.SnapshotSerializer;
 import com.viscera.exception.ValidationException;
 import com.viscera.orm.entity.FloorStatEntity;
 import com.viscera.orm.entity.GameRunEntity;
@@ -49,6 +53,7 @@ import com.viscera.orm.entity.PlayerEntity;
 import com.viscera.orm.entity.PossessionEntity;
 import com.viscera.orm.entity.RunRelicEntity;
 
+import java.io.Serializable;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -71,6 +76,8 @@ public class RunServiceImpl implements RunService {
     private final ProfileDao profileDao;
     private final RunDao runDao;
     private final SaveGameDao saveGameDao;
+    private final SnapshotSerializer snapshots = new SnapshotSerializer();
+    private static final int SAVED_LOG_LINES = 30;
 
     private final Map<String, ActiveRunSession> activeRuns = new ConcurrentHashMap<>();
 
@@ -379,6 +386,86 @@ public class RunServiceImpl implements RunService {
         return activeRuns.containsKey(runId.trim());
     }
 
+    @Override
+    public void saveRun(String runId)
+            throws RunNotFoundException, ValidationException, DatabaseException, SnapshotException {
+        validateRunId(runId);
+        ActiveRunSession session = activeRuns.get(runId.trim());
+        if (session == null) {
+            throw new RunNotFoundException("Active run session not found for id: " + runId);
+        }
+        if (session.isGuest()) {
+            throw new ValidationException("Guest runs can't be saved. Make a profile to save your runs.");
+        }
+        SavedRun saved = new SavedRun();
+        saved.playerId = session.getPlayerId();
+        saved.username = session.getUsername();
+        saved.seed = session.getSeed();
+        saved.floorNumber = session.getFloorNumber();
+        saved.turnEngine = session.getTurnEngine();
+        saved.hostType = session.getCurrentHostType();
+        saved.startMillis = session.getStartTime().toEpochMilli();
+        saved.hostTurnsHeld = session.getHostTurnsHeld();
+        saved.hostDamageAbsorbed = session.getHostDamageAbsorbed();
+        saved.previewedSections = new ArrayList<>(session.getPreviewedSections());
+        saved.previewedFloor = session.getPreviewedFloor();
+        List<String> log = new ArrayList<>(session.getEventLog());
+        saved.eventLog = new ArrayList<>(log.subList(Math.max(0, log.size() - SAVED_LOG_LINES), log.size()));
+        saved.floorStats = new ArrayList<>();
+        for (FloorStatEntity stat : session.getFloorStats()) {
+            saved.floorStats.add(new int[]{stat.getFloorNumber(), stat.getTurnsTaken(), stat.getParTurns(),
+                    stat.getLiesCaught(), stat.getScore()});
+        }
+        byte[] data = snapshots.serialize(saved);
+        saveGameDao.saveSnapshot(session.getPlayerId(), data, SnapshotSerializer.CURRENT_GENERATOR_VERSION);
+        activeRuns.remove(runId.trim()); // save and quit: the run lives on in the save slot
+    }
+
+    @Override
+    public RunResponse resumeRun(String playerId)
+            throws ResourceNotFoundException, ValidationException, DatabaseException, SnapshotException {
+        if (playerId == null || playerId.isBlank()) {
+            throw new ValidationException("Player id is required to resume a run");
+        }
+        String id = playerId.trim();
+        byte[] data = saveGameDao.loadSnapshot(id)
+                .orElseThrow(() -> new ResourceNotFoundException("There's no saved run on this profile."));
+        SavedRun saved;
+        try {
+            saved = snapshots.deserialize(data, SavedRun.class);
+        } catch (SnapshotCorruptedException e) {
+            // the serializer's message is technical; the player only needs to know the save is unusable
+            throw new SnapshotCorruptedException("This saved run is damaged and can't be loaded.", e);
+        }
+        if (!id.equals(saved.playerId) || saved.turnEngine == null || saved.floorNumber < 1) {
+            throw new SnapshotCorruptedException("This saved run is damaged and can't be loaded.");
+        }
+        // floors share one random sequence, so replay the floors already played to get the same next ones
+        FloorGenerator generator = new FloorGenerator(saved.seed);
+        for (int n = 1; n <= saved.floorNumber; n++) {
+            generator.generateFloor(n);
+        }
+        String runId = UUID.randomUUID().toString();
+        ActiveRunSession session = new ActiveRunSession(runId, saved.playerId, saved.username, saved.seed,
+                saved.floorNumber, generator, saved.turnEngine, saved.hostType, Instant.ofEpochMilli(saved.startMillis));
+        session.setHostTurnsHeld(saved.hostTurnsHeld);
+        session.setHostDamageAbsorbed(saved.hostDamageAbsorbed);
+        session.getPreviewedSections().addAll(saved.previewedSections);
+        session.setPreviewedFloor(saved.previewedFloor);
+        session.getEventLog().addAll(saved.eventLog);
+        session.getEventLog().add("Run resumed on floor " + saved.floorNumber + ".");
+        PlayerEntity player = new PlayerEntity(saved.playerId, saved.username, session.getStartTime().toString());
+        GameRunEntity runEntity = new GameRunEntity(runId, player, saved.seed, session.getStartTime().toString());
+        for (int[] s : saved.floorStats) {
+            session.getFloorStats().add(new FloorStatEntity(UUID.randomUUID().toString(), runEntity,
+                    s[0], s[1], s[2], s[3], s[4]));
+        }
+        // one save slot, used up on resume (no reloading to undo a bad move)
+        saveGameDao.deleteSnapshot(id);
+        activeRuns.put(runId, session);
+        return buildRunResponse(session, null);
+    }
+
     private void recordFloorCompletion(ActiveRunSession session) {
         RunState state = session.getTurnEngine().getRunState();
         Floor currentFloor = session.getTurnEngine().getBoard().getCurrentFloor();
@@ -493,6 +580,7 @@ public class RunServiceImpl implements RunService {
         response.setParTurns(floor.getParTurns());
         response.setRecallsRemaining(runState.getRecallsRemaining());
         response.setLiesCaught(runState.getFloorLiesCaught());
+        response.setSeed(session.getSeed());
         Parasite parasite = engine.getActiveParasite();
         if (parasite != null && !parasite.isHostless() && parasite.getCurrentHost() != null) {
             response.setPossessedHostId(parasite.getCurrentHost().getId());
@@ -598,5 +686,29 @@ public class RunServiceImpl implements RunService {
         public List<FloorStatEntity> getFloorStats() { return floorStats; }
         public List<PossessionEntity> getPossessions() { return possessions; }
         public List<RunRelicEntity> getRelics() { return relics; }
+        public void setHostTurnsHeld(int turns) { this.hostTurnsHeld = turns; }
+        public void setHostDamageAbsorbed(int damage) { this.hostDamageAbsorbed = damage; }
+    }
+
+    /**
+     * What goes into a save slot: the whole engine (board, entities, beliefs, run counters)
+     * plus the session details around it. Only plain values and engine classes, so the
+     * snapshot filter can check every class on the way back in.
+     */
+    private static final class SavedRun implements Serializable {
+        private static final long serialVersionUID = 1L;
+        private String playerId;
+        private String username;
+        private long seed;
+        private int floorNumber;
+        private TurnEngine turnEngine;
+        private String hostType;
+        private long startMillis;
+        private int hostTurnsHeld;
+        private int hostDamageAbsorbed;
+        private ArrayList<Integer> previewedSections;
+        private int previewedFloor;
+        private ArrayList<String> eventLog;
+        private ArrayList<int[]> floorStats; // floor, turns, par, lies, score
     }
 }

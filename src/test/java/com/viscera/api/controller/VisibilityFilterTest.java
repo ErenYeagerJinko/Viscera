@@ -83,9 +83,11 @@ class VisibilityFilterTest {
         raw.setParTurns(17);
         raw.setRecallsRemaining(1);
         raw.setLiesCaught(2);
+        raw.setSeed(0x5EEDL);
 
         RunResponse safe = VisibilityFilter.apply(raw);
 
+        assertEquals(0x5EEDL, safe.getSeed());
         assertEquals(17, safe.getParTurns());
         assertEquals(1, safe.getRecallsRemaining());
         assertEquals(2, safe.getLiesCaught());

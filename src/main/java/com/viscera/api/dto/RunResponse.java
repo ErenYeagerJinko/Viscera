@@ -31,7 +31,8 @@ public class RunResponse implements Serializable {
     private int parTurns = 0;            // 0 when unknown
     private int recallsRemaining = -1;   // -1 when unknown
     private int liesCaught = 0;          // lies caught on this floor
-    private String possessedHostId;      // entity id of the host the parasite is in; null while hostless
+    private String possessedHostId;
+    private long seed;                   // the run's seed, for the summary and relic offers      // entity id of the host the parasite is in; null while hostless
 
     public RunResponse() {
         this.visibleEntities = new ArrayList<>();
@@ -213,6 +214,24 @@ public class RunResponse implements Serializable {
      */
     public void setPossessedHostId(String possessedHostId) {
         this.possessedHostId = possessedHostId;
+    }
+
+    /**
+     * The seed the run was generated from (the server picks one when the client sends 0).
+     *
+     * @return the seed
+     */
+    public long getSeed() {
+        return seed;
+    }
+
+    /**
+     * Sets the seed the run was generated from.
+     *
+     * @param seed the seed
+     */
+    public void setSeed(long seed) {
+        this.seed = seed;
     }
 
     @Override

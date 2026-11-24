@@ -55,6 +55,7 @@ public final class VisibilityFilter {
         copy.setRecallsRemaining(response.getRecallsRemaining());
         copy.setLiesCaught(response.getLiesCaught());
         copy.setPossessedHostId(response.getPossessedHostId());
+        copy.setSeed(response.getSeed());
         return copy;
     }
 
