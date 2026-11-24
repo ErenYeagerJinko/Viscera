@@ -22,6 +22,7 @@ import com.viscera.engine.model.BatHost;
 import com.viscera.engine.model.Direction;
 import com.viscera.engine.model.Enemy;
 import com.viscera.engine.model.Section;
+import com.viscera.engine.model.Tile;
 import com.viscera.engine.model.TileType;
 import com.viscera.engine.pattern.command.EjectCommand;
 import com.viscera.engine.pattern.command.RecallCommand;
@@ -140,8 +141,11 @@ public class RunServiceImpl implements RunService {
                 ? req.getSelectedHostType().trim().toUpperCase() : "GUARD";
 
         Parasite parasite = new Parasite("parasite_" + runId.substring(0, 8), startPos);
-        Host host = createHostEntity(hostType, "host_" + runId.substring(0, 8), startPos);
-        parasite.possess(host);
+        Position hostPos = findAdjacentWalkableTile(floor, startPos);
+        if (hostPos == null) {
+            hostPos = new Position(startPos.getX() + 1, startPos.getY());
+        }
+        Host host = createHostEntity(hostType, "host_" + runId.substring(0, 8), hostPos);
 
         SeededRandom beliefRandom = new SeededRandom(seed);
         BeliefBuilder beliefBuilder = new BeliefBuilder(beliefRandom);
@@ -150,6 +154,7 @@ public class RunServiceImpl implements RunService {
         GameBoard board = new GameBoard(floor);
         board.addEntity(parasite);
         board.addEntity(host);
+        floorGenerator.populateEntities(board);
 
         RunState runState = new RunState(seed);
         TurnEngine turnEngine = new TurnEngine(board, runState);
@@ -160,7 +165,8 @@ public class RunServiceImpl implements RunService {
                 floorGenerator, turnEngine, hostType, Instant.now()
         );
         session.getEventLog().add("Run initiated. Floor 1 generated from seed " + seed + ".");
-        session.getEventLog().add("Possessed host " + hostType + " at position (" + startPos.getX() + ", " + startPos.getY() + ").");
+        session.getEventLog().add("Parasite emerged at (" + startPos.getX() + ", " + startPos.getY() +
+                "). Approach and possess the " + hostType + " host at (" + hostPos.getX() + ", " + hostPos.getY() + ")!");
         session.setGuest(guest);
         updateSection(session);
 
@@ -484,6 +490,9 @@ public class RunServiceImpl implements RunService {
         );
         session.getFloorStats().add(stat);
 
+        // Advance run state to the next floor (resets floor turns, caught lies, and replenishes recalls)
+        state.nextFloor();
+
         // Generate next floor
         int nextFloorNumber = session.getFloorNumber() + 1;
         session.setFloorNumber(nextFloorNumber);
@@ -492,15 +501,32 @@ public class RunServiceImpl implements RunService {
         Position nextStart = (nextFloor.getStartPosition() != null)
                 ? nextFloor.getStartPosition() : new Position(1, 1);
 
-        session.getTurnEngine().getBoard().setCurrentFloor(nextFloor);
-
         Parasite parasite = session.getTurnEngine().getActiveParasite();
+        Host activeHost = (parasite != null && !parasite.isHostless()) ? parasite.getCurrentHost() : null;
+
+        GameBoard board = session.getTurnEngine().getBoard();
+        board.clearEntities();
+        board.setCurrentFloor(nextFloor);
+
         if (parasite != null) {
             parasite.setPosition(nextStart);
-            if (!parasite.isHostless() && parasite.getCurrentHost() != null) {
-                parasite.getCurrentHost().setPosition(nextStart);
+            board.addEntity(parasite);
+            if (activeHost != null) {
+                activeHost.setPosition(nextStart);
+                board.addEntity(activeHost);
             }
+            parasite.nextFloor();
         }
+
+        // Populate newly generated unpossessed hosts and enemies on the new floor
+        session.getFloorGenerator().populateEntities(board);
+
+        // Reconstruct belief map for the new floor
+        Host perceptionHost = (activeHost != null) ? activeHost : new GuardHost(nextStart);
+        SeededRandom beliefRandom = new SeededRandom(session.getSeed() + nextFloorNumber);
+        BeliefBuilder beliefBuilder = new BeliefBuilder(beliefRandom);
+        BeliefMap nextBeliefMap = beliefBuilder.constructBeliefMap(nextFloor, perceptionHost);
+        session.getTurnEngine().setBeliefMap(nextBeliefMap);
 
         session.getEventLog().add("Descended to Floor " + nextFloorNumber + ".");
     }
@@ -586,6 +612,20 @@ public class RunServiceImpl implements RunService {
             response.setPossessedHostId(parasite.getCurrentHost().getId());
         }
         return response;
+    }
+
+    private Position findAdjacentWalkableTile(Floor floor, Position center) {
+        Direction[] dirs = {Direction.RIGHT, Direction.DOWN, Direction.UP, Direction.LEFT};
+        for (Direction dir : dirs) {
+            Position p = center.add(dir);
+            if (floor.inBounds(p)) {
+                Tile tile = floor.getTile(p);
+                if (tile != null && tile.getActualType() == TileType.FLOOR) {
+                    return p;
+                }
+            }
+        }
+        return null;
     }
 
     private Host createHostEntity(String hostType, String id, Position pos) {

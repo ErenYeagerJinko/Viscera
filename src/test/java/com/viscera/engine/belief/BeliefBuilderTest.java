@@ -5,6 +5,7 @@ import com.viscera.engine.generation.SeededRandom;
 import com.viscera.engine.model.Floor;
 import com.viscera.engine.model.GuardHost;
 import com.viscera.engine.model.Position;
+import com.viscera.engine.model.Section;
 import com.viscera.engine.model.TileType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -50,5 +51,35 @@ class BeliefBuilderTest {
         // Floor masks as Wall or Spikes (never same as floor)
         TileType falseFloorType = builder.generateDeceptiveTileType(TileType.FLOOR);
         assertNotEquals(TileType.FLOOR, falseFloorType);
+    }
+
+    @Test
+    @DisplayName("Should enforce bounded lie budget of 3 to 6 lies per section across seeds")
+    void testBoundedLieBudgetPerSection() {
+        long[] seeds = {0x5EEDL, 42L, 777L, 12345L};
+
+        for (long seed : seeds) {
+            FloorGenerator floorGen = new FloorGenerator(seed);
+            Floor floor = floorGen.generateFloor(1);
+            GuardHost host = new GuardHost(floor.getStartPosition());
+
+            BeliefBuilder builder = new BeliefBuilder(new SeededRandom(seed));
+            BeliefMap beliefMap = builder.constructBeliefMap(floor, host);
+
+            for (Section sec : floor.getSections()) {
+                int liesInSection = 0;
+                for (int y = sec.getStartY(); y < sec.getEndY(); y++) {
+                    for (int x = sec.getStartX(); x < sec.getEndX(); x++) {
+                        BeliefTile bTile = beliefMap.getBelief(new Position(x, y));
+                        if (bTile != null && bTile.isLie()) {
+                            liesInSection++;
+                        }
+                    }
+                }
+                assertTrue(liesInSection >= 3 && liesInSection <= 6,
+                        "Section " + sec.getSectionIndex() + " lies should be within [3, 6] on seed " + seed +
+                                ", but was: " + liesInSection);
+            }
+        }
     }
 }

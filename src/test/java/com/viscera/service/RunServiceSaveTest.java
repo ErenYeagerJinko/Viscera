@@ -128,7 +128,14 @@ class RunServiceSaveTest {
     @Test
     void savingAgainReplacesTheOldSave() throws Exception {
         runService.saveRun(playedRun());
-        String second = runService.startNewRun(new CreateRunRequest(0xBEEFL, PLAYER, "BAT", false)).getRunId();
+        RunResponse secondResp = runService.startNewRun(new CreateRunRequest(0xBEEFL, PLAYER, "BAT", false));
+        String second = secondResp.getRunId();
+        EntityDto host = secondResp.getVisibleEntities().stream().filter(e -> e.getId().startsWith("host_")).findFirst().orElseThrow();
+        EntityDto parasite = secondResp.getVisibleEntities().stream().filter(e -> e.getId().startsWith("parasite_")).findFirst().orElseThrow();
+        int dx = host.getX() - parasite.getX();
+        int dy = host.getY() - parasite.getY();
+        String dir = dx == 1 ? "RIGHT" : dx == -1 ? "LEFT" : dy == 1 ? "DOWN" : "UP";
+        runService.processCommand(second, new CommandRequest("MOVE", dir));
         runService.saveRun(second);
 
         RunResponse resumed = runService.resumeRun(PLAYER);

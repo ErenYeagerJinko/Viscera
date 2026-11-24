@@ -22,6 +22,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -128,10 +129,31 @@ class RunServiceGameplayTest {
     }
 
     @Test
-    void ejectNeedsTwoCaughtLies() throws Exception {
-        String id = guestRun().getRunId();
+    void runStartsWithHostlessParasite() throws Exception {
+        RunResponse start = guestRun();
 
-        assertThrows(LieThresholdNotMetException.class, () -> runService.processCommand(id, new CommandRequest("EJECT")));
+        assertNull(start.getPossessedHostId(), "Player must start as a hostless parasite");
+        assertTrue(start.getVisibleEntities().stream().anyMatch(e -> e.getId().startsWith("parasite_")),
+                "Parasite entity must be on the board at start");
+        assertTrue(start.getVisibleEntities().stream().anyMatch(e -> e.getId().startsWith("host_")),
+                "Initial host body must be spawned on the board ready for possession");
+    }
+
+    @Test
+    void ejectNeedsTwoCaughtLies() throws Exception {
+        RunResponse start = guestRun();
+        com.viscera.api.dto.EntityDto host = start.getVisibleEntities().stream()
+                .filter(e -> e.getId().startsWith("host_")).findFirst().orElseThrow();
+        com.viscera.api.dto.EntityDto parasite = start.getVisibleEntities().stream()
+                .filter(e -> e.getId().startsWith("parasite_")).findFirst().orElseThrow();
+
+        int dx = host.getX() - parasite.getX();
+        int dy = host.getY() - parasite.getY();
+        String dir = dx == 1 ? "RIGHT" : dx == -1 ? "LEFT" : dy == 1 ? "DOWN" : "UP";
+
+        runService.processCommand(start.getRunId(), new CommandRequest("MOVE", dir));
+
+        assertThrows(LieThresholdNotMetException.class, () -> runService.processCommand(start.getRunId(), new CommandRequest("EJECT")));
     }
 
     @Test
@@ -156,9 +178,20 @@ class RunServiceGameplayTest {
     @Test
     void responseNamesTheHostTheParasiteIsIn() throws Exception {
         RunResponse start = guestRun();
+        assertNull(start.getPossessedHostId(), "Before possessing, possessedHostId must be null");
 
-        assertTrue(start.getPossessedHostId() != null && start.getPossessedHostId().startsWith("host_"));
-        assertTrue(start.getVisibleEntities().stream().anyMatch(e -> e.getId().equals(start.getPossessedHostId())));
+        com.viscera.api.dto.EntityDto host = start.getVisibleEntities().stream()
+                .filter(e -> e.getId().startsWith("host_")).findFirst().orElseThrow();
+        com.viscera.api.dto.EntityDto parasite = start.getVisibleEntities().stream()
+                .filter(e -> e.getId().startsWith("parasite_")).findFirst().orElseThrow();
+
+        int dx = host.getX() - parasite.getX();
+        int dy = host.getY() - parasite.getY();
+        String dir = dx == 1 ? "RIGHT" : dx == -1 ? "LEFT" : dy == 1 ? "DOWN" : "UP";
+
+        RunResponse after = runService.processCommand(start.getRunId(), new CommandRequest("MOVE", dir));
+        assertTrue(after.getPossessedHostId() != null && after.getPossessedHostId().startsWith("host_"));
+        assertTrue(after.getVisibleEntities().stream().anyMatch(e -> e.getId().equals(after.getPossessedHostId())));
     }
 
     @Test
