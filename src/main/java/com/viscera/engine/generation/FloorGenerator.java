@@ -1,11 +1,16 @@
 package com.viscera.engine.generation;
 
 import com.viscera.engine.model.Direction;
+import com.viscera.engine.model.Enemy;
 import com.viscera.engine.model.Floor;
+import com.viscera.engine.model.GameBoard;
+import com.viscera.engine.model.Host;
 import com.viscera.engine.model.Position;
 import com.viscera.engine.model.Section;
 import com.viscera.engine.model.Tile;
 import com.viscera.engine.model.TileType;
+import com.viscera.engine.pattern.factory.EnemyFactory;
+import com.viscera.engine.pattern.factory.HostFactory;
 
 import java.io.Serial;
 import java.io.Serializable;
@@ -36,11 +41,19 @@ public class FloorGenerator implements Serializable {
 
     private final SeededRandom random;
     private final SectionGenerator sectionGenerator;
+    private final HostFactory hostFactory;
+    private final EnemyFactory enemyFactory;
+    private final List<Host> generatedHosts;
+    private final List<Enemy> generatedEnemies;
     private BudgetManager budgetManager;
 
     public FloorGenerator(long seed) {
         this.random = new SeededRandom(seed);
         this.sectionGenerator = new SectionGenerator(this.random);
+        this.hostFactory = new HostFactory();
+        this.enemyFactory = new EnemyFactory();
+        this.generatedHosts = new ArrayList<>();
+        this.generatedEnemies = new ArrayList<>();
     }
 
     public SeededRandom getRandom() {
@@ -63,6 +76,8 @@ public class FloorGenerator implements Serializable {
      */
     public Floor generateFloor(int floorNumber) {
         this.budgetManager = new BudgetManager(floorNumber);
+        this.generatedHosts.clear();
+        this.generatedEnemies.clear();
 
         // 1. Calculate floor dimensions scaling with floor depth
         int width = Math.min(MAX_WIDTH, MIN_WIDTH + (floorNumber - 1) * 3);
@@ -128,6 +143,12 @@ public class FloorGenerator implements Serializable {
 
         // 9. Scatter environmental hazards according to hazard budget
         placeHazardTiles(floor, sections, startPos, exitPos);
+
+        // 10. Place unpossessed hosts (1 to 2 per section) for body jumping
+        placeUnpossessedHosts(floor, sections, startPos, exitPos);
+
+        // 11. Spend threat budget on enemies across sections
+        placeEnemies(floor, sections, startPos, exitPos);
 
         return floor;
     }
@@ -239,6 +260,165 @@ public class FloorGenerator implements Serializable {
                     }
                 }
             }
+        }
+    }
+
+    private void placeUnpossessedHosts(Floor floor, List<Section> sections, Position start, Position exit) {
+        Set<Position> occupied = new HashSet<>();
+        occupied.add(start);
+        occupied.add(exit);
+
+        for (int y = 0; y < floor.getHeight(); y++) {
+            for (int x = 0; x < floor.getWidth(); x++) {
+                Tile tile = floor.getTile(x, y);
+                if (tile != null && tile.getActualType().isHazard()) {
+                    occupied.add(tile.getPosition());
+                }
+            }
+        }
+
+        for (Section sec : sections) {
+            int hostCount = 1 + random.nextInt(2); // 1 or 2 unpossessed hosts per section
+            for (int i = 0; i < hostCount; i++) {
+                String hostType = HostFactory.AVAILABLE_TYPES.get(random.nextInt(HostFactory.AVAILABLE_TYPES.size()));
+                Position pos = findUnoccupiedFloorTile(floor, sec, occupied, sec.getSectionIndex() == 0 ? start : null, 2);
+                if (pos == null) {
+                    pos = findUnoccupiedFloorTile(floor, sec, occupied, null, 0);
+                }
+                if (pos != null) {
+                    occupied.add(pos);
+                    String hostId = "host_f" + floor.getFloorNumber() + "_s" + sec.getSectionIndex() + "_" + i + "_" + random.nextInt(10000);
+                    Host host = hostFactory.createHost(hostType, hostId, pos, sec.getSectionIndex());
+                    generatedHosts.add(host);
+                }
+            }
+        }
+    }
+
+    private void placeEnemies(Floor floor, List<Section> sections, Position start, Position exit) {
+        if (budgetManager == null || sections.isEmpty()) return;
+
+        Set<Position> occupied = new HashSet<>();
+        occupied.add(start);
+        occupied.add(exit);
+
+        for (Host host : generatedHosts) {
+            occupied.add(host.getPosition());
+        }
+        for (int y = 0; y < floor.getHeight(); y++) {
+            for (int x = 0; x < floor.getWidth(); x++) {
+                Tile tile = floor.getTile(x, y);
+                if (tile != null && tile.getActualType().isHazard()) {
+                    occupied.add(tile.getPosition());
+                }
+            }
+        }
+
+        int floorNumber = floor.getFloorNumber();
+
+        // On Floor 6, spawn The Warden boss in section 3 (exit section)
+        if (floorNumber == 6 && budgetManager.canAffordEnemy(150)) {
+            Section bossSection = sections.get(sections.size() - 1);
+            Position bossPos = findUnoccupiedFloorTile(floor, bossSection, occupied, start, 6);
+            if (bossPos != null) {
+                occupied.add(bossPos);
+                Enemy warden = enemyFactory.createEnemy(EnemyFactory.WARDEN, "warden_f6_boss", bossPos);
+                generatedEnemies.add(warden);
+                budgetManager.spendEnemyBudget(150);
+            }
+        }
+
+        String[] types = {EnemyFactory.CRAWLER, EnemyFactory.BOMBER, EnemyFactory.SENTRY, EnemyFactory.HUNTER};
+        int[] costs = {25, 35, 40, 50};
+
+        int maxAttempts = 60;
+        int attempts = 0;
+
+        while (budgetManager.canAffordEnemy(25) && attempts < maxAttempts) {
+            attempts++;
+
+            List<Integer> candidateIndices = new ArrayList<>();
+            for (int i = 0; i < types.length; i++) {
+                if (i == 3 && floorNumber < 2) continue; // Hunter from floor 2+
+                if (budgetManager.canAffordEnemy(costs[i])) {
+                    candidateIndices.add(i);
+                }
+            }
+
+            if (candidateIndices.isEmpty()) {
+                break;
+            }
+
+            int chosenIdx = candidateIndices.get(random.nextInt(candidateIndices.size()));
+            String enemyType = types[chosenIdx];
+            int cost = costs[chosenIdx];
+
+            Section targetSection;
+            if (sections.size() > 1) {
+                if (random.nextFloat() < 0.85f) {
+                    targetSection = sections.get(1 + random.nextInt(sections.size() - 1));
+                } else {
+                    targetSection = sections.get(0);
+                }
+            } else {
+                targetSection = sections.get(0);
+            }
+
+            int minDistanceToStart = (targetSection.getSectionIndex() == 0) ? 5 : 3;
+            Position enemyPos = findUnoccupiedFloorTile(floor, targetSection, occupied, start, minDistanceToStart);
+
+            if (enemyPos == null && targetSection.getSectionIndex() == 0) {
+                continue;
+            }
+
+            if (enemyPos != null) {
+                occupied.add(enemyPos);
+                String enemyId = enemyType.toLowerCase() + "_f" + floorNumber + "_s" +
+                        targetSection.getSectionIndex() + "_" + generatedEnemies.size();
+                Enemy enemy = enemyFactory.createEnemy(enemyType, enemyId, enemyPos);
+                generatedEnemies.add(enemy);
+                budgetManager.spendEnemyBudget(cost);
+                attempts = 0;
+            }
+        }
+    }
+
+    private Position findUnoccupiedFloorTile(Floor floor, Section sec, Set<Position> occupied, Position avoidNear, int minDistance) {
+        List<Position> candidates = new ArrayList<>();
+        for (int y = sec.getStartY() + 1; y < sec.getEndY() - 1; y++) {
+            for (int x = sec.getStartX() + 1; x < sec.getEndX() - 1; x++) {
+                Position p = new Position(x, y);
+                if (occupied.contains(p)) continue;
+                Tile tile = floor.getTile(p);
+                if (tile != null && tile.getActualType() == TileType.FLOOR) {
+                    if (avoidNear != null && p.manhattanDistance(avoidNear) < minDistance) {
+                        continue;
+                    }
+                    candidates.add(p);
+                }
+            }
+        }
+        if (candidates.isEmpty()) {
+            return null;
+        }
+        return candidates.get(random.nextInt(candidates.size()));
+    }
+
+    public List<Host> getGeneratedHosts() {
+        return Collections.unmodifiableList(generatedHosts);
+    }
+
+    public List<Enemy> getGeneratedEnemies() {
+        return Collections.unmodifiableList(generatedEnemies);
+    }
+
+    public void populateEntities(GameBoard board) {
+        if (board == null) return;
+        for (Host host : generatedHosts) {
+            board.addEntity(host);
+        }
+        for (Enemy enemy : generatedEnemies) {
+            board.addEntity(enemy);
         }
     }
 }

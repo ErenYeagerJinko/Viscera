@@ -1,10 +1,15 @@
 package com.viscera.engine.generation;
 
+import com.viscera.engine.model.Enemy;
 import com.viscera.engine.model.Floor;
+import com.viscera.engine.model.GameBoard;
+import com.viscera.engine.model.Host;
 import com.viscera.engine.model.Position;
 import com.viscera.engine.model.TileType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -61,6 +66,37 @@ class FloorGeneratorTest {
                         floor2.getTile(x, y).getActualType()
                 );
             }
+        }
+    }
+
+    @Test
+    @DisplayName("Should place unpossessed hosts and spend threat budget on enemies across sections (Seeds: 0x5EED, 42, 777)")
+    void testHostAndEnemyPlacementWithThreatBudget() {
+        long[] testSeeds = {0x5EEDL, 42L, 777L};
+
+        for (long seed : testSeeds) {
+            FloorGenerator gen = new FloorGenerator(seed);
+            Floor floor = gen.generateFloor(1);
+
+            List<Host> hosts = gen.getGeneratedHosts();
+            assertNotNull(hosts, "Generated hosts list must not be null for seed " + seed);
+            assertFalse(hosts.isEmpty(), "Generated hosts must not be empty for seed " + seed);
+            assertTrue(hosts.size() >= 4 && hosts.size() <= 8,
+                    "Expected 1-2 unpossessed hosts per section (4-8 total) on seed " + seed + ", got: " + hosts.size());
+
+            List<Enemy> enemies = gen.getGeneratedEnemies();
+            assertNotNull(enemies, "Generated enemies list must not be null for seed " + seed);
+            assertFalse(enemies.isEmpty(), "Generated enemies must not be empty for seed " + seed);
+
+            BudgetManager bm = gen.getBudgetManager();
+            assertNotNull(bm);
+            assertTrue(bm.getRemainingThreatBudget() < 25,
+                    "Threat budget should be spent until no enemy can be afforded for seed " + seed +
+                            " (remaining: " + bm.getRemainingThreatBudget() + ")");
+
+            GameBoard board = new GameBoard(floor);
+            gen.populateEntities(board);
+            assertEquals(hosts.size() + enemies.size(), board.getEntities().size());
         }
     }
 }

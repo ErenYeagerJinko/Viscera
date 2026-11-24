@@ -48,11 +48,7 @@ class AdminControllerTest {
         admin = mock(AdminService.class);
         profiles = mock(ProfileService.class);
         when(admin.authenticate("admin", "secret")).thenReturn(true);
-        ContentDefinitionEntity guard = mock(ContentDefinitionEntity.class);
-        when(guard.getName()).thenReturn("GUARD");
-        when(guard.getBaseHp()).thenReturn(30);
-        when(guard.getCooldown()).thenReturn(5);
-        when(guard.getAccuracy()).thenReturn(0.7);
+        ContentDefinitionEntity guard = new ContentDefinitionEntity("guard-1", "HOST", "GUARD", 30, 5, 0.7, 0);
         when(admin.getAllContent()).thenReturn(List.of(guard));
         server = new ApiServer(List.of(new AdminController(admin, profiles, new AdminTokens())));
         base = "http://127.0.0.1:" + server.start(0) + ApiServer.CONTEXT_PATH;

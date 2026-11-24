@@ -35,9 +35,7 @@ class ApiClientAdminTest {
         admin = mock(AdminService.class);
         profiles = mock(ProfileService.class);
         when(admin.authenticate("admin", "admin")).thenReturn(true);
-        ContentDefinitionEntity bat = mock(ContentDefinitionEntity.class);
-        when(bat.getName()).thenReturn("BAT");
-        when(bat.getBaseHp()).thenReturn(18);
+        ContentDefinitionEntity bat = new ContentDefinitionEntity("bat-1", "HOST", "BAT", 18, 4, 0.6, 0);
         when(admin.getAllContent()).thenReturn(List.of(bat));
         server = new ApiServer(List.of(new AdminController(admin, profiles, new AdminTokens())));
         api = new ApiClient("http://127.0.0.1:" + server.start(0) + ApiServer.CONTEXT_PATH, Runnable::run);
