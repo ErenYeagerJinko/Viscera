@@ -164,4 +164,69 @@ class ServerRunTest {
         assertNull(ServerRun.terrain("EMPTY"));
         assertNull(ServerRun.terrain(null));
     }
+
+    private static RunResponse view(String possessed, EntityDto... entities) {
+        RunResponse r = response(1, 100, List.of(), entities);
+        r.setPossessedHostId(possessed);
+        return r;
+    }
+
+    @Test
+    void anEmptyHostBodyIsDrawnAsVacantAndThePlayersHostIsNot() {
+        ServerRun run = ServerRun.ofResponse(view("host_me", entity("parasite_r1", "Parasite", 1, 1, 5, 5),
+                entity("host_me", "Guard", 1, 1, 30, 30), entity("host_f1_s0_0_12", "Bat", 3, 1, 18, 18),
+                entity("enemy_1", "Crawler", 2, 2, 10, 10)));
+
+        List<RunView.ActorState> actors = run.actors();
+
+        assertFalse(actors.get(0).vacant(), "the player's own host");
+        assertTrue(actors.stream().anyMatch(a -> a.art() == GameArt.BAT && a.vacant()), "the spare Bat");
+        assertTrue(actors.stream().anyMatch(a -> a.art() == GameArt.CRAWLER && !a.vacant()), "enemies are never vacant");
+    }
+
+    @Test
+    void theTelegraphIsTheTileTheServerSaysWillBeHit() {
+        EntityDto crawler = entity("enemy_1", "Crawler", 3, 1, 10, 10);
+        crawler.setTelegraphed(true);
+        crawler.setAttackX(3);
+        crawler.setAttackY(2);
+        ServerRun run = ServerRun.ofResponse(view("host_me", entity("parasite_r1", "Parasite", 1, 1, 5, 5),
+                entity("host_me", "Guard", 1, 1, 30, 30), crawler));
+
+        RunView.ActorState enemy = run.actors().stream().filter(a -> a.art() == GameArt.CRAWLER).findFirst().orElseThrow();
+
+        assertEquals(3, enemy.targetX());
+        assertEquals(2, enemy.targetY());
+    }
+
+    @Test
+    void anEnemyWithoutAnAnnouncedAttackMarksNothing() {
+        EntityDto crawler = entity("enemy_1", "Crawler", 2, 1, 10, 10); // right next to the player
+        ServerRun run = ServerRun.ofResponse(view("host_me", entity("parasite_r1", "Parasite", 1, 1, 5, 5),
+                entity("host_me", "Guard", 1, 1, 30, 30), crawler));
+
+        RunView.ActorState enemy = run.actors().stream().filter(a -> a.art() == GameArt.CRAWLER).findFirst().orElseThrow();
+
+        assertEquals(-1, enemy.targetX());
+    }
+
+    @Test
+    void anEnemyWalkingOutOfSightIsNotAHit() {
+        EntityDto me = entity("parasite_r1", "Parasite", 1, 1, 5, 5);
+        EntityDto host = entity("host_me", "Guard", 1, 1, 30, 30);
+        RunResponse before = view("host_me", me, host, entity("enemy_1", "Crawler", 6, 1, 10, 10));
+        RunResponse after = view("host_me", me, host); // it stepped behind a wall
+
+        assertFalse(ServerRun.enemyLostHp(before, after));
+    }
+
+    @Test
+    void anEnemyLosingLifeOrDyingBesideThePlayerIsAHit() {
+        EntityDto me = entity("parasite_r1", "Parasite", 1, 1, 5, 5);
+        EntityDto host = entity("host_me", "Guard", 1, 1, 30, 30);
+        RunResponse before = view("host_me", me, host, entity("enemy_1", "Crawler", 2, 1, 10, 10));
+
+        assertTrue(ServerRun.enemyLostHp(before, view("host_me", me, host, entity("enemy_1", "Crawler", 2, 1, 4, 10))));
+        assertTrue(ServerRun.enemyLostHp(before, view("host_me", me, host)), "killed, so it is gone");
+    }
 }

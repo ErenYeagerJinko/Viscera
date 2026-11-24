@@ -520,7 +520,7 @@ final class QuickPlayRun implements RunView {
         }
         if (medicWaiting) {
             list.add(new ActorState(GameArt.MEDIC, QuickPlayFixture.MEDIC_X, QuickPlayFixture.MEDIC_Y,
-                    QuickPlayFixture.MEDIC_X, QuickPlayFixture.MEDIC_Y, -1, -1, false));
+                    QuickPlayFixture.MEDIC_X, QuickPlayFixture.MEDIC_Y, -1, -1, false, true));
         }
         return list;
     }

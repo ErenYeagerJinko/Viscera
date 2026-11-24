@@ -155,7 +155,7 @@ final class ServerRun implements RunView {
         }
         int drain = after == null ? 0 : DRAIN.getOrDefault(upper(after.getType()), 1);
         boolean playerHit = !hostChanged && after != null && before.getHp() - after.getHp() > drain;
-        boolean enemyHit = enemyHpTotal(next) < enemyHpTotal(previous);
+        boolean enemyHit = enemyLostHp(previous, next);
         boolean terrainChanged = !sameTiles(previous, next);
         if (next.getFloorNumber() != previous.getFloorNumber()) {
             floorLies = 0;
@@ -258,16 +258,12 @@ final class ServerRun implements RunView {
         if (Math.abs(from[0] - e.getX()) + Math.abs(from[1] - e.getY()) != 1) {
             from = new int[]{e.getX(), e.getY()}; // only single steps slide; anything else jumps
         }
-        int tx = -1;
-        int ty = -1;
-        EntityDto player = playerEntity(current);
-        if (!isPlayer && e.isTelegraphed() && player != null
-                && Math.abs(e.getX() - player.getX()) + Math.abs(e.getY() - player.getY()) == 1) {
-            tx = player.getX();
-            ty = player.getY();
-        }
+        // the server names the tile an enemy will strike next turn (its telegraph)
+        int tx = !isPlayer && e.getAttackX() >= 0 ? e.getAttackX() : -1;
+        int ty = tx >= 0 ? e.getAttackY() : -1;
         GameArt art = isPlayer && art(e) == null ? GameArt.PARASITE : art(e);
-        return new ActorState(art, e.getX(), e.getY(), from[0], from[1], tx, ty, isPlayer);
+        boolean vacant = !isPlayer && !isParasite(e) && !hostKey(e).isEmpty();
+        return new ActorState(art, e.getX(), e.getY(), from[0], from[1], tx, ty, isPlayer, vacant);
     }
 
     static GameArt art(EntityDto e) {
@@ -502,14 +498,25 @@ final class ServerRun implements RunView {
         return best;
     }
 
-    private static int enemyHpTotal(RunResponse r) {
-        int total = 0;
-        for (EntityDto e : r.getVisibleEntities()) {
-            if (isEnemy(e)) {
-                total += Math.max(0, e.getHp());
+    /** Whether an enemy seen in both views lost life, or one in reach vanished (killed).
+     * Enemies that just walked out of sight are not hits. */
+    static boolean enemyLostHp(RunResponse previous, RunResponse next) {
+        Map<String, EntityDto> now = new HashMap<>();
+        for (EntityDto e : next.getVisibleEntities()) {
+            now.put(e.getId(), e);
+        }
+        EntityDto player = playerEntity(previous);
+        for (EntityDto e : previous.getVisibleEntities()) {
+            if (!isEnemy(e)) {
+                continue;
+            }
+            EntityDto after = now.get(e.getId());
+            if (after != null ? after.getHp() < e.getHp()
+                    : player != null && Math.abs(e.getX() - player.getX()) + Math.abs(e.getY() - player.getY()) <= 1) {
+                return true;
             }
         }
-        return total;
+        return false;
     }
 
     private static boolean sameTiles(RunResponse a, RunResponse b) {

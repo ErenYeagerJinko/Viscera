@@ -42,8 +42,15 @@ interface RunView {
      * @param targetX  column the actor will attack next turn, or -1
      * @param targetY  row the actor will attack next turn, or -1
      * @param isPlayer true for the player's character
+     * @param vacant   true for an empty host body the parasite can possess
      */
-    record ActorState(GameArt art, int x, int y, int fromX, int fromY, int targetX, int targetY, boolean isPlayer) {
+    record ActorState(GameArt art, int x, int y, int fromX, int fromY, int targetX, int targetY, boolean isPlayer,
+                      boolean vacant) {
+        /** An actor that isn't an empty host body. */
+        ActorState(GameArt art, int x, int y, int fromX, int fromY, int targetX, int targetY, boolean isPlayer) {
+            this(art, x, y, fromX, fromY, targetX, targetY, isPlayer, false);
+        }
+
         boolean moved() {
             return x != fromX || y != fromY;
         }

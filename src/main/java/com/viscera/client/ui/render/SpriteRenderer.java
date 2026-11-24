@@ -2,6 +2,7 @@ package com.viscera.client.ui.render;
 
 import java.util.EnumMap;
 import java.util.List;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.image.Image;
 import javafx.scene.paint.Color;
@@ -34,8 +35,21 @@ public final class SpriteRenderer {
      * @param targets visible threatened tiles, empty when idle
      * @param hitAtSeconds time of the latest reported hit on the rendering clock, or negative infinity
      * @param step previous visible position for an ordinary move, or null to place instantly
+     * @param vacant true for an empty host body the parasite can possess
      */
-    public record Actor(GameArt art, int x, int y, List<Target> targets, double hitAtSeconds, Step step) {
+    public record Actor(GameArt art, int x, int y, List<Target> targets, double hitAtSeconds, Step step,
+                        boolean vacant) {
+        /** An actor that isn't an empty host body.
+         * @param art character sprite
+         * @param x column
+         * @param y row
+         * @param targets announced targets
+         * @param hitAtSeconds latest hit time on the rendering clock
+         * @param step previous visible position, or null
+         */
+        public Actor(GameArt art, int x, int y, List<Target> targets, double hitAtSeconds, Step step) {
+            this(art, x, y, targets, hitAtSeconds, step, false);
+        }
         /** Places an actor instantly and preserves the latest hit time.
          * @param art character sprite
          * @param x column
@@ -87,21 +101,20 @@ public final class SpriteRenderer {
     void setActors(List<Actor> visible) {
         List<Actor> next = List.copyOf(visible);
         for (Actor actor : next) {
-            frames.computeIfAbsent(actor.frame(), GameArt::load);
+            CharacterFrames.preload(actor.art());
             if (Double.isFinite(actor.hitAtSeconds())) frames.computeIfAbsent(GameArt.HIT, GameArt::load);
         }
         actors = next;
     }
 
     void draw(GraphicsContext gc, boolean[][] known, double seconds, boolean reducedMotion) {
-        gc.setImageSmoothing(false);
+        gc.setImageSmoothing(true); // the pack's art is drawn large; smoothing keeps it clean when shrunk
         for (int i = 0; i < actors.size(); i++) {
             Actor actor = actors.get(i);
             if (visible(known, actor.x(), actor.y())) {
-                Image image = frames.get(actor.frame());
-                double scale = SPRITE_SIZE / Math.max(image.getWidth(), image.getHeight());
-                double width = Math.round(scale * image.getWidth());
-                double height = Math.round(scale * image.getHeight());
+                Image image = CharacterFrames.frame(actor, seconds, reducedMotion);
+                Rectangle2D anchor = CharacterFrames.anchor(actor.art());
+                double scale = SPRITE_SIZE / Math.max(anchor.getWidth(), anchor.getHeight());
                 double left = actor.x() * TILE, top = actor.y() * TILE;
                 Step step = actor.step();
                 if (step != null && visible(known, step.x(), step.y())) {
@@ -109,8 +122,15 @@ public final class SpriteRenderer {
                     left += Math.round((step.x() - actor.x()) * offset);
                     top += Math.round((step.y() - actor.y()) * offset);
                 }
-                gc.drawImage(image, left + Math.floor((TILE - width) / 2),
-                        top + Math.floor((TILE - height) / 2), width, height);
+                // every frame shares the idle frames' anchor, so the character never jitters
+                double x0 = left + Math.floor((TILE - scale * anchor.getWidth()) / 2 - scale * anchor.getMinX());
+                double y0 = top + Math.floor((TILE - scale * anchor.getHeight()) / 2 - scale * anchor.getMinY());
+                if (actor.vacant()) {
+                    drawVacancy(gc, left + TILE / 2.0, top + TILE - 5, TILE * 0.36, seconds, reducedMotion);
+                    gc.setGlobalAlpha(VACANT_ALPHA); // an empty body: present, but nobody home
+                }
+                gc.drawImage(image, x0, y0, scale * image.getWidth(), scale * image.getHeight());
+                gc.setGlobalAlpha(1);
                 drawHit(gc, actor, seconds, reducedMotion, left + TILE / 2,
                         top + TILE / 2, frames.get(GameArt.HIT));
             }
@@ -136,6 +156,36 @@ public final class SpriteRenderer {
                 }
             }
         }
+    }
+
+    /** How solid an empty host body is drawn. */
+    static final double VACANT_ALPHA = 0.62;
+    private static final Color VACANT = Color.web("#7DE3D1");
+
+    /** The marker under an empty host body: a soft ring on the floor that says "possess me".
+     * It breathes slowly; under reduced motion it holds still with a dashed outline.
+     * @param gc destination
+     * @param cx centre of the ring
+     * @param cy centre of the ring (the body's feet)
+     * @param radius horizontal radius of the ring
+     * @param seconds rendering clock
+     * @param reducedMotion hold still
+     */
+    static void drawVacancy(GraphicsContext gc, double cx, double cy, double radius, double seconds,
+                            boolean reducedMotion) {
+        double pulse = reducedMotion ? 0.7 : 0.55 + 0.3 * Math.sin(seconds * 2.4);
+        gc.save();
+        gc.setStroke(VACANT);
+        gc.setLineWidth(1.5);
+        if (reducedMotion) {
+            gc.setLineDashes(3, 2);
+        }
+        gc.setGlobalAlpha(pulse);
+        gc.strokeOval(cx - radius, cy - radius * 0.42, radius * 2, radius * 0.84);
+        gc.setGlobalAlpha(pulse * 0.25);
+        gc.setFill(VACANT);
+        gc.fillOval(cx - radius, cy - radius * 0.42, radius * 2, radius * 0.84);
+        gc.restore();
     }
 
     static double hitOpacity(double hit, double now, boolean reducedMotion) {

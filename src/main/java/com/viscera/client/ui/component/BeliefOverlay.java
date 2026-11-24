@@ -52,7 +52,7 @@ public final class BeliefOverlay extends StackPane {
      */
     public void showLieCaught(int lies, int liesToEject, boolean reducedMotion) {
         stopCountdown();
-        show("⚠ Your host lied!  (lies " + lies + "/" + liesToEject + ")", Theme.DANGER);
+        show("⚠ Your host lied!  (" + GameHud.lieProgress(lies, liesToEject) + ")", Theme.DANGER);
         if (!reducedMotion) {
             TranslateTransition shake = new TranslateTransition(SHAKE.divide(4), banner);
             shake.setFromX(-8);

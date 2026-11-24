@@ -1,0 +1,233 @@
+package com.viscera.client.ui.render;
+
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.IntBinaryOperator;
+import javafx.geometry.Rectangle2D;
+import javafx.scene.image.Image;
+import javafx.scene.image.PixelReader;
+
+/**
+ * The team's frame-by-frame character animations, loaded once and shared by both views.
+ *
+ * <p>Every frame of a character has the same canvas, so a character is placed by the
+ * opaque bounds of its idle frames (its anchor). Frames that reach further, like a lunge
+ * or a death, spill over the tile instead of shrinking the character.</p>
+ */
+final class CharacterFrames {
+
+    /** What a character is doing, which picks its animation. */
+    enum Action {
+        /** Standing still, looping. */
+        IDLE,
+        /** Walking one tile. */
+        MOVE,
+        /** Winding up an attack on the marked tiles, looping. */
+        TELEGRAPH
+    }
+
+    /** Idle loop speed. */
+    static final double IDLE_FPS = 8;
+    /** Telegraph loop speed, a little faster so the threat reads as tense. */
+    static final double TELEGRAPH_FPS = 12;
+    /** How long the walk cycle plays after a step starts; longer than the slide so it reads. */
+    static final double MOVE_SECONDS = 0.40;
+
+    private static final int MAX_FRAMES = 32;
+    private static final Map<String, Image[]> FRAMES = new HashMap<>();
+    private static final Map<GameArt, Rectangle2D> ANCHORS = new HashMap<>();
+
+    private CharacterFrames() {
+    }
+
+    /** The animation an actor is in at this moment.
+     * @param actor the actor
+     * @param seconds the rendering clock
+     * @param reducedMotion whether motion is reduced
+     * @return the action whose frames to draw
+     */
+    static Action action(SpriteRenderer.Actor actor, double seconds, boolean reducedMotion) {
+        if (!actor.targets().isEmpty()) {
+            return Action.TELEGRAPH;
+        }
+        SpriteRenderer.Step step = actor.step();
+        if (!reducedMotion && step != null && seconds >= step.started() && seconds - step.started() < MOVE_SECONDS) {
+            return Action.MOVE;
+        }
+        return Action.IDLE;
+    }
+
+    /** Which frame of an animation to show.
+     * @param action the animation
+     * @param count number of frames it has
+     * @param elapsed seconds since it started (for loops, the clock plus the actor's phase)
+     * @param reducedMotion hold one still frame
+     * @return a frame index in {@code [0, count)}
+     */
+    static int frameIndex(Action action, int count, double elapsed, boolean reducedMotion) {
+        if (count <= 1) {
+            return 0;
+        }
+        if (reducedMotion) {
+            // a still pose; the telegraph holds its wound-up middle so the threat still shows
+            return action == Action.TELEGRAPH ? count / 2 : 0;
+        }
+        return switch (action) {
+            case IDLE -> Math.floorMod((long) Math.floor(elapsed * IDLE_FPS), count);
+            case TELEGRAPH -> Math.floorMod((long) Math.floor(elapsed * TELEGRAPH_FPS), count);
+            case MOVE -> (int) Math.clamp(Math.floor(elapsed / MOVE_SECONDS * count), 0, count - 1);
+        };
+    }
+
+    /** The pack folder (under {@code /characters}) holding an animation, or null when the
+     * character has no frames of its own for it.
+     * @param art the character
+     * @param action the animation
+     * @param dx horizontal direction of the step, for the parasite's walk
+     * @param dy vertical direction of the step
+     * @return a path like {@code hosts/guard/move}, or null
+     */
+    static String folder(GameArt art, Action action, int dx, int dy) {
+        String root = switch (art) {
+            case PARASITE -> "parasite";
+            case GUARD, BAT, SCOUT, MEDIC -> "hosts/" + art.name().toLowerCase();
+            case CRAWLER, SENTRY, BOMBER, HUNTER, WARDEN -> "enemies/" + art.name().toLowerCase();
+            default -> null;
+        };
+        if (root == null) {
+            return null;
+        }
+        String name = switch (action) {
+            case IDLE -> "idle";
+            case TELEGRAPH -> switch (art) {
+                case CRAWLER, SENTRY, BOMBER, HUNTER, WARDEN -> "telegraph";
+                default -> null;
+            };
+            case MOVE -> switch (art) {
+                case PARASITE -> dx > 0 ? "move_right" : dx < 0 ? "move_left" : dy < 0 ? "move_up" : "move_down";
+                case GUARD, BAT, SCOUT, MEDIC -> "move";
+                case WARDEN -> null; // the Warden only stalks; it keeps its idle
+                default -> "move_attack";
+            };
+        };
+        return name == null ? null : root + "/" + name;
+    }
+
+    /** The current frame for an actor, falling back to its idle loop and then its single still.
+     * Call on the JavaFX thread.
+     * @param actor the actor
+     * @param seconds the rendering clock
+     * @param reducedMotion whether motion is reduced
+     * @return the image to draw; every frame of one character has the same size
+     */
+    static Image frame(SpriteRenderer.Actor actor, double seconds, boolean reducedMotion) {
+        Action action = action(actor, seconds, reducedMotion);
+        SpriteRenderer.Step step = actor.step();
+        int dx = step == null ? 0 : actor.x() - step.x();
+        int dy = step == null ? 0 : actor.y() - step.y();
+        Image[] frames = frames(folder(actor.art(), action, dx, dy));
+        if (frames.length == 0) {
+            action = Action.IDLE;
+            frames = frames(folder(actor.art(), Action.IDLE, 0, 0));
+        }
+        if (frames.length == 0) {
+            return actor.art().load();
+        }
+        double elapsed = action == Action.MOVE ? seconds - step.started() : seconds + phase(actor);
+        return frames[frameIndex(action, frames.length, elapsed, reducedMotion)];
+    }
+
+    /** Loads every frame of a character's animations ahead of use, so the first step doesn't stall.
+     * @param art the character
+     */
+    static void preload(GameArt art) {
+        for (Action action : Action.values()) {
+            frames(folder(art, action, 1, 0));
+        }
+        if (art == GameArt.PARASITE) {
+            frames(folder(art, Action.MOVE, -1, 0));
+            frames(folder(art, Action.MOVE, 0, 1));
+            frames(folder(art, Action.MOVE, 0, -1));
+        }
+        anchor(art);
+    }
+
+    /** The opaque bounds of a character's idle frames, in source pixels: what is fitted to a tile.
+     * @param art the character
+     * @return the bounds every frame of that character is placed by
+     */
+    static Rectangle2D anchor(GameArt art) {
+        return ANCHORS.computeIfAbsent(art, a -> {
+            Image[] idle = frames(folder(a, Action.IDLE, 0, 0));
+            if (idle.length == 0) {
+                Image still = a.load();
+                return new Rectangle2D(0, 0, still.getWidth(), still.getHeight());
+            }
+            int w = (int) idle[0].getWidth(), h = (int) idle[0].getHeight();
+            List<PixelReader> readers = new ArrayList<>();
+            for (Image frame : idle) {
+                readers.add(frame.getPixelReader());
+            }
+            int[] box = opaqueBounds(w, h, (x, y) -> {
+                int alpha = 0;
+                for (PixelReader r : readers) {
+                    alpha = Math.max(alpha, r.getArgb(x, y) >>> 24);
+                }
+                return alpha;
+            });
+            return box == null ? new Rectangle2D(0, 0, w, h) : new Rectangle2D(box[0], box[1], box[2], box[3]);
+        });
+    }
+
+    /** The smallest box holding every clearly visible pixel; faint glow below the threshold is left out.
+     * @param width image width
+     * @param height image height
+     * @param alphaAt alpha (0–255) at a pixel
+     * @return {x, y, width, height}, or null when nothing is visible
+     */
+    static int[] opaqueBounds(int width, int height, IntBinaryOperator alphaAt) {
+        int minX = width, minY = height, maxX = -1, maxY = -1;
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                if (alphaAt.applyAsInt(x, y) > 40) {
+                    minX = Math.min(minX, x);
+                    maxX = Math.max(maxX, x);
+                    minY = Math.min(minY, y);
+                    maxY = Math.max(maxY, y);
+                }
+            }
+        }
+        return maxX < 0 ? null : new int[]{minX, minY, maxX - minX + 1, maxY - minY + 1};
+    }
+
+    /** A steady offset per actor so a room of idle enemies doesn't breathe in unison. */
+    private static double phase(SpriteRenderer.Actor actor) {
+        return ((actor.art().ordinal() * 31 + actor.x() * 7 + actor.y() * 13) % 17) / 17.0;
+    }
+
+    private static Image[] frames(String folder) {
+        if (folder == null) {
+            return new Image[0];
+        }
+        return FRAMES.computeIfAbsent(folder, f -> {
+            String name = f.substring(f.lastIndexOf('/') + 1);
+            List<Image> list = new ArrayList<>();
+            for (int i = 0; i < MAX_FRAMES; i++) {
+                URL url = CharacterFrames.class.getResource(
+                        String.format("/characters/%s/%s_%02d.png", f, name, i));
+                if (url == null) {
+                    break;
+                }
+                Image image = new Image(url.toExternalForm());
+                if (image.isError()) {
+                    break;
+                }
+                list.add(image);
+            }
+            return list.toArray(new Image[0]);
+        });
+    }
+}

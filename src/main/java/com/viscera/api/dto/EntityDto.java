@@ -21,6 +21,10 @@ public class EntityDto implements Serializable {
     private int maxHp;
     private boolean isTelegraphed;
     private String telegraphType;
+    private int attackX = -1;
+    private int attackY = -1;
+    private int nextX = -1;
+    private int nextY = -1;
 
     public EntityDto() {
     }
@@ -104,6 +108,54 @@ public class EntityDto implements Serializable {
         this.telegraphType = telegraphType;
     }
 
+    /** Column of the tile this enemy will attack next turn, or -1 when it isn't about to attack.
+     * @return column, or -1 */
+    public int getAttackX() {
+        return attackX;
+    }
+
+    /** Sets the attacked tile's column.
+     * @param attackX column, or -1 */
+    public void setAttackX(int attackX) {
+        this.attackX = attackX;
+    }
+
+    /** Row of the tile this enemy will attack next turn, or -1.
+     * @return row, or -1 */
+    public int getAttackY() {
+        return attackY;
+    }
+
+    /** Sets the attacked tile's row.
+     * @param attackY row, or -1 */
+    public void setAttackY(int attackY) {
+        this.attackY = attackY;
+    }
+
+    /** Column this enemy will step to next turn, or -1 when it isn't moving.
+     * @return column, or -1 */
+    public int getNextX() {
+        return nextX;
+    }
+
+    /** Sets the next step's column.
+     * @param nextX column, or -1 */
+    public void setNextX(int nextX) {
+        this.nextX = nextX;
+    }
+
+    /** Row this enemy will step to next turn, or -1.
+     * @return row, or -1 */
+    public int getNextY() {
+        return nextY;
+    }
+
+    /** Sets the next step's row.
+     * @param nextY row, or -1 */
+    public void setNextY(int nextY) {
+        this.nextY = nextY;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -114,6 +166,8 @@ public class EntityDto implements Serializable {
                 hp == entityDto.hp &&
                 maxHp == entityDto.maxHp &&
                 isTelegraphed == entityDto.isTelegraphed &&
+                attackX == entityDto.attackX && attackY == entityDto.attackY &&
+                nextX == entityDto.nextX && nextY == entityDto.nextY &&
                 Objects.equals(id, entityDto.id) &&
                 Objects.equals(type, entityDto.type) &&
                 Objects.equals(telegraphType, entityDto.telegraphType);
@@ -121,7 +175,7 @@ public class EntityDto implements Serializable {
 
     @Override
     public int hashCode() {
-        return Objects.hash(id, type, x, y, hp, maxHp, isTelegraphed, telegraphType);
+        return Objects.hash(id, type, x, y, hp, maxHp, isTelegraphed, telegraphType, attackX, attackY, nextX, nextY);
     }
 
     @Override
