@@ -387,11 +387,15 @@ public final class GamePlayScreen implements Screen {
             showServerTrueMap(recalled ? "Recall" : "Section preview");
         } else if (outcome.recall() && run.trueCells() != null) {
             showingTrueMap = true;
+            CanvasRenderer memory = renderer;
             renderer = newRenderer(run.trueCells());
+            renderer.continueFrom(memory, clock, false, settings.reducedMotion());
             renderer.setActors(actors(false));
             overlay.showTrueMap("Recall", RECALL_SECONDS, () -> {
                 showingTrueMap = false;
+                CanvasRenderer sight = renderer;
                 renderer = newRenderer(run.beliefCells());
+                renderer.continueFrom(sight, clock, false, settings.reducedMotion());
                 renderer.setActors(actors(false));
             });
         }
@@ -478,15 +482,20 @@ public final class GamePlayScreen implements Screen {
             renderer = newRenderer(run.beliefCells());
             recentre(true);
         } else if (outcome != null && outcome.terrainChanged() && !showingTrueMap) {
+            // the new map carries on from the old one: changed tiles develop or fade, a caught lie cracks
+            CanvasRenderer previous = renderer;
             renderer = newRenderer(run.beliefCells());
+            renderer.continueFrom(previous, clock, outcome.lieCaught(), settings.reducedMotion());
         }
+        renderer.setFocus(run.playerX(), run.playerY());
         heading.setText("Floor " + run.floorNumber() + "   ·   Section " + (run.sectionIndex() + 1) + " / 4");
         renderer.setActors(actors(outcome != null && outcome.turnTaken()));
         recentre(false);
         hud.update(new GameHud.Snapshot(run.hostName(), run.life(), run.maxLife(), run.hostless(), run.trust(),
                 run.turn(), run.par(), run.recalls(), run.lies(), run.liesToEject(), run.ejectUnlocked(),
                 run.abilityName(), run.cooldown(), run.enemyName(), run.enemyHp(), run.enemyMaxHp()));
-        canvas.setAccessibleText("You are the " + run.hostName() + ". Shimmering tiles are unverified.");
+        canvas.setAccessibleText("You are the " + run.hostName() + ". Faded tiles are your host's memory and may be wrong;"
+                + " clear tiles you have seen for yourself.");
     }
 
     private List<Actor> actors(boolean animateMoves) {
@@ -516,7 +525,11 @@ public final class GamePlayScreen implements Screen {
     }
 
     private CanvasRenderer newRenderer(List<Cell> cells) {
-        return view.renderer(cells);
+        CanvasRenderer next = view.renderer(cells);
+        if (run != null) {
+            next.setFocus(run.playerX(), run.playerY());
+        }
+        return next;
     }
 
     // -------------------------------------------------------------- pause
