@@ -24,5 +24,22 @@ public interface CanvasRenderer {
      */
     default void setHighContrast(boolean on) {
     }
+
+    /** Carries on from the renderer this one replaces, animating the tiles whose look changed.
+     * Renderers without such animation ignore it.
+     * @param previous      the renderer being replaced, may be null
+     * @param seconds       the current animation time
+     * @param lieCaught     whether this change caught a lie
+     * @param reducedMotion change at once, with no motion or flash
+     */
+    default void continueFrom(CanvasRenderer previous, double seconds, boolean lieCaught, boolean reducedMotion) {
+    }
+
+    /** Tells the renderer where the parasite is, for the light around it. Ignored by default.
+     * @param x column
+     * @param y row
+     */
+    default void setFocus(int x, int y) {
+    }
 }
 

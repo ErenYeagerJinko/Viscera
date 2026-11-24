@@ -32,7 +32,8 @@ public final class IsometricRenderer implements CanvasRenderer {
     private static final class Band {
         Image terrain;
         int left;
-        final List<Cell> beliefs = new ArrayList<>();
+        final List<Cell> beliefs = new ArrayList<>(); // believed tiles on the edge of what is known
+        final List<Cell> allBeliefs = new ArrayList<>();
         final List<SpriteRenderer.Actor> actors = new ArrayList<>();
         final List<SpriteRenderer.Target> targets = new ArrayList<>();
     }
@@ -68,8 +69,11 @@ public final class IsometricRenderer implements CanvasRenderer {
             for (int x = first; x <= last; x++) {
                 Cell cell = grid[depth - x][x];
                 if (cell != null) {
-                    tile(gc, cell.terrain(), centerX(x, depth - x) - band.left);
-                    if (cell.believed()) band.beliefs.add(cell);
+                    tile(gc, cell.terrain(), centerX(x, depth - x) - band.left, cell.believed());
+                    if (cell.believed()) {
+                        band.allBeliefs.add(cell);
+                        if (onEdge(cell)) band.beliefs.add(cell);
+                    }
                 }
             }
             band.terrain = strip.snapshot(transparent, null);
@@ -87,6 +91,28 @@ public final class IsometricRenderer implements CanvasRenderer {
     public int pixelHeight() { return (bands.length + 1) * HALF_H + WALL_HEIGHT; }
 
     private int centerX(int x, int y) { return (height + x - y) * HALF_W; }
+
+    /** A believed tile touching verified ground: where the shimmer belongs. */
+    private boolean onEdge(Cell cell) {
+        int[][] sides = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (int[] d : sides) {
+            int x = cell.x() + d[0], y = cell.y() + d[1];
+            if (visible(x, y) && !grid[y][x].believed()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void tile(GraphicsContext gc, Terrain terrain, int cx, boolean memory) {
+        gc.save();
+        if (memory) {
+            // the host's memory: faded and cool, the same for every believed tile
+            gc.setEffect(MemoryLook.adjust(terrain == Terrain.WALL));
+        }
+        tile(gc, terrain, cx);
+        gc.restore();
+    }
 
     private void tile(GraphicsContext gc, Terrain terrain, int cx) {
         boolean wall = terrain == Terrain.WALL;
@@ -207,8 +233,9 @@ public final class IsometricRenderer implements CanvasRenderer {
                 outlineBand(gc, d, top);
             }
             gc.setGlobalAlpha(ShimmerEffectRenderer.alpha(seconds, d, reducedMotion));
-            for (int i = 0; i < b.beliefs.size(); i++) {
-                Cell cell = b.beliefs.get(i);
+            List<Cell> marked = highContrast ? b.allBeliefs : b.beliefs;
+            for (int i = 0; i < marked.size(); i++) {
+                Cell cell = marked.get(i);
                 int x = centerX(cell.x(), cell.y()) - HALF_W;
                 if (x + 2 * HALF_W > left && x < right) {
                     int y = cy - HALF_H - (cell.terrain() == Terrain.WALL ? WALL_HEIGHT : 0);

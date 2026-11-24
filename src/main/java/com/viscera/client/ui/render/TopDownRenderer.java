@@ -8,13 +8,15 @@ import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.image.Image;
 import javafx.scene.paint.Color;
+import javafx.scene.paint.CycleMethod;
+import javafx.scene.paint.RadialGradient;
+import javafx.scene.paint.Stop;
 
 /** Draws a player's visible terrain at 32 pixels per tile. Construct on the JavaFX thread. */
 public final class TopDownRenderer implements CanvasRenderer {
     /** Side of a square map tile in logical pixels. */
     public static final int TILE_SIZE = 32;
     private static final Color VOID = Color.web(Theme.VOID);
-    private static final Color SHIMMER = Color.web(Theme.SHIMMER);
 
     /** Terrain symbols that can appear in the client's map. Omitted cells are unknown. */
     public enum Terrain {
@@ -70,6 +72,15 @@ public final class TopDownRenderer implements CanvasRenderer {
     private final int rows;
     private Image highContrastBase;
     private boolean highContrast;
+    private final Cell[][] grid;
+    private int[] frontier;
+    private Image oldBase;
+    private double changeStart = Double.NEGATIVE_INFINITY;
+    private int[] changed = new int[0];
+    private int[] lies = new int[0];
+    private int focusX = -1;
+    private int focusY = -1;
+    private RadialGradient light;
 
     /**
      * Builds the terrain layer once for this visible floor revision.
@@ -90,6 +101,7 @@ public final class TopDownRenderer implements CanvasRenderer {
         gc.setFill(VOID);
         gc.fillRect(0, 0, layer.getWidth(), layer.getHeight());
         occupied = new boolean[height][width];
+        grid = new Cell[height][width];
         EnumMap<GameArt, Image> images = new EnumMap<>(GameArt.class);
         for (Cell cell : cells) {
             int x = cell.x(), y = cell.y();
@@ -97,19 +109,69 @@ public final class TopDownRenderer implements CanvasRenderer {
                 throw new IllegalArgumentException("Invalid or duplicate cell at " + x + ", " + y);
             }
             occupied[y][x] = true;
+            grid[y][x] = cell;
             int left = x * TILE_SIZE, top = y * TILE_SIZE;
             Image tile = images.computeIfAbsent(cell.terrain().art, GameArt::load);
+            boolean memory = cell.believed();
+            gc.save();
+            if (memory) {
+                // the host's memory: faded, cool and grainy; the same for every believed tile
+                gc.setEffect(MemoryLook.adjust(cell.terrain() == Terrain.WALL));
+            }
             if (cell.terrain() == Terrain.CAUTION) {
                 gc.drawImage(images.computeIfAbsent(GameArt.FLOOR, GameArt::load), left, top, TILE_SIZE, TILE_SIZE);
+                gc.setEffect(null); // the caution marker stays readable
                 gc.drawImage(tile, left + 5, top + 5, TILE_SIZE - 10, TILE_SIZE - 10);
             } else {
                 gc.drawImage(tile, left, top, TILE_SIZE, TILE_SIZE);
             }
-            if (cell.believed()) {
+            gc.restore();
+            if (memory) {
+                MemoryLook.grain(gc, left, top, TILE_SIZE, x, y);
                 beliefs.add(cell);
             }
         }
         base = layer.snapshot(null, null);
+        frontier = BeliefChanges.frontier(grid);
+    }
+
+    /**
+     * Carries on from the renderer this one replaces: tiles whose look changed
+     * cross-fade from the old look (memory developing into sight, or sight fading
+     * back into memory), and a tile that turned out to be a lie cracks open.
+     * Under reduced motion tiles change at once and the lie is only outlined.
+     *
+     * @param previous      the renderer being replaced, may be null
+     * @param seconds       the current animation time
+     * @param lieCaught     whether this change caught a lie
+     * @param reducedMotion no animation
+     */
+    @Override
+    public void continueFrom(CanvasRenderer previous, double seconds, boolean lieCaught, boolean reducedMotion) {
+        if (!(previous instanceof TopDownRenderer old) || old.columns != columns || old.rows != rows) {
+            return;
+        }
+        oldBase = old.base;
+        changeStart = seconds;
+        changed = reducedMotion ? new int[0] : BeliefChanges.changed(old.grid, cells);
+        lies = BeliefChanges.lies(old.grid, cells, lieCaught);
+    }
+
+    /** Centres the soft light on the parasite's tile.
+     * @param x column
+     * @param y row
+     */
+    @Override
+    public void setFocus(int x, int y) {
+        if (x == focusX && y == focusY) {
+            return;
+        }
+        focusX = x;
+        focusY = y;
+        double cx = (x + 0.5) * TILE_SIZE, cy = (y + 0.5) * TILE_SIZE;
+        light = new RadialGradient(0, 0, cx, cy, MemoryLook.LIGHT_TILES * TILE_SIZE, false, CycleMethod.NO_CYCLE,
+                new Stop(0, Color.rgb(255, 230, 170, 0.08)), new Stop(0.3, Color.TRANSPARENT),
+                new Stop(1, Color.rgb(5, 3, 10, MemoryLook.LIGHT_EDGE_ALPHA)));
     }
 
     /** Switches the high-contrast look. Its terrain layer is built the first time it is needed.
@@ -241,21 +303,109 @@ public final class TopDownRenderer implements CanvasRenderer {
         if (visibleWidth > 0 && visibleHeight > 0) {
             gc.drawImage(terrain, x, y, visibleWidth, visibleHeight, x, y, visibleWidth, visibleHeight);
         }
+        double right = x + width, bottom = y + height;
+        if (highContrast) {
+            // high contrast: every believed tile gets white dashes
+            gc.save();
+            gc.setStroke(HC_WHITE);
+            gc.setLineWidth(2);
+            gc.setLineDashes(4, 3);
+            for (int i = 0; i < beliefs.size(); i++) {
+                Cell cell = beliefs.get(i);
+                int left = cell.x() * TILE_SIZE, top = cell.y() * TILE_SIZE;
+                if (left >= right || top >= bottom || left + TILE_SIZE <= x || top + TILE_SIZE <= y) continue;
+                gc.strokeRect(left + 2, top + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+            }
+            gc.restore();
+        } else {
+            drawChanges(gc, seconds);
+            drawFrontier(gc, seconds, reducedMotion, x, y, right, bottom);
+            if (light != null) {
+                gc.setFill(light);
+                gc.fillRect(x, y, width, height);
+            }
+        }
+        sprites.draw(gc, occupied, seconds, reducedMotion);
+        // above the sprites: the lie is usually the tile the host just stepped onto
+        drawLies(gc, seconds, reducedMotion);
+        gc.restore();
+    }
+
+    /** Cross-fades the tiles whose look just changed from their old look. */
+    private void drawChanges(GraphicsContext gc, double seconds) {
+        double age = seconds - changeStart;
+        if (changed.length == 0 || oldBase == null || age >= MemoryLook.FADE_SECONDS) {
+            return;
+        }
+        double fade = 1 - Math.max(0, age) / MemoryLook.FADE_SECONDS;
         gc.save();
-        double right = x + gc.getCanvas().getWidth(), bottom = y + gc.getCanvas().getHeight();
-        // believed tiles: shimmering cyan normally, white dashes in high contrast
-        gc.setStroke(highContrast ? HC_WHITE : SHIMMER);
-        gc.setLineWidth(2);
-        if (reducedMotion || highContrast) gc.setLineDashes(4, 3);
-        for (int i = 0; i < beliefs.size(); i++) {
-            Cell cell = beliefs.get(i);
-            int left = cell.x() * TILE_SIZE, top = cell.y() * TILE_SIZE;
-            if (left >= right || top >= bottom || left + TILE_SIZE <= x || top + TILE_SIZE <= y) continue;
-            gc.setGlobalAlpha(ShimmerEffectRenderer.alpha(seconds, cell.x() + cell.y(), reducedMotion));
-            gc.strokeRect(left + 2, top + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+        for (int i = 0; i < changed.length; i += 3) {
+            double left = changed[i] * TILE_SIZE, top = changed[i + 1] * TILE_SIZE;
+            gc.setGlobalAlpha(fade);
+            gc.drawImage(oldBase, left, top, TILE_SIZE, TILE_SIZE, left, top, TILE_SIZE, TILE_SIZE);
+            if (changed[i + 2] == 1) {
+                // memory developing into sight: a brief warm light
+                gc.setGlobalAlpha(0.3 * fade);
+                gc.setFill(MemoryLook.WARM);
+                gc.fillRect(left, top, TILE_SIZE, TILE_SIZE);
+            }
         }
         gc.restore();
-        sprites.draw(gc, occupied, seconds, reducedMotion);
+    }
+
+    /** The shimmer lives only on the edge of what is known: believed tiles touching verified ground. */
+    private void drawFrontier(GraphicsContext gc, double seconds, boolean reducedMotion,
+                              double x, double y, double right, double bottom) {
+        double alpha = MemoryLook.edgeAlpha(seconds, reducedMotion);
+        gc.save();
+        gc.setStroke(MemoryLook.EDGE);
+        gc.setFill(MemoryLook.EDGE);
+        gc.setLineWidth(2);
+        if (reducedMotion) {
+            gc.setLineDashes(4, 3);
+        }
+        for (int i = 0; i < frontier.length; i += 3) {
+            double left = frontier[i] * TILE_SIZE, top = frontier[i + 1] * TILE_SIZE;
+            if (left >= right || top >= bottom || left + TILE_SIZE <= x || top + TILE_SIZE <= y) continue;
+            int sides = frontier[i + 2];
+            gc.setGlobalAlpha(0.12 * alpha);
+            gc.fillRect(left, top, TILE_SIZE, TILE_SIZE);
+            gc.setGlobalAlpha(alpha);
+            if ((sides & 1) != 0) gc.strokeLine(left + TILE_SIZE - 1, top + 3, left + TILE_SIZE - 1, top + TILE_SIZE - 3);
+            if ((sides & 2) != 0) gc.strokeLine(left + 1, top + 3, left + 1, top + TILE_SIZE - 3);
+            if ((sides & 4) != 0) gc.strokeLine(left + 3, top + TILE_SIZE - 1, left + TILE_SIZE - 3, top + TILE_SIZE - 1);
+            if ((sides & 8) != 0) gc.strokeLine(left + 3, top + 1, left + TILE_SIZE - 3, top + 1);
+        }
         gc.restore();
+    }
+
+    private void drawLies(GraphicsContext gc, double seconds, boolean reducedMotion) {
+        double age = seconds - changeStart;
+        for (int i = 0; i < lies.length; i += 2) {
+            MemoryLook.crack(gc, oldBase, lies[i] * TILE_SIZE, lies[i + 1] * TILE_SIZE, TILE_SIZE, age, reducedMotion);
+        }
+    }
+
+    /** Whether a cell is drawn as the host's memory (for tests and the accessibility text).
+     * @param x column
+     * @param y row
+     * @return true for a believed tile, false for verified or unknown
+     */
+    public boolean isMemory(int x, int y) {
+        return x >= 0 && y >= 0 && x < columns && y < rows && grid[y][x] != null && grid[y][x].believed();
+    }
+
+    /** Number of believed tiles on the edge of what is known.
+     * @return count of frontier tiles
+     */
+    public int frontierSize() {
+        return frontier.length / 3;
+    }
+
+    /** Number of tiles currently drawn as a caught lie.
+     * @return count of cracked tiles
+     */
+    public int lieCount() {
+        return lies.length / 2;
     }
 }
