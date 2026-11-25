@@ -75,15 +75,15 @@ final class QuickPlayRun implements RunView {
     private final Set<Long> verified = new HashSet<>();
     private final int par;
 
-    private int px = QuickPlayFixture.GUARD_X;
+    private int px = QuickPlayFixture.GUARD_X - 1;
     private int py = QuickPlayFixture.GUARD_Y;
     private int prevPx = px;
     private int prevPy = py;
-    private Host host = Host.GUARD;
-    private int hostHp = Host.GUARD.maxHp;
+    private Host host = null;
+    private int hostHp = 0;
     private int lies;
     private int trust = MAX_TRUST;
-    private int hostlessTurns;
+    private int hostlessTurns = HOSTLESS_TURNS;
     private int cooldown;
     private int turn;
     private int recalls = RECALLS;
@@ -98,6 +98,7 @@ final class QuickPlayRun implements RunView {
     private int attackX = -1;
     private int attackY = -1;
 
+    private boolean guardWaiting = true;
     private boolean medicWaiting = true;
     private boolean floorComplete;
     private boolean gameOver;
@@ -202,11 +203,11 @@ final class QuickPlayRun implements RunView {
             messages.add("The Crawler is in the way. Attack it instead.");
             return false;
         }
+        if (guardWaiting && nx == QuickPlayFixture.GUARD_X && ny == QuickPlayFixture.GUARD_Y) {
+            possessGuard(nx, ny);
+            return true;
+        }
         if (medicWaiting && nx == QuickPlayFixture.MEDIC_X && ny == QuickPlayFixture.MEDIC_Y) {
-            if (host != null) {
-                messages.add("You already have a host. Eject first to take the Medic.");
-                return false;
-            }
             possessMedic(nx, ny);
             return true;
         }
@@ -378,18 +379,50 @@ final class QuickPlayRun implements RunView {
         }
     }
 
-    private void possessMedic(int x, int y) {
-        medicWaiting = false;
+    void possessGuard(int x, int y) {
+        guardWaiting = false;
+        boolean sameHost = host == Host.GUARD;
         px = x;
         py = y;
-        host = Host.MEDIC;
-        hostHp = Host.MEDIC.maxHp;
+        host = Host.GUARD;
+        hostHp = sameHost ? Host.GUARD.maxHp - 1 : Host.GUARD.maxHp;
         lies = 0;
         cooldown = 0;
         hostlessTurns = 0;
         trust = Math.min(MAX_TRUST, trust + TRUST_PER_POSSESSION);
         verified.add(key(x, y));
-        messages.add("You take over the Medic.");
+        messages.add(sameHost
+                ? "Transferred into another Guard! Health and abilities restored."
+                : (host == null ? "You possess the Guard." : "Transformed into Guard!"));
+    }
+
+    void possessMedic(int x, int y) {
+        medicWaiting = false;
+        boolean sameHost = host == Host.MEDIC;
+        px = x;
+        py = y;
+        host = Host.MEDIC;
+        hostHp = sameHost ? Host.MEDIC.maxHp - 1 : Host.MEDIC.maxHp;
+        lies = 0;
+        cooldown = 0;
+        hostlessTurns = 0;
+        trust = Math.min(MAX_TRUST, trust + TRUST_PER_POSSESSION);
+        verified.add(key(x, y));
+        messages.add(sameHost
+                ? "Transferred into another Medic! Health and abilities restored."
+                : (host == null ? "You take over the Medic." : "Transformed into Medic! Find and use Mend to heal."));
+    }
+
+    void possessHostForTest(Host h) {
+        this.host = h;
+        this.hostHp = h.maxHp;
+        this.hostlessTurns = 0;
+        this.guardWaiting = false;
+        this.px = QuickPlayFixture.GUARD_X;
+        this.py = QuickPlayFixture.GUARD_Y;
+        this.prevPx = px;
+        this.prevPy = py;
+        refreshTelegraph();
     }
 
     private void loseHost() {
@@ -518,6 +551,10 @@ final class QuickPlayRun implements RunView {
         if (crawlerAlive) {
             list.add(new ActorState(GameArt.CRAWLER, cx, cy, prevCx, prevCy, targetX(), targetY(), false));
         }
+        if (guardWaiting) {
+            list.add(new ActorState(GameArt.GUARD, QuickPlayFixture.GUARD_X, QuickPlayFixture.GUARD_Y,
+                    QuickPlayFixture.GUARD_X, QuickPlayFixture.GUARD_Y, -1, -1, false, true));
+        }
         if (medicWaiting) {
             list.add(new ActorState(GameArt.MEDIC, QuickPlayFixture.MEDIC_X, QuickPlayFixture.MEDIC_Y,
                     QuickPlayFixture.MEDIC_X, QuickPlayFixture.MEDIC_Y, -1, -1, false, true));
@@ -627,7 +664,11 @@ final class QuickPlayRun implements RunView {
     /** Hosts possessed so far, in order. */
     @Override
     public List<String> hostsUsed() {
-        return medicWaiting ? List.of(Host.GUARD.label) : List.of(Host.GUARD.label, Host.MEDIC.label);
+        List<String> list = new ArrayList<>();
+        if (!guardWaiting) list.add(Host.GUARD.label);
+        if (!medicWaiting) list.add(Host.MEDIC.label);
+        if (list.isEmpty() && host != null) list.add(host.label);
+        return list;
     }
 
     /** Host life when the floor was cleared, 0 while hostless. */
@@ -661,7 +702,8 @@ final class QuickPlayRun implements RunView {
 
     @Override
     public List<String> introMessages() {
-        return List.of("Practice floor. You possess the Guard.",
+        return List.of("Practice floor. You start as a hostless parasite.",
+                "Step onto a host body to possess it.",
                 "Section preview ended. Unverified terrain shimmers.");
     }
 

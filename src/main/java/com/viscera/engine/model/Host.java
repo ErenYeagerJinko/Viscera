@@ -54,6 +54,11 @@ public abstract class Host extends Entity {
         this.caughtLiesCount = 0;
     }
 
+    public void resetCooldowns() {
+        this.cooldownRemaining = 0;
+        this.attackAbilityCooldownRemaining = 0;
+    }
+
     public boolean isEjectUnlocked() {
         return caughtLiesCount >= EJECT_LIE_THRESHOLD;
     }

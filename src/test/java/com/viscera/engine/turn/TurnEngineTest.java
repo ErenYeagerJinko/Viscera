@@ -6,6 +6,7 @@ import com.viscera.engine.model.Direction;
 import com.viscera.engine.model.Floor;
 import com.viscera.engine.model.GameBoard;
 import com.viscera.engine.model.GuardHost;
+import com.viscera.engine.model.MedicHost;
 import com.viscera.engine.model.Parasite;
 import com.viscera.engine.model.Position;
 import com.viscera.engine.model.RunState;
@@ -113,5 +114,53 @@ class TurnEngineTest {
 
         assertTrue(result.isTurnSuccessful());
         assertTrue(result.isFloorCompleted());
+    }
+
+    @Test
+    @DisplayName("When a host walks into another host, he transforms into that host")
+    void testHostTransformsIntoAnotherHost() {
+        // Parasite starts in Guard at (1, 1)
+        GuardHost guard = new GuardHost(new Position(1, 1));
+        board.addEntity(guard);
+        parasite.possess(guard);
+        assertEquals("Guard", parasite.getCurrentHost().getName());
+
+        // Medic host placed at (2, 1)
+        MedicHost medic = new MedicHost(new Position(2, 1));
+        board.addEntity(medic);
+
+        // Guard walks into Medic
+        TurnResult result = engine.executeMove(Direction.RIGHT);
+
+        assertTrue(result.isTurnSuccessful());
+        assertEquals("Medic", parasite.getCurrentHost().getName(), "Player should transform into Medic");
+        assertEquals(new Position(2, 1), parasite.getPosition());
+        assertEquals(new Position(2, 1), parasite.getCurrentHost().getPosition());
+        // Previous Guard remains on board at (1, 1)
+        assertEquals(new Position(1, 1), guard.getPosition());
+    }
+
+    @Test
+    @DisplayName("Same host jumping in same host resets stats like health like first possession")
+    void testSameHostJumpingResetsStatsLikeHealth() {
+        // Parasite in Guard at (1, 1) with reduced HP
+        GuardHost guard1 = new GuardHost("guard1", new Position(1, 1));
+        board.addEntity(guard1);
+        parasite.possess(guard1);
+        guard1.takeDamage(15); // Damaged down to 14 HP
+        assertTrue(guard1.getCurrentHp() < 20);
+
+        // Second Guard placed at (2, 1)
+        GuardHost guard2 = new GuardHost("guard2", new Position(2, 1));
+        board.addEntity(guard2);
+
+        // Guard 1 walks into Guard 2
+        TurnResult result = engine.executeMove(Direction.RIGHT);
+
+        assertTrue(result.isTurnSuccessful());
+        assertEquals("Guard", parasite.getCurrentHost().getName());
+        assertEquals(guard2.getId(), parasite.getCurrentHost().getId());
+        // Health should be reset to fresh first possession (maxHp - 1), then turn drain (-1) applies
+        assertEquals(GuardHost.BASE_HP - 1 - GuardHost.LIFE_DRAIN_PER_TURN, parasite.getCurrentHost().getCurrentHp());
     }
 }

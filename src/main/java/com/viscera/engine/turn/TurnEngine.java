@@ -126,10 +126,31 @@ public class TurnEngine implements Serializable {
         if (occupant.isPresent()) {
             Entity entity = occupant.get();
 
-            // Case A: Unpossessed host encounter while hostless -> POSSESS
-            if (parasite.isHostless() && entity instanceof Host unpossessedHost && unpossessedHost.isAlive()) {
-                parasite.possess(unpossessedHost);
-                return finalizeTurn(0, false, false, "Possessed " + unpossessedHost.getName() + ".");
+            // Case A: Host encounter (hostless possession OR host-to-host body transform)
+            if (entity instanceof Host targetHost && targetHost.isAlive() && targetHost != parasite.getCurrentHost()) {
+                Host previousHost = parasite.getCurrentHost();
+                boolean sameHostType = previousHost != null && previousHost.getClass().equals(targetHost.getClass());
+
+                if (previousHost != null) {
+                    previousHost.setPosition(currentPos);
+                    parasite.eject();
+                }
+
+                parasite.possess(targetHost);
+
+                if (sameHostType) {
+                    // Same host jumping in same host resets stats like health to fresh first-possession state
+                    targetHost.setCurrentHp(targetHost.getMaxHp() - 1);
+                    targetHost.resetCooldowns();
+                    targetHost.resetCaughtLies();
+                }
+
+                String msg = sameHostType
+                        ? "Transferred into another " + targetHost.getName() + " (health and abilities restored)!"
+                        : (previousHost != null
+                                ? "Transformed into " + targetHost.getName() + "!"
+                                : "Possessed " + targetHost.getName() + ".");
+                return finalizeTurn(0, false, false, msg);
             }
 
             // Case B: Enemy encounter -> MELEE ATTACK

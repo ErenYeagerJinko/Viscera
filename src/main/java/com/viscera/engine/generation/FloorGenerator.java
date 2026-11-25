@@ -154,19 +154,39 @@ public class FloorGenerator implements Serializable {
     }
 
     private void carveRoomsInSection(Floor floor, Section sec, List<Position> roomCenters) {
-        int roomWidth = Math.max(3, Math.min(sec.getWidth() - 2, 4 + random.nextInt(4)));
-        int roomHeight = Math.max(3, Math.min(sec.getHeight() - 2, 4 + random.nextInt(3)));
+        // Main chamber with guaranteed spacious area for entities
+        int w1 = Math.max(5, Math.min(sec.getWidth() - 2, 5 + random.nextInt(Math.max(1, sec.getWidth() / 3))));
+        int h1 = Math.max(4, Math.min(sec.getHeight() - 2, 4 + random.nextInt(Math.max(1, sec.getHeight() / 3))));
 
-        int rx = sec.getStartX() + 1 + (sec.getWidth() - roomWidth - 2 > 0 ? random.nextInt(sec.getWidth() - roomWidth - 2) : 0);
-        int ry = sec.getStartY() + 1 + (sec.getHeight() - roomHeight - 2 > 0 ? random.nextInt(sec.getHeight() - roomHeight - 2) : 0);
+        int rx1 = sec.getStartX() + 1 + (sec.getWidth() - w1 - 2 > 0 ? random.nextInt(sec.getWidth() - w1 - 2) : 0);
+        int ry1 = sec.getStartY() + 1 + (sec.getHeight() - h1 - 2 > 0 ? random.nextInt(sec.getHeight() - h1 - 2) : 0);
 
-        for (int y = ry; y < ry + roomHeight && y < floor.getHeight() - 1; y++) {
-            for (int x = rx; x < rx + roomWidth && x < floor.getWidth() - 1; x++) {
+        for (int y = ry1; y < ry1 + h1 && y < floor.getHeight() - 1; y++) {
+            for (int x = rx1; x < rx1 + w1 && x < floor.getWidth() - 1; x++) {
                 floor.setTile(x, y, new Tile(new Position(x, y), TileType.FLOOR));
             }
         }
 
-        roomCenters.add(new Position(rx + roomWidth / 2, ry + roomHeight / 2));
+        Position c1 = new Position(rx1 + w1 / 2, ry1 + h1 / 2);
+        roomCenters.add(c1);
+
+        // Secondary chamber if section has ample room, guaranteeing enough walkable tiles
+        if (sec.getWidth() >= 12 && sec.getHeight() >= 8) {
+            int w2 = Math.max(4, Math.min(sec.getWidth() - 2, 4 + random.nextInt(3)));
+            int h2 = Math.max(3, Math.min(sec.getHeight() - 2, 3 + random.nextInt(3)));
+            int rx2 = sec.getStartX() + 1 + (sec.getWidth() - w2 - 2 > 0 ? random.nextInt(sec.getWidth() - w2 - 2) : 0);
+            int ry2 = sec.getStartY() + 1 + (sec.getHeight() - h2 - 2 > 0 ? random.nextInt(sec.getHeight() - h2 - 2) : 0);
+
+            for (int y = ry2; y < ry2 + h2 && y < floor.getHeight() - 1; y++) {
+                for (int x = rx2; x < rx2 + w2 && x < floor.getWidth() - 1; x++) {
+                    floor.setTile(x, y, new Tile(new Position(x, y), TileType.FLOOR));
+                }
+            }
+
+            Position c2 = new Position(rx2 + w2 / 2, ry2 + h2 / 2);
+            carveCorridor(floor, c1, c2);
+            roomCenters.add(c2);
+        }
     }
 
     private void carveCorridor(Floor floor, Position from, Position to) {
@@ -285,6 +305,9 @@ public class FloorGenerator implements Serializable {
                 if (pos == null) {
                     pos = findUnoccupiedFloorTile(floor, sec, occupied, null, 0);
                 }
+                if (pos == null) {
+                    pos = findAnyUnoccupiedFloorTile(floor, occupied, start);
+                }
                 if (pos != null) {
                     occupied.add(pos);
                     String hostId = "host_f" + floor.getFloorNumber() + "_s" + sec.getSectionIndex() + "_" + i + "_" + random.nextInt(10000);
@@ -320,6 +343,9 @@ public class FloorGenerator implements Serializable {
         if (floorNumber == 6 && budgetManager.canAffordEnemy(150)) {
             Section bossSection = sections.get(sections.size() - 1);
             Position bossPos = findUnoccupiedFloorTile(floor, bossSection, occupied, start, 6);
+            if (bossPos == null) {
+                bossPos = findUnoccupiedFloorTile(floor, bossSection, occupied, start, 2);
+            }
             if (bossPos != null) {
                 occupied.add(bossPos);
                 Enemy warden = enemyFactory.createEnemy(EnemyFactory.WARDEN, "warden_f6_boss", bossPos);
@@ -331,7 +357,7 @@ public class FloorGenerator implements Serializable {
         String[] types = {EnemyFactory.CRAWLER, EnemyFactory.BOMBER, EnemyFactory.SENTRY, EnemyFactory.HUNTER};
         int[] costs = {25, 35, 40, 50};
 
-        int maxAttempts = 60;
+        int maxAttempts = 200;
         int attempts = 0;
 
         while (budgetManager.canAffordEnemy(25) && attempts < maxAttempts) {
@@ -364,11 +390,23 @@ public class FloorGenerator implements Serializable {
                 targetSection = sections.get(0);
             }
 
-            int minDistanceToStart = (targetSection.getSectionIndex() == 0) ? 5 : 3;
+            int minDistanceToStart = (targetSection.getSectionIndex() == 0) ? 4 : 2;
             Position enemyPos = findUnoccupiedFloorTile(floor, targetSection, occupied, start, minDistanceToStart);
 
-            if (enemyPos == null && targetSection.getSectionIndex() == 0) {
-                continue;
+            if (enemyPos == null) {
+                enemyPos = findUnoccupiedFloorTile(floor, targetSection, occupied, start, 1);
+            }
+            if (enemyPos == null) {
+                for (Section s : sections) {
+                    enemyPos = findUnoccupiedFloorTile(floor, s, occupied, start, 1);
+                    if (enemyPos != null) {
+                        targetSection = s;
+                        break;
+                    }
+                }
+            }
+            if (enemyPos == null) {
+                enemyPos = findAnyUnoccupiedFloorTile(floor, occupied, start);
             }
 
             if (enemyPos != null) {
@@ -381,6 +419,25 @@ public class FloorGenerator implements Serializable {
                 attempts = 0;
             }
         }
+    }
+
+    private Position findAnyUnoccupiedFloorTile(Floor floor, Set<Position> occupied, Position avoidNear) {
+        List<Position> candidates = new ArrayList<>();
+        for (int y = 1; y < floor.getHeight() - 1; y++) {
+            for (int x = 1; x < floor.getWidth() - 1; x++) {
+                Position p = new Position(x, y);
+                if (occupied.contains(p)) continue;
+                if (avoidNear != null && p.equals(avoidNear)) continue;
+                Tile tile = floor.getTile(p);
+                if (tile != null && tile.getActualType() == TileType.FLOOR) {
+                    candidates.add(p);
+                }
+            }
+        }
+        if (candidates.isEmpty()) {
+            return null;
+        }
+        return candidates.get(random.nextInt(candidates.size()));
     }
 
     private Position findUnoccupiedFloorTile(Floor floor, Section sec, Set<Position> occupied, Position avoidNear, int minDistance) {
