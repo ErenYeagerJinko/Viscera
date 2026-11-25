@@ -47,4 +47,52 @@ public final class ScoreFormula {
         // whole-number maths: in doubles 10 * 1.4 is 14.000000000000002, which would round up to 15
         return (shortestPath * 14 + 9) / 10;
     }
+
+    /**
+     * One term of the floor score, for showing how the score was made.
+     *
+     * @param name   what it is, for example "life" or "lies"
+     * @param detail how it was worked out, for example "24 × 2"
+     * @param points what it adds; negative for a penalty
+     */
+    public record Part(String name, String detail, int points) {
+    }
+
+    /**
+     * The floor score split into its terms: base, life, turns under par and lies. They add up
+     * to {@link #floorScore} unless the lies would take the score below 0.
+     *
+     * @param hostLifeLeft life of the host when the floor was cleared
+     * @param par          par for the floor
+     * @param turns        turns taken
+     * @param liesCaught   lies caught on the floor
+     * @return the terms in order
+     */
+    public static java.util.List<Part> parts(int hostLifeLeft, int par, int turns, int liesCaught) {
+        int life = Math.max(0, hostLifeLeft);
+        int under = Math.max(0, par - turns);
+        int lies = Math.max(0, liesCaught);
+        return java.util.List.of(
+                new Part("base", "", BASE),
+                new Part("life", life + " × " + PER_LIFE, PER_LIFE * life),
+                new Part("under par", under + " × " + PER_TURN_UNDER_PAR, PER_TURN_UNDER_PAR * under),
+                new Part("lies", lies + " × " + PER_LIE, -PER_LIE * lies));
+    }
+
+    /**
+     * A score counting up from 0 to its total, quickly at first and settling at the end.
+     *
+     * @param total   the final score
+     * @param elapsed seconds since the count started
+     * @param seconds how long the count takes
+     * @return the number to show; the total once the time is up
+     */
+    public static long countUp(long total, double elapsed, double seconds) {
+        if (seconds <= 0 || elapsed >= seconds) {
+            return total;
+        }
+        double t = Math.max(0, elapsed) / seconds;
+        double eased = 1 - Math.pow(1 - t, 3);
+        return Math.round(total * eased);
+    }
 }

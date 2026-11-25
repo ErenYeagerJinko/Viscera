@@ -1,32 +1,53 @@
 package com.viscera.client.ui.screen;
 
 import com.viscera.client.ui.Theme;
+import com.viscera.client.ui.component.RelicChoiceDialog;
 import com.viscera.client.ui.input.SeedParser;
+import com.viscera.client.ui.state.ClientSettings;
+import com.viscera.client.ui.state.RunRecords;
 import com.viscera.client.ui.state.RunRecords.FloorResult;
 import com.viscera.client.ui.state.RunRecords.RunSummary;
 import com.viscera.client.ui.state.ScoreFormula;
-import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.animation.AnimationTimer;
+import javafx.animation.FadeTransition;
+import javafx.animation.ParallelTransition;
+import javafx.animation.TranslateTransition;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.control.TableColumn;
-import javafx.scene.control.TableView;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.util.Duration;
 
-import java.util.function.Function;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * Shown when a run ends: score for each floor, lies, turns against par,
- * hosts used, relics, the total and the seed.
+ * Shown when a run ends: each floor's score with how it was made (base, life, turns under par,
+ * lies), the relic taken, hosts used, the total and the seed. The floors appear one after
+ * another and the total counts up; with reduced motion everything shows at once.
  */
 public final class RunSummaryScreen implements Screen {
 
+    private static final Duration ROW_DELAY = Duration.millis(220);
+    private static final Duration ROW_RISE = Duration.millis(260);
+    private static final double COUNT_SECONDS = 1.2;
+
     private final VBox root = new VBox(14);
     private final Button menu = new Button("Main menu");
+    private final List<Node> rows = new ArrayList<>();
+    private final Label total = new Label();
+    private final RunSummary summary;
+    private final boolean reducedMotion = ClientSettings.shared().reducedMotion();
+    private AnimationTimer counter;
 
     /**
      * Builds the summary.
@@ -35,48 +56,118 @@ public final class RunSummaryScreen implements Screen {
      * @param summary the finished run
      */
     public RunSummaryScreen(ScreenManager screens, RunSummary summary) {
+        this.summary = summary;
         String headingText = summary.victory() ? "Victory!"
                 : summary.floors().isEmpty() ? "Run over" : "Floor cleared";
         Label heading = new Label(headingText);
         heading.getStyleClass().add(Theme.TITLE_CLASS);
         Label who = new Label(summary.label() + "  ·  seed " + SeedParser.format(summary.seed()));
+        who.getStyleClass().add(Theme.SUBTITLE_CLASS);
 
-        TableView<FloorResult> table = new TableView<>();
-        table.getColumns().add(column("Floor", FloorResult::floor));
-        table.getColumns().add(column("Host life", FloorResult::hostLifeLeft));
-        table.getColumns().add(column("Turns / par", f -> f.turns() + " / " + f.par()));
-        table.getColumns().add(column("Lies", FloorResult::liesCaught));
-        table.getColumns().add(column("Relic", f -> f.relic() == null ? "-" : f.relic()));
-        table.getColumns().add(column("Score", FloorResult::score));
-        table.getItems().setAll(summary.floors());
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
-        table.setPrefHeight(220);
-        table.setAccessibleText("Score for each floor");
-        VBox.setVgrow(table, Priority.ALWAYS);
+        VBox floors = new VBox(8);
+        if (summary.floors().isEmpty()) {
+            Label none = new Label("No floor was cleared this run.");
+            none.getStyleClass().add(Theme.HINT_CLASS);
+            floors.getChildren().add(none);
+        }
+        for (FloorResult f : summary.floors()) {
+            Node row = row(f);
+            rows.add(row);
+            floors.getChildren().add(row);
+        }
+        ScrollPane scroll = new ScrollPane(floors);
+        scroll.setFitToWidth(true);
+        VBox.setVgrow(scroll, Priority.ALWAYS);
 
         Label formula = new Label("Floor score = " + ScoreFormula.BASE + " + " + ScoreFormula.PER_LIFE
                 + " × host life + " + ScoreFormula.PER_TURN_UNDER_PAR + " × turns under par − "
-                + ScoreFormula.PER_LIE + " × lies");
+                + ScoreFormula.PER_LIE + " × lies (never below 0)");
         formula.getStyleClass().add(Theme.HINT_CLASS);
-        Label hosts = new Label("Hosts used: " + String.join(", ", summary.hostsUsed())
-                + "   ·   Lies caught: " + summary.totalLies());
-        Label total = new Label("Total score: " + summary.total());
-        total.getStyleClass().add(Theme.SUBTITLE_CLASS);
+        Label hosts = new Label("Hosts used: " + (summary.hostsUsed().isEmpty() ? "none"
+                : String.join(", ", summary.hostsUsed())) + "   ·   Lies caught: " + summary.totalLies());
+        total.setStyle("-fx-font-size: 34px; -fx-font-weight: bold; -fx-text-fill: " + Theme.PARASITE + ";");
+        total.setText(totalText(reducedMotion ? summary.total() : 0));
+        total.setAccessibleText("Total score " + summary.total());
 
         menu.setDefaultButton(true);
         menu.setOnAction(e -> screens.back());
         HBox actions = new HBox(10, menu);
 
-        root.setPadding(new Insets(40));
+        root.setPadding(new Insets(36, 40, 30, 40));
         root.setAlignment(Pos.TOP_LEFT);
-        root.getChildren().addAll(heading, who, table, formula, hosts, total, actions);
+        root.getChildren().addAll(heading, who, scroll, formula, hosts, total, actions);
     }
 
-    private static <T> TableColumn<FloorResult, T> column(String name, Function<FloorResult, T> value) {
-        TableColumn<FloorResult, T> col = new TableColumn<>(name);
-        col.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(value.apply(cell.getValue())));
-        col.setSortable(false);
-        return col;
+    /** One floor: its number, how the score was made, the relic and the score. */
+    private Node row(FloorResult f) {
+        Label floor = new Label("Floor " + f.floor());
+        floor.setStyle("-fx-font-size: 18px; -fx-font-weight: bold;");
+        floor.setMinWidth(80);
+
+        HBox parts = new HBox(14);
+        parts.setAlignment(Pos.CENTER_LEFT);
+        StringBuilder spoken = new StringBuilder("Floor " + f.floor() + ": ");
+        for (ScoreFormula.Part p : ScoreFormula.parts(f.hostLifeLeft(), f.par(), f.turns(), f.liesCaught())) {
+            String sign = p.points() < 0 ? "−" : "+";
+            String text = p.name().equals("base") ? "base " + p.points()
+                    : p.name() + " " + p.detail() + " = " + sign + Math.abs(p.points());
+            Label part = new Label(text);
+            if (p.points() < 0) {
+                part.setStyle("-fx-text-fill: " + Theme.DANGER + ";");
+            } else if (p.points() == 0 && !p.name().equals("base")) {
+                part.setStyle("-fx-opacity: 0.55;");
+            }
+            parts.getChildren().add(part);
+            spoken.append(text).append(", ");
+        }
+        Label turns = new Label(f.turns() + " / " + f.par() + " turns");
+        turns.getStyleClass().add(Theme.HINT_CLASS);
+
+        VBox middle = new VBox(4, parts, turns);
+        HBox.setHgrow(middle, Priority.ALWAYS);
+
+        HBox relic = new HBox(6);
+        relic.setAlignment(Pos.CENTER_LEFT);
+        relic.setMinWidth(150);
+        if (f.relic() != null) {
+            Image icon = RunRecords.catalog().stream().filter(r -> r.name().equals(f.relic())).findFirst()
+                    .map(r -> RelicChoiceDialog.icon(r.id())).orElse(null);
+            if (icon != null) {
+                ImageView view = new ImageView(icon);
+                view.setFitHeight(34);
+                view.setPreserveRatio(true);
+                relic.getChildren().add(view);
+            }
+            relic.getChildren().add(new Label(f.relic()));
+            spoken.append("relic ").append(f.relic()).append(", ");
+        } else {
+            Label none = new Label("no relic");
+            none.getStyleClass().add(Theme.HINT_CLASS);
+            relic.getChildren().add(none);
+        }
+
+        Label score = new Label(String.valueOf(f.score()));
+        score.setStyle("-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: " + Theme.SHIMMER + ";");
+        score.setMinWidth(70);
+        score.setAlignment(Pos.CENTER_RIGHT);
+
+        HBox row = new HBox(16, floor, middle, relic, spacer(), score);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.setPadding(new Insets(10, 16, 10, 16));
+        row.setStyle("-fx-background-color: " + Theme.WALL + "; -fx-border-color: " + Theme.WALL_TOP
+                + "; -fx-background-radius: 6; -fx-border-radius: 6;");
+        row.setAccessibleText(spoken + "score " + f.score());
+        return row;
+    }
+
+    private static Region spacer() {
+        Region r = new Region();
+        HBox.setHgrow(r, Priority.SOMETIMES);
+        return r;
+    }
+
+    private static String totalText(long value) {
+        return "Total score  " + value;
     }
 
     @Override
@@ -92,5 +183,46 @@ public final class RunSummaryScreen implements Screen {
     @Override
     public void onShow() {
         menu.requestFocus();
+        if (reducedMotion) {
+            return;
+        }
+        for (int i = 0; i < rows.size(); i++) {
+            Node row = rows.get(i);
+            row.setOpacity(0);
+            row.setTranslateX(-24);
+            FadeTransition fade = new FadeTransition(ROW_RISE, row);
+            fade.setToValue(1);
+            TranslateTransition slide = new TranslateTransition(ROW_RISE, row);
+            slide.setToX(0);
+            ParallelTransition both = new ParallelTransition(fade, slide);
+            both.setDelay(ROW_DELAY.multiply(i + 1));
+            both.play();
+        }
+        // the total counts up once the floors are in
+        double startAfter = ROW_DELAY.multiply(rows.size() + 1).toSeconds();
+        long goal = summary.total();
+        counter = new AnimationTimer() {
+            private long first = -1;
+
+            @Override
+            public void handle(long now) {
+                if (first < 0) {
+                    first = now;
+                }
+                double elapsed = (now - first) / 1e9 - startAfter;
+                total.setText(totalText(ScoreFormula.countUp(goal, elapsed, COUNT_SECONDS)));
+                if (elapsed >= COUNT_SECONDS) {
+                    stop();
+                }
+            }
+        };
+        counter.start();
+    }
+
+    @Override
+    public void onHide() {
+        if (counter != null) {
+            counter.stop();
+        }
     }
 }
