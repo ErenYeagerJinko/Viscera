@@ -136,7 +136,8 @@ public final class GameHud extends VBox {
     public void update(Snapshot s) {
         role.setText(s.hostless() ? "HOSTLESS" : "POSSESSED HOST");
         role.setStyle(s.hostless() ? "-fx-text-fill: " + Theme.DANGER + ";" : "");
-        hostName.setText(s.host());
+        // the label above already says HOSTLESS, so the name doesn't repeat it
+        hostName.setText(s.hostless() ? s.host().replace(" (hostless)", "") : s.host());
         if (s.hostless()) {
             lifeName.setText("⚠ Find a host");
             lifeName.setStyle("-fx-text-fill: " + Theme.DANGER + "; -fx-font-weight: bold;");

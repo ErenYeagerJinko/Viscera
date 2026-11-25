@@ -110,12 +110,12 @@ class ServerRunTest {
         ServerRun run = ServerRun.ofResponse(response(0, 100, List.of("Run initiated."),
                 entity("parasite_r1", "Parasite", 1, 1, 5, 5), host));
 
-        RunView.Outcome outcome = run.accept(response(1, 90, List.of("Run initiated.", "Moved to (1, 1)."),
+        RunView.Outcome outcome = run.accept(response(1, 90, List.of("Run initiated.", "Player waited a turn."),
                 entity("parasite_r1", "Parasite", 1, 1, 5, 5), entity("host_r1", "Guard", 1, 1, 29, 30)));
 
         assertTrue(outcome.lieCaught());
         assertTrue(outcome.turnTaken());
-        assertEquals(List.of("Moved to (1, 1)."), outcome.messages());
+        assertEquals(List.of("You wait."), outcome.messages(), "only the new line, in the player's words");
         assertEquals(1, run.lies());
         assertFalse(outcome.playerHit(), "losing 1 life is just the Guard's drain");
     }

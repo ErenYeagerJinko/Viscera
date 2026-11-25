@@ -67,6 +67,9 @@ public final class GamePlayScreen implements Screen {
     private static final double ZOOM = TopDownRenderer.ZOOM;
     /** How much of the way to its target the zoom moves each frame. */
     private static final double ZOOM_EASE = 0.12;
+    /** How long the bump into a wall lasts, and how far it pushes. */
+    static final double NUDGE_SECONDS = 0.14;
+    static final double NUDGE_PIXELS = 6;
     /** How far the off-screen pointers sit from the edge of the map view. */
     private static final double POINTER_INSET = 34;
 
@@ -103,6 +106,12 @@ public final class GamePlayScreen implements Screen {
 
     private RunView run;
     private boolean waiting;
+    /** One input that arrived while the server was answering, played next. */
+    private PlayerIntent pending;
+    private PlayerIntent lastIntent;
+    private double nudgeAt = Double.NEGATIVE_INFINITY;
+    private double nudgeX;
+    private double nudgeY;
     private final String hostType;
     private final String playerId;
     private final List<FloorResult> clearedFloors = new ArrayList<>();
@@ -339,7 +348,8 @@ public final class GamePlayScreen implements Screen {
                 gc.save();
                 if (!settings.reducedMotion()) {
                     double[] offset = shakeOffset(clock - shakeAt, shakeSeconds, shakePixels);
-                    gc.translate(offset[0], offset[1]);
+                    double push = nudgeOffset(clock - nudgeAt);
+                    gc.translate(offset[0] + nudgeX * push, offset[1] + nudgeY * push);
                 }
                 gc.scale(zoom, zoom); // normally 64 px a tile; further out during a preview
                 gc.translate(offsetX, offsetY);
@@ -402,16 +412,28 @@ public final class GamePlayScreen implements Screen {
     }
 
     private void play(PlayerIntent intent) {
-        if (showingTrueMap || waiting || runEnding) {
-            return; // ignore input while the true map is shown or the server is still answering
+        if (showingTrueMap || runEnding) {
+            return; // ignore input while the true map is shown
+        }
+        if (waiting) {
+            // a key pressed while the server answers isn't lost: the latest one waits its turn
+            pending = intent;
+            return;
         }
         waiting = true;
+        lastIntent = intent;
         run.play(intent).whenComplete((outcome, error) -> onFx(() -> {
             waiting = false;
             if (error != null) {
+                pending = null;
                 log.add("⚠ " + ApiExceptionHandler.friendlyMessage(error));
             } else {
                 handle(outcome);
+            }
+            PlayerIntent next = pending;
+            pending = null;
+            if (next != null && !paused) {
+                play(next);
             }
         }));
     }
@@ -443,6 +465,9 @@ public final class GamePlayScreen implements Screen {
         }
         for (RunView.LifeChange c : outcome.lifeChanges()) {
             popups.add(new EffectLayer.Popup(c.amount(), c.player(), c.x(), c.y(), clock));
+        }
+        if (outcome.messages().contains(LogText.WALL) && lastIntent != null) {
+            nudge(lastIntent.direction());
         }
         if (outcome.lieCaught()) {
             bursts.add(new EffectLayer.Burst("lie_caught", run.playerX(), run.playerY(), clock));
@@ -548,8 +573,9 @@ public final class GamePlayScreen implements Screen {
         if (run instanceof ServerRun serverRun) {
             ServerConnection.client().ifPresent(api -> api.endRun(serverRun.runId(), victory));
         }
-        screens.replace(new RunSummaryScreen(screens,
-                new RunSummary(runSeed(), player, clearedFloors, run.hostsUsed(), victory)));
+        LogText.Ending ending = run.gameOver() && !victory ? run.ending() : null;
+        screens.replace(new RunSummaryScreen(screens, new RunSummary(runSeed(), player, clearedFloors,
+                run.hostsUsed(), victory, ending == null ? null : ending.cause(), ending == null ? null : ending.tip())));
     }
 
     // -------------------------------------------------------------- view
@@ -623,6 +649,26 @@ public final class GamePlayScreen implements Screen {
             };
             default -> null;
         };
+    }
+
+    /** A short push of the view toward a wall the player walked into, so the bump is felt. */
+    private void nudge(String direction) {
+        if (direction == null) {
+            return;
+        }
+        switch (direction.toUpperCase(java.util.Locale.ROOT)) {
+            case "UP" -> { nudgeX = 0; nudgeY = -1; }
+            case "DOWN" -> { nudgeX = 0; nudgeY = 1; }
+            case "LEFT" -> { nudgeX = -1; nudgeY = 0; }
+            case "RIGHT" -> { nudgeX = 1; nudgeY = 0; }
+            default -> { return; }
+        }
+        nudgeAt = clock;
+    }
+
+    /** How far, in screen pixels, the view is pushed this long after a bump: out and straight back. */
+    static double nudgeOffset(double elapsed) {
+        return elapsed >= 0 && elapsed < NUDGE_SECONDS ? NUDGE_PIXELS * Math.sin(Math.PI * elapsed / NUDGE_SECONDS) : 0;
     }
 
     private void shake(double seconds, double pixels) {
