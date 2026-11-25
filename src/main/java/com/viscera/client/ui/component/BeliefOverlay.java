@@ -34,7 +34,7 @@ public final class BeliefOverlay extends StackPane {
         setMouseTransparent(true);
         setPickOnBounds(false);
         banner.setVisible(false);
-        banner.setPadding(new Insets(10, 18, 10, 18));
+        banner.setPadding(new Insets(9, 22, 9, 22));
         banner.setWrapText(true);
         banner.setMaxWidth(420);
         StackPane.setAlignment(banner, Pos.TOP_CENTER);
@@ -75,10 +75,10 @@ public final class BeliefOverlay extends StackPane {
     public void showTrueMap(String title, int seconds, Runnable onDone) {
         stopCountdown();
         int[] left = {seconds};
-        show(title + ": true map for " + left[0] + " s", Theme.SHIMMER);
+        show("◉  " + title + ": true map for " + left[0] + " s", Theme.SHIMMER);
         countdown = new Timeline(new KeyFrame(Duration.seconds(1), e -> {
             left[0]--;
-            banner.setText(title + ": true map for " + left[0] + " s");
+            banner.setText("◉  " + title + ": true map for " + left[0] + " s");
         }));
         countdown.setCycleCount(seconds);
         countdown.play();
@@ -112,8 +112,11 @@ public final class BeliefOverlay extends StackPane {
 
     private void show(String text, String borderColor) {
         banner.setText(text);
-        banner.setStyle("-fx-background-color: rgba(11, 10, 15, 0.9); -fx-border-color: " + borderColor
-                + "; -fx-border-width: 2px; -fx-font-size: 16px; -fx-font-weight: bold;");
+        // a floating pill over the map: the outline colour says what kind of notice it is, the text says what
+        banner.setStyle("-fx-background-color: rgba(21, 17, 26, 0.94); -fx-background-radius: 999px;"
+                + " -fx-border-color: " + borderColor + "; -fx-border-radius: 999px; -fx-border-width: 1.5px;"
+                + " -fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: " + Theme.TEXT + ";"
+                + " -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.55), 18, 0.2, 0, 4);");
         banner.setTranslateX(0);
         banner.setVisible(true);
         setAccessibleText(text);

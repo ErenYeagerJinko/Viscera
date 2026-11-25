@@ -42,6 +42,7 @@ public final class RunSummaryScreen implements Screen {
     private static final double COUNT_SECONDS = 1.2;
 
     private final VBox root = new VBox(14);
+    private final javafx.scene.layout.StackPane frame = new javafx.scene.layout.StackPane(root);
     private final Button menu = new Button("Main menu");
     private final List<Node> rows = new ArrayList<>();
     private final Label total = new Label();
@@ -90,12 +91,18 @@ public final class RunSummaryScreen implements Screen {
         total.setAccessibleText("Total score " + summary.total());
 
         menu.setDefaultButton(true);
+        menu.getStyleClass().add(Theme.PRIMARY_CLASS);
         menu.setOnAction(e -> screens.back());
         HBox actions = new HBox(10, menu);
 
+        Label small = new Label("RUN SUMMARY");
+        small.getStyleClass().add(Theme.EYEBROW_CLASS);
+        VBox.setMargin(small, new Insets(0, 0, -12, 0));
         root.setPadding(new Insets(36, 40, 30, 40));
         root.setAlignment(Pos.TOP_LEFT);
-        root.getChildren().addAll(heading, who, scroll, formula, hosts, total, actions);
+        root.setMaxWidth(com.viscera.client.ui.component.Page.CONTENT_WIDTH);
+        root.getChildren().addAll(small, heading, who, scroll, formula, hosts, total, actions);
+        frame.setAlignment(Pos.TOP_CENTER);
     }
 
     /** One floor: its number, how the score was made, the relic and the score. */
@@ -172,7 +179,7 @@ public final class RunSummaryScreen implements Screen {
 
     @Override
     public Parent root() {
-        return root;
+        return frame;
     }
 
     @Override

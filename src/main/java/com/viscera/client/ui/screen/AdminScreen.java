@@ -30,6 +30,7 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 import java.util.LinkedHashMap;
@@ -73,19 +74,25 @@ public final class AdminScreen implements Screen {
     // -------------------------------------------------------------- login
 
     private void showLogin() {
+        Label small = new Label("OPERATOR");
+        small.getStyleClass().add(Theme.EYEBROW_CLASS);
         Label heading = new Label("Admin login");
-        heading.getStyleClass().add(Theme.SUBTITLE_CLASS);
+        heading.getStyleClass().add(Theme.SCREEN_TITLE_CLASS);
+        Label what = new Label("Balance values, profiles and run records. For whoever runs the game, not for play.");
+        what.getStyleClass().add(Theme.DIM_CLASS);
+        what.setWrapText(true);
         username.setPromptText("Username");
         username.setAccessibleText("Admin username");
-        username.setMaxWidth(280);
         password.setPromptText("Password");
         password.setAccessibleText("Admin password");
-        password.setMaxWidth(280);
         password.setOnAction(e -> tryLogin());
         Button login = new Button("Log in");
+        login.getStyleClass().add(Theme.PRIMARY_CLASS);
         login.setDefaultButton(true);
+        login.setMaxWidth(Double.MAX_VALUE);
         login.setOnAction(e -> tryLogin());
-        Button back = new Button("Back");
+        Button back = new Button("←  Back to menu");
+        back.getStyleClass().add(Theme.GHOST_CLASS);
         back.setOnAction(e -> screens.back());
         loginMessage.getStyleClass().add(Theme.ERROR_CLASS);
         loginMessage.setWrapText(true);
@@ -93,11 +100,25 @@ public final class AdminScreen implements Screen {
                 ? "Admin accounts are checked by the game server."
                 : "The game server isn't running. Offline practice login: admin / admin");
         note.getStyleClass().add(Theme.HINT_CLASS);
-        VBox form = new VBox(12, heading, username, password, new HBox(10, login, back), loginMessage, note);
-        form.setAlignment(Pos.CENTER);
+        note.setWrapText(true);
+        VBox fields = new VBox(6, fieldLabel("Username"), username, fieldLabel("Password"), password);
+        VBox.setMargin(fields.getChildren().get(2), new Insets(8, 0, 0, 0));
+        VBox form = new VBox(14, small, heading, what, fields, login, loginMessage, note);
+        VBox.setMargin(small, new Insets(0, 0, -10, 0));
+        form.getStyleClass().add(Theme.CARD_CLASS);
+        form.setPadding(new Insets(32));
         form.setMaxWidth(420);
-        root.getChildren().setAll(form);
+        form.setMaxHeight(Region.USE_PREF_SIZE);
+        VBox page = new VBox(16, form, back);
+        page.setAlignment(Pos.CENTER);
+        root.getChildren().setAll(page);
         username.requestFocus();
+    }
+
+    private static Label fieldLabel(String text) {
+        Label l = new Label(text);
+        l.getStyleClass().add(Theme.DIM_CLASS);
+        return l;
     }
 
     private void tryLogin() {

@@ -18,7 +18,7 @@ import java.util.function.Consumer;
 public final class VirtualDpad extends GridPane {
 
     /** Width and height of each button in pixels. */
-    public static final double BUTTON_SIZE = 44;
+    public static final double BUTTON_SIZE = 40;
 
     private final Map<GameAction, Button> buttons = new EnumMap<>(GameAction.class);
 
@@ -54,6 +54,7 @@ public final class VirtualDpad extends GridPane {
         Button button = new Button(symbol);
         button.setMinSize(BUTTON_SIZE, BUTTON_SIZE);
         button.setPrefSize(BUTTON_SIZE, BUTTON_SIZE);
+        button.setStyle("-fx-padding: 0; -fx-font-size: 14px;");
         button.setFocusTraversable(false);
         button.setTooltip(new Tooltip(action.label()));
         button.setAccessibleText(action.label());

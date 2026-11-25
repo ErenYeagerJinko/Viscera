@@ -21,7 +21,6 @@ import com.viscera.client.ui.input.InputMapper;
 import com.viscera.client.ui.input.KeyBindingConfig;
 import com.viscera.client.ui.input.PlayerIntent;
 import com.viscera.client.ui.render.Camera2D;
-import com.viscera.client.ui.render.GameArt;
 import com.viscera.client.ui.render.EffectLayer;
 import com.viscera.client.ui.render.SpriteRenderer;
 import com.viscera.client.ui.render.SpriteRenderer.Actor;
@@ -185,10 +184,14 @@ public final class GamePlayScreen implements Screen {
         back.setOnAction(event -> screens.back());
         pauseButton.setOnAction(event -> pause());
         heading.setText("Floor 1   ·   Section 1 / 4");
-        heading.getStyleClass().add("subtitle");
+        heading.setStyle("-fx-font-size: 19px; -fx-font-weight: bold;");
         Region space = new Region();
         HBox.setHgrow(space, Priority.ALWAYS);
-        HBox header = new HBox(14, heading, space, new Label(runLabel), pauseButton, back);
+        Label runName = new Label(runLabel);
+        runName.getStyleClass().add(com.viscera.client.ui.Theme.HINT_CLASS);
+        pauseButton.getStyleClass().add(com.viscera.client.ui.Theme.GHOST_CLASS);
+        back.getStyleClass().add(com.viscera.client.ui.Theme.GHOST_CLASS);
+        HBox header = new HBox(10, heading, space, runName, pauseButton, back);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(0, 0, 12, 0));
         root.setTop(header);
@@ -261,6 +264,13 @@ public final class GamePlayScreen implements Screen {
         canvas = new Canvas();
         canvas.setManaged(false);
         Pane viewport = new Pane(canvas);
+        // the map sits in a rounded frame like the panels around it
+        javafx.scene.shape.Rectangle corners = new javafx.scene.shape.Rectangle();
+        corners.setArcWidth(20);
+        corners.setArcHeight(20);
+        corners.widthProperty().bind(viewport.widthProperty());
+        corners.heightProperty().bind(viewport.heightProperty());
+        viewport.setClip(corners);
         canvas.widthProperty().bind(viewport.widthProperty());
         canvas.heightProperty().bind(viewport.heightProperty());
         viewport.widthProperty().addListener(obs -> recentre(true));
@@ -284,12 +294,12 @@ public final class GamePlayScreen implements Screen {
         hud = new GameHud(bindings, this::onAction);
         dpad = new VirtualDpad(this::onAction);
         VBox side = new VBox(12, hud, dpad);
-        side.setPadding(new Insets(0, 8, 0, 0));
+        side.setPadding(new Insets(0, 4, 0, 12));
         // on short screens (e.g. a laptop at 150% scaling) the HUD scrolls instead of pushing the log off screen
         javafx.scene.control.ScrollPane sideScroll = new javafx.scene.control.ScrollPane(side);
         sideScroll.setFitToWidth(true);
         sideScroll.setHbarPolicy(javafx.scene.control.ScrollPane.ScrollBarPolicy.NEVER);
-        sideScroll.setPrefWidth(246);
+        sideScroll.setPrefWidth(300);
         sideScroll.setMinHeight(0);
         sideScroll.setFocusTraversable(false);
         root.setRight(sideScroll);
@@ -299,9 +309,8 @@ public final class GamePlayScreen implements Screen {
             intro.add(note);
         }
         log = new MessageLogView(intro);
-        VBox logBox = new VBox(5, new Label("Message log"), log);
-        logBox.setPadding(new Insets(12, 0, 0, 0));
-        root.setBottom(logBox);
+        BorderPane.setMargin(log, new Insets(12, 0, 0, 0));
+        root.setBottom(log);
 
         refreshView(null);
         animation = new AnimationTimer() {
@@ -637,20 +646,31 @@ public final class GamePlayScreen implements Screen {
     // -------------------------------------------------------------- pause
 
     private VBox createPauseCard(ScreenManager screens) {
+        Label small = new Label("GAME");
+        small.getStyleClass().add(com.viscera.client.ui.Theme.EYEBROW_CLASS);
         Label title = new Label("Paused");
-        title.getStyleClass().add("subtitle");
+        title.getStyleClass().add(com.viscera.client.ui.Theme.SCREEN_TITLE_CLASS);
         saveHint.setWrapText(true);
+        saveHint.getStyleClass().add(com.viscera.client.ui.Theme.HINT_CLASS);
         resumeButton.setDefaultButton(true);
+        resumeButton.getStyleClass().add(com.viscera.client.ui.Theme.PRIMARY_CLASS);
         resumeButton.setOnAction(event -> resume());
         saveButton.setOnAction(event -> saveAndQuit(screens));
-        Button menuButton = new Button("Main menu");
+        Button menuButton = new Button("Quit to main menu");
+        menuButton.getStyleClass().add(com.viscera.client.ui.Theme.GHOST_CLASS);
         menuButton.setOnAction(event -> screens.back());
-        VBox card = new VBox(12, title, saveHint, resumeButton, saveButton, menuButton);
-        card.setAlignment(Pos.CENTER);
+        for (Button b : List.of(resumeButton, saveButton, menuButton)) {
+            b.setMaxWidth(Double.MAX_VALUE);
+        }
+        VBox card = new VBox(12, small, title, resumeButton, saveButton, saveHint, menuButton);
+        VBox.setMargin(small, new Insets(0, 0, -10, 0));
+        VBox.setMargin(resumeButton, new Insets(8, 0, 0, 0));
+        card.setAlignment(Pos.CENTER_LEFT);
         card.setPadding(new Insets(28));
-        card.setMaxWidth(360);
-        card.setStyle("-fx-background-color: #201923; -fx-border-color: #5a3c4f;"
-                + " -fx-border-width: 1px; -fx-background-radius: 6px; -fx-border-radius: 6px;");
+        card.setMaxWidth(380);
+        card.setMaxHeight(Region.USE_PREF_SIZE);
+        card.getStyleClass().add(com.viscera.client.ui.Theme.CARD_CLASS);
+        card.setStyle("-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.6), 32, 0.2, 0, 8);");
         card.setAccessibleText("Paused. Resume play, save and quit, or return to the main menu.");
         return card;
     }
