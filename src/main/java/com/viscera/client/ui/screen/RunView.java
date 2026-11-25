@@ -45,7 +45,13 @@ interface RunView {
      * @param vacant   true for an empty host body the parasite can possess
      */
     record ActorState(GameArt art, int x, int y, int fromX, int fromY, int targetX, int targetY, boolean isPlayer,
-                      boolean vacant) {
+                      boolean vacant, int nextX, int nextY) {
+        /** An actor with no announced step. */
+        ActorState(GameArt art, int x, int y, int fromX, int fromY, int targetX, int targetY, boolean isPlayer,
+                   boolean vacant) {
+            this(art, x, y, fromX, fromY, targetX, targetY, isPlayer, vacant, -1, -1);
+        }
+
         /** An actor that isn't an empty host body. */
         ActorState(GameArt art, int x, int y, int fromX, int fromY, int targetX, int targetY, boolean isPlayer) {
             this(art, x, y, fromX, fromY, targetX, targetY, isPlayer, false);
