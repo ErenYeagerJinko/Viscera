@@ -103,4 +103,34 @@ class TurnEffectsTest {
 
         assertTrue(ServerRun.effects(before, after, "MOVE", true, List.of("Crawler was defeated!")).isEmpty());
     }
+
+    @Test
+    void numbersShowHitsKillsAndHealsButNotTheDrain() {
+        EntityDto crawler = entity("enemy_1", "Crawler", 6, 5, 10);
+        EntityDto hurt = entity("enemy_1", "Crawler", 6, 5, 4);
+        EntityDto guardHit = entity("host_me", "Guard", 5, 5, 25);
+        RunResponse before = view(1, "host_me", PARASITE, GUARD, crawler);
+        RunResponse after = view(1, "host_me", PARASITE, guardHit, hurt);
+
+        assertEquals(List.of(new RunView.LifeChange(6, 5, -6, false), new RunView.LifeChange(5, 5, -4, true)),
+                ServerRun.lifeChanges(before, after, List.of(), List.of()), "Guard lost 5: 4 from the hit, 1 drain");
+
+        RunResponse drained = view(1, "host_me", PARASITE, entity("host_me", "Guard", 5, 5, 29));
+        assertTrue(ServerRun.lifeChanges(view(1, "host_me", PARASITE, GUARD), drained, List.of(), List.of()).isEmpty());
+
+        RunResponse healed = view(1, "host_me", PARASITE, entity("host_me", "Guard", 5, 5, 30));
+        assertEquals(List.of(new RunView.LifeChange(5, 5, 5, true)),
+                ServerRun.lifeChanges(view(1, "host_me", PARASITE, guardHit), healed, List.of(), List.of()));
+    }
+
+    @Test
+    void aKillShowsTheKillingBlowFromTheLog() {
+        RunResponse before = view(1, "host_me", PARASITE, GUARD, entity("enemy_1", "Crawler", 6, 5, 4));
+        RunResponse after = view(1, "host_me", PARASITE, entity("host_me", "Guard", 5, 5, 29));
+        List<String> log = List.of("Attacked Crawler for 6 damage. Crawler was defeated!");
+        List<Effect> effects = ServerRun.effects(before, after, "MOVE", true, log);
+
+        assertEquals(List.of(new RunView.LifeChange(6, 5, -4, false)), ServerRun.lifeChanges(before, after, effects, log),
+                "6 damage, but it only had 4 left");
+    }
 }

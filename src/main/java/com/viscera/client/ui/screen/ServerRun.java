@@ -168,7 +168,63 @@ final class ServerRun implements RunView {
         boolean trueMap = next.getPreviewTimeLeft() > 0;
         List<Effect> effects = effects(previous, next, lastCommand, turnTaken, fresh);
         return new Outcome(fresh, turnTaken, terrainChanged || trueMap, lieCaught, playerHit, enemyHit, trueMap,
-                effects);
+                effects, lifeChanges(previous, next, effects, fresh));
+    }
+
+    private static final java.util.regex.Pattern DAMAGE = java.util.regex.Pattern.compile("for (\\d+) damage");
+
+    /**
+     * The life changes to show as floating numbers. Enemies show every hit, a killed enemy shows
+     * the blow that killed it (from the log when it says, else what it had left), and the
+     * player's host shows hits and heals but not its ordinary drain, which would only be noise.
+     *
+     * @param previous the view before
+     * @param next     the view after
+     * @param effects  this turn's animations (to know which enemies died)
+     * @param freshLog the log lines this turn added
+     * @return the changes
+     */
+    static List<LifeChange> lifeChanges(RunResponse previous, RunResponse next, List<Effect> effects,
+                                        List<String> freshLog) {
+        List<LifeChange> list = new ArrayList<>();
+        if (previous == null || next == null || previous.getFloorNumber() != next.getFloorNumber()) {
+            return list;
+        }
+        Map<String, EntityDto> now = new HashMap<>();
+        for (EntityDto e : next.getVisibleEntities()) {
+            now.put(e.getId(), e);
+        }
+        int lastBlow = -1;
+        for (String line : freshLog) {
+            java.util.regex.Matcher m = DAMAGE.matcher(line);
+            while (m.find()) {
+                lastBlow = Integer.parseInt(m.group(1));
+            }
+        }
+        for (EntityDto e : previous.getVisibleEntities()) {
+            if (!isEnemy(e)) {
+                continue;
+            }
+            EntityDto after = now.get(e.getId());
+            if (after != null && after.getHp() < e.getHp()) {
+                list.add(new LifeChange(after.getX(), after.getY(), after.getHp() - e.getHp(), false));
+            } else if (after == null && effects.contains(new Effect(art(e), "death", e.getX(), e.getY()))) {
+                int blow = lastBlow > 0 ? Math.min(lastBlow, Math.max(1, e.getHp())) : Math.max(1, e.getHp());
+                list.add(new LifeChange(e.getX(), e.getY(), -blow, false));
+            }
+        }
+        EntityDto before = playerEntity(previous);
+        EntityDto after = playerEntity(next);
+        if (before != null && after != null && before.getId().equals(after.getId())) {
+            int drain = DRAIN.getOrDefault(upper(after.getType()), 1);
+            int change = after.getHp() - before.getHp();
+            if (change < -drain) {
+                list.add(new LifeChange(after.getX(), after.getY(), change + drain, true));
+            } else if (change > 0) {
+                list.add(new LifeChange(after.getX(), after.getY(), change, true));
+            }
+        }
+        return list;
     }
 
     /**

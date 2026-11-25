@@ -17,6 +17,14 @@ public interface CanvasRenderer {
     default void setFlourishes(List<SpriteRenderer.Flourish> flourishes) {
     }
 
+    /** Updates the effect bursts and floating numbers playing over the map.
+     * Renderers without them ignore it.
+     * @param bursts effects-pack bursts, each with its start time
+     * @param popups floating numbers, each with its start time
+     */
+    default void setEffects(List<EffectLayer.Burst> bursts, List<EffectLayer.Popup> popups) {
+    }
+
     /** Paints the viewport.
      * @param gc destination canvas
      * @param seconds elapsed animation time

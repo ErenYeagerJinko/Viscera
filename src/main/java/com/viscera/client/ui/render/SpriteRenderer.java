@@ -164,6 +164,8 @@ public final class SpriteRenderer {
     private final EnumMap<GameArt, Image> frames = new EnumMap<>(GameArt.class);
     private List<Actor> actors = List.of();
     private List<Flourish> flourishes = List.of();
+    private List<EffectLayer.Burst> bursts = List.of();
+    private List<EffectLayer.Popup> popups = List.of();
 
     /** Creates an initially empty sprite layer. */
     public SpriteRenderer() { }
@@ -175,6 +177,14 @@ public final class SpriteRenderer {
             if (Double.isFinite(actor.hitAtSeconds())) frames.computeIfAbsent(GameArt.HIT, GameArt::load);
         }
         actors = next;
+    }
+
+    void setEffects(List<EffectLayer.Burst> nextBursts, List<EffectLayer.Popup> nextPopups) {
+        bursts = List.copyOf(nextBursts);
+        popups = List.copyOf(nextPopups);
+        for (EffectLayer.Burst b : bursts) {
+            EffectLayer.preload(b.effect());
+        }
     }
 
     void setFlourishes(List<Flourish> playing) {
@@ -262,6 +272,19 @@ public final class SpriteRenderer {
             if (next != null && visible(known, next.x(), next.y())) {
                 drawHeading(gc, next.x() * TILE + TILE / 2.0, next.y() * TILE + TILE / 2.0,
                         next.x() - actor.x(), next.y() - actor.y(), FLAT, seconds, reducedMotion);
+            }
+        }
+        for (int i = 0; i < bursts.size(); i++) {
+            EffectLayer.Burst b = bursts.get(i);
+            if (visible(known, b.x(), b.y())) {
+                EffectLayer.drawBurst(gc, b, b.x() * TILE + TILE / 2.0, b.y() * TILE + TILE / 2.0, TILE, seconds,
+                        reducedMotion);
+            }
+        }
+        for (int i = 0; i < popups.size(); i++) {
+            EffectLayer.Popup p = popups.get(i);
+            if (visible(known, p.x(), p.y())) {
+                EffectLayer.drawPopup(gc, p, p.x() * TILE + TILE / 2.0, p.y() * TILE + 6, TILE, seconds, reducedMotion);
             }
         }
     }
