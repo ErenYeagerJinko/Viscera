@@ -329,6 +329,11 @@ public final class TopDownRenderer implements CanvasRenderer {
         sprites.setFlourishes(flourishes);
     }
 
+    @Override
+    public void setEffects(List<EffectLayer.Burst> bursts, List<EffectLayer.Popup> popups) {
+        sprites.setEffects(bursts, popups);
+    }
+
     /**
      * Paints the cached map and the belief outlines at the current time.
      * @param gc destination context

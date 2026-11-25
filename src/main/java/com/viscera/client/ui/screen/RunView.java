@@ -27,9 +27,17 @@ interface RunView {
      * @param crawlerHit     true when an enemy took damage (flash)
      * @param recall         true when a recall started (show the true map)
      * @param effects        one-off animations to play: deaths, abilities, possessions, ejections
+     * @param lifeChanges    damage dealt or taken and life healed, for the floating numbers
      */
     record Outcome(List<String> messages, boolean turnTaken, boolean terrainChanged, boolean lieCaught,
-                   boolean playerHit, boolean crawlerHit, boolean recall, List<Effect> effects) {
+                   boolean playerHit, boolean crawlerHit, boolean recall, List<Effect> effects,
+                   List<LifeChange> lifeChanges) {
+        /** An outcome with animations but no floating numbers. */
+        Outcome(List<String> messages, boolean turnTaken, boolean terrainChanged, boolean lieCaught,
+                boolean playerHit, boolean crawlerHit, boolean recall, List<Effect> effects) {
+            this(messages, turnTaken, terrainChanged, lieCaught, playerHit, crawlerHit, recall, effects, List.of());
+        }
+
         /** An outcome with no one-off animations. */
         Outcome(List<String> messages, boolean turnTaken, boolean terrainChanged, boolean lieCaught,
                 boolean playerHit, boolean crawlerHit, boolean recall) {
@@ -39,7 +47,19 @@ interface RunView {
         /** Copies the effects. */
         public Outcome {
             effects = List.copyOf(effects);
+            lifeChanges = List.copyOf(lifeChanges);
         }
+    }
+
+    /**
+     * A character's life went up or down this turn, shown as a number floating off its tile.
+     *
+     * @param x      column
+     * @param y      row
+     * @param amount the change; negative for damage
+     * @param player true for the player's host
+     */
+    record LifeChange(int x, int y, int amount, boolean player) {
     }
 
     /**

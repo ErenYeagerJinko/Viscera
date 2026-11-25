@@ -50,7 +50,10 @@ public final class IsometricRenderer implements CanvasRenderer {
         final List<SpriteRenderer.Target> targets = new ArrayList<>();
         final List<SpriteRenderer.Actor> headings = new ArrayList<>(); // actors whose next step lands here
         final List<SpriteRenderer.Flourish> flourishes = new ArrayList<>();
+        final List<EffectLayer.Burst> bursts = new ArrayList<>();
     }
+
+    private List<EffectLayer.Popup> popups = List.of();
 
     private List<SpriteRenderer.Flourish> flourishes = List.of();
 
@@ -243,6 +246,23 @@ public final class IsometricRenderer implements CanvasRenderer {
     }
 
     @Override
+    public void setEffects(List<EffectLayer.Burst> bursts, List<EffectLayer.Popup> popups) {
+        for (Band b : this.bands) {
+            b.bursts.clear();
+        }
+        for (var burst : bursts) {
+            if (!visible(burst.x(), burst.y())) continue;
+            EffectLayer.preload(burst.effect());
+            this.bands[burst.x() + burst.y()].bursts.add(burst);
+        }
+        List<EffectLayer.Popup> shown = new ArrayList<>();
+        for (var popup : popups) {
+            if (visible(popup.x(), popup.y())) shown.add(popup);
+        }
+        this.popups = shown;
+    }
+
+    @Override
     public void setFlourishes(List<SpriteRenderer.Flourish> playing) {
         for (Band b : bands) {
             b.flourishes.clear();
@@ -385,6 +405,19 @@ public final class IsometricRenderer implements CanvasRenderer {
                 SpriteRenderer.drawHeading(gc, centerX(actor.next().x(), actor.next().y()), cy,
                         actor.next().x() - actor.x(), actor.next().y() - actor.y(), ON_DIAMOND, seconds, reducedMotion);
             }
+            for (int i = 0; i < b.bursts.size(); i++) {
+                var burst = b.bursts.get(i);
+                // centred a little above the floor, where the character's body is
+                EffectLayer.drawBurst(gc, burst, centerX(burst.x(), burst.y()), cy - SPRITE_HEIGHT / 2.0, TopDownRenderer.TILE_SIZE,
+                        seconds, reducedMotion);
+            }
+        }
+        // numbers float above everything, so no wall in front ever hides them
+        for (int i = 0; i < popups.size(); i++) {
+            var p = popups.get(i);
+            int depth = p.x() + p.y();
+            double head = depth * HALF_H + WALL_HEIGHT + HALF_H - SPRITE_HEIGHT + 4;
+            EffectLayer.drawPopup(gc, p, centerX(p.x(), p.y()), head, TopDownRenderer.TILE_SIZE, seconds, reducedMotion);
         }
         gc.restore();
     }

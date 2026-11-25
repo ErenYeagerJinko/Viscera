@@ -22,6 +22,7 @@ import com.viscera.client.ui.input.KeyBindingConfig;
 import com.viscera.client.ui.input.PlayerIntent;
 import com.viscera.client.ui.render.Camera2D;
 import com.viscera.client.ui.render.GameArt;
+import com.viscera.client.ui.render.EffectLayer;
 import com.viscera.client.ui.render.SpriteRenderer;
 import com.viscera.client.ui.render.SpriteRenderer.Actor;
 import com.viscera.client.ui.render.SpriteRenderer.Step;
@@ -112,6 +113,11 @@ public final class GamePlayScreen implements Screen {
     private double playerHitAt = Double.NEGATIVE_INFINITY;
     private double crawlerHitAt = Double.NEGATIVE_INFINITY;
     private final List<SpriteRenderer.Flourish> flourishes = new ArrayList<>();
+    private final List<EffectLayer.Burst> bursts = new ArrayList<>();
+    private final List<EffectLayer.Popup> popups = new ArrayList<>();
+    private double shakeAt = Double.NEGATIVE_INFINITY;
+    private double shakeSeconds;
+    private double shakePixels;
 
     /** Builds a new guest run screen.
      * @param screens navigation manager
@@ -306,6 +312,10 @@ public final class GamePlayScreen implements Screen {
                 renderer.setHighContrast(settings.highContrast());
                 GraphicsContext gc = canvas.getGraphicsContext2D();
                 gc.save();
+                if (!settings.reducedMotion()) {
+                    double[] offset = shakeOffset(clock - shakeAt, shakeSeconds, shakePixels);
+                    gc.translate(offset[0], offset[1]);
+                }
                 gc.scale(ZOOM, ZOOM); // the map is drawn at 64 px a tile
                 renderer.render(gc, clock, settings.reducedMotion(), camera);
                 gc.restore();
@@ -388,8 +398,30 @@ public final class GamePlayScreen implements Screen {
             crawlerHitAt = clock;
         }
         flourishes.removeIf(f -> f.over(clock));
+        bursts.removeIf(b -> EffectLayer.over(b.started(), clock));
+        popups.removeIf(p -> EffectLayer.over(p.started(), clock));
         for (RunView.Effect e : outcome.effects()) {
             flourishes.add(new SpriteRenderer.Flourish(e.art(), e.strip(), e.x(), e.y(), clock));
+            String burst = burstFor(e);
+            if (burst != null) {
+                bursts.add(new EffectLayer.Burst(burst, e.x(), e.y(), clock));
+            }
+            boolean hostDied = e.strip().equals("death") && switch (e.art()) {
+                case GUARD, BAT, SCOUT, MEDIC -> true;
+                default -> false;
+            };
+            if (hostDied) {
+                shake(0.30, 7); // the player's own host went down
+            }
+        }
+        for (RunView.LifeChange c : outcome.lifeChanges()) {
+            popups.add(new EffectLayer.Popup(c.amount(), c.player(), c.x(), c.y(), clock));
+        }
+        if (outcome.lieCaught()) {
+            bursts.add(new EffectLayer.Burst("lie_caught", run.playerX(), run.playerY(), clock));
+            shake(0.20, 6);
+        } else if (outcome.playerHit()) {
+            shake(0.15, 4);
         }
         refreshView(outcome);
         if (outcome.lieCaught()) {
@@ -508,6 +540,7 @@ public final class GamePlayScreen implements Screen {
         heading.setText("Floor " + run.floorNumber() + "   ·   Section " + (run.sectionIndex() + 1) + " / 4");
         renderer.setActors(actors(outcome != null && outcome.turnTaken()));
         renderer.setFlourishes(flourishes);
+        renderer.setEffects(bursts, popups);
         recentre(false);
         hud.update(new GameHud.Snapshot(run.hostName(), run.life(), run.maxLife(), run.hostless(), run.trust(),
                 run.turn(), run.par(), run.recalls(), run.lies(), run.liesToEject(), run.ejectUnlocked(),
@@ -530,6 +563,56 @@ public final class GamePlayScreen implements Screen {
             list.add(new Actor(a.art(), a.x(), a.y(), targets, hitAt, step, a.vacant(), next));
         }
         return list;
+    }
+
+    /** The effects-pack burst that goes with an animation, or null.
+     * @param e the animation
+     * @return the burst's effect name
+     */
+    static String burstFor(RunView.Effect e) {
+        return switch (e.strip()) {
+            // a host's fall plays on its own (with a shake); a burst would hide it
+            case "death" -> switch (e.art()) {
+                case BOMBER -> "bomber_explosion";
+                case CRAWLER, SENTRY, HUNTER, WARDEN -> "damage";
+                default -> null;
+            };
+            case "possess" -> "possession";
+            case "ability" -> switch (e.art()) {
+                case GUARD -> "brace";
+                case BAT -> "echo_pulse";
+                case SCOUT -> "flare";
+                case MEDIC -> "mend";
+                default -> null;
+            };
+            default -> null;
+        };
+    }
+
+    private void shake(double seconds, double pixels) {
+        // a stronger shake already running wins
+        double left = shakeSeconds - (clock - shakeAt);
+        if (left > 0 && shakePixels * left / shakeSeconds >= pixels) {
+            return;
+        }
+        shakeAt = clock;
+        shakeSeconds = seconds;
+        shakePixels = pixels;
+    }
+
+    /** How far the view is pushed by a shake: a quick wobble that dies away to nothing.
+     * @param elapsed seconds since the shake began
+     * @param seconds how long it lasts
+     * @param pixels how far it pushes at first
+     * @return {x, y} in screen pixels; {0, 0} outside the shake
+     */
+    static double[] shakeOffset(double elapsed, double seconds, double pixels) {
+        if (!(elapsed >= 0 && elapsed < seconds) || pixels <= 0) {
+            return new double[]{0, 0};
+        }
+        double fall = 1 - elapsed / seconds;
+        double size = pixels * fall * fall;
+        return new double[]{size * Math.sin(elapsed * 97), size * Math.cos(elapsed * 71)};
     }
 
     private void recentre(boolean instant) {

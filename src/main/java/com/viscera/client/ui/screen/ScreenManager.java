@@ -118,13 +118,30 @@ public class ScreenManager {
         return Optional.ofNullable(current);
     }
 
+    /** How long a new screen takes to fade in. */
+    static final javafx.util.Duration FADE_IN = javafx.util.Duration.millis(220);
+
     private void switchTo(Screen screen) {
         Objects.requireNonNull(screen, "screen");
         if (current != null) {
             current.onHide();
         }
         current = screen;
-        rootSink.accept(screen.root());
+        Parent root = screen.root();
+        if (root == null) {
+            rootSink.accept(null);
+        } else if (javafx.application.Platform.isFxApplicationThread()
+                && !com.viscera.client.ui.state.ClientSettings.shared().reducedMotion()) {
+            // the new screen fades in rather than snapping on; reduced motion shows it at once
+            root.setOpacity(0);
+            javafx.animation.FadeTransition fade = new javafx.animation.FadeTransition(FADE_IN, root);
+            fade.setToValue(1);
+            fade.play();
+            rootSink.accept(root);
+        } else {
+            root.setOpacity(1);
+            rootSink.accept(root);
+        }
         titleSink.accept(screen.title());
         screen.onShow();
     }
