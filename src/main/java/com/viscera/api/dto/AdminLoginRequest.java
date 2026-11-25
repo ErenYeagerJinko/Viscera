@@ -11,7 +11,9 @@ public class AdminLoginRequest implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** The player's name. */
     private String username;
+    /** The password. */
     private String password;
 
     /**

@@ -99,6 +99,23 @@ public final class FloorBenchmark {
                     int turn = (int) (seconds / TURN_SECONDS);
                     if (turn != previousTurn) {
                         renderer.setActors(actorsForTurn(turn));
+                        // the worst case: every pair has a kill, two numbers and a death playing at once
+                        double time = turn * TURN_SECONDS;
+                        var bursts = new ArrayList<EffectLayer.Burst>();
+                        var popups = new ArrayList<EffectLayer.Popup>();
+                        var flourishes = new ArrayList<SpriteRenderer.Flourish>();
+                        for (var actor : actorsForTurn(turn)) {
+                            if (actor.art() == GameArt.CRAWLER) {
+                                bursts.add(new EffectLayer.Burst("damage", actor.x(), actor.y(), time));
+                                popups.add(new EffectLayer.Popup(-6, false, actor.x(), actor.y(), time));
+                                flourishes.add(new SpriteRenderer.Flourish(GameArt.CRAWLER, "death", actor.x() + 1,
+                                        actor.y(), time));
+                            } else {
+                                popups.add(new EffectLayer.Popup(-3, true, actor.x(), actor.y(), time));
+                            }
+                        }
+                        renderer.setEffects(bursts, popups);
+                        renderer.setFlourishes(flourishes);
                         previousTurn = turn;
                     }
                     var gc = canvas.getGraphicsContext2D();
@@ -127,7 +144,7 @@ public final class FloorBenchmark {
         }
     }
 
-    // Pairs advance one tile together; the Guard takes a hit on each mock turn.
+    // Pairs advance one tile together; the Guard takes a hit and announces its next step on each mock turn.
     private static List<SpriteRenderer.Actor> actorsForTurn(int turn) {
         var actors = new ArrayList<SpriteRenderer.Actor>();
         int offset = turn % 2;
@@ -136,7 +153,8 @@ public final class FloorBenchmark {
             int y = row + offset;
             for (int x = 4; x < COLS - 1; x += 8) {
                 actors.add(new SpriteRenderer.Actor(GameArt.GUARD, x, y, List.of(), time,
-                        new SpriteRenderer.Step(x, row + 1 - offset, time)));
+                        new SpriteRenderer.Step(x, row + 1 - offset, time), false,
+                        new SpriteRenderer.Target(x - 1, y)));
                 actors.add(new SpriteRenderer.Actor(GameArt.CRAWLER, x + 1, y,
                         List.of(new SpriteRenderer.Target(x, y)), Double.NEGATIVE_INFINITY,
                         new SpriteRenderer.Step(x + 1, row + 1 - offset, time)));

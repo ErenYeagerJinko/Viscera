@@ -11,6 +11,7 @@ public class ApiException extends RuntimeException {
     /** Status used when no HTTP response was received at all. */
     public static final int NO_RESPONSE = 0;
 
+    /** The HTTP status of the failed request, or {@link #NO_RESPONSE}. */
     private final int statusCode;
 
     /**

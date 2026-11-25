@@ -12,6 +12,7 @@ public class CreateProfileRequest implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** The player's name. */
     private String username;
 
     /**
