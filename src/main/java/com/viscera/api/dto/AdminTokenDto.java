@@ -12,7 +12,9 @@ public class AdminTokenDto implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** The admin token. */
     private String token;
+    /** When the token expires, in milliseconds since the epoch. */
     private long expiresAt;
 
     /**

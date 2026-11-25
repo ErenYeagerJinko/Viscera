@@ -15,30 +15,64 @@ public class RunResponse implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** The run's id. */
     private String runId;
+    /** The floor number, starting at 1. */
     private int floorNumber = 1;
+    /** The current section, 0 to 3. */
     private int sectionIndex = 0;
+    /** Seconds the true map is shown for; 0 for the normal belief view. */
     private float previewTimeLeft = 0.0f;
+    /** The host's trust, 0 to 100. */
     private int trustScore = 100;
+    /** Turns taken in this run. */
     private int turnCount = 0;
 
+    /** The floor as the host believes it. */
     private FloorDto floor;
+    /** The characters the parasite can see. */
     private List<EntityDto> visibleEntities;
+    /** The run's message log. */
     private List<String> eventLog;
 
+    /** Whether the floor has just been completed. */
     private boolean isFloorComplete = false;
+    /** Whether the run has ended. */
     private boolean isGameOver = false;
+    /** Par for this floor, 0 when unknown. */
     private int parTurns = 0;            // 0 when unknown
+    /** Recalls left on this floor, -1 when unknown. */
     private int recallsRemaining = -1;   // -1 when unknown
+    /** Lies caught on this floor. */
     private int liesCaught = 0;          // lies caught on this floor
+    /** The id of the host the parasite is in, or null while hostless. */
     private String possessedHostId;
+    /** The run's seed. */
     private long seed;                   // the run's seed, for the summary and relic offers      // entity id of the host the parasite is in; null while hostless
 
+    /**
+     * Creates an empty RunResponse, for JSON.
+     */
     public RunResponse() {
         this.visibleEntities = new ArrayList<>();
         this.eventLog = new ArrayList<>();
     }
 
+    /**
+     * Creates a RunResponse.
+     *
+     * @param runId the run's id
+     * @param floorNumber the floor number, starting at 1
+     * @param sectionIndex the current section, 0 to 3
+     * @param previewTimeLeft seconds the true map is shown for; 0 for the normal belief view
+     * @param trustScore the host's trust, 0 to 100
+     * @param turnCount turns taken in this run
+     * @param floor the floor as the host believes it
+     * @param visibleEntities the characters the parasite can see
+     * @param eventLog the run's message log
+     * @param isFloorComplete whether the floor has just been completed
+     * @param isGameOver whether the run has ended
+     */
     public RunResponse(String runId, int floorNumber, int sectionIndex, float previewTimeLeft,
                        int trustScore, int turnCount, FloorDto floor,
                        List<EntityDto> visibleEntities, List<String> eventLog,
@@ -56,90 +90,200 @@ public class RunResponse implements Serializable {
         this.isGameOver = isGameOver;
     }
 
+    /**
+     * The run's id.
+     *
+     * @return the run's id
+     */
     public String getRunId() {
         return runId;
     }
 
+    /**
+     * Sets the run's id.
+     *
+     * @param runId the run's id
+     */
     public void setRunId(String runId) {
         this.runId = runId;
     }
 
+    /**
+     * The floor number, starting at 1.
+     *
+     * @return the floor number, starting at 1
+     */
     public int getFloorNumber() {
         return floorNumber;
     }
 
+    /**
+     * Sets the floor number, starting at 1.
+     *
+     * @param floorNumber the floor number, starting at 1
+     */
     public void setFloorNumber(int floorNumber) {
         this.floorNumber = floorNumber;
     }
 
+    /**
+     * The current section, 0 to 3.
+     *
+     * @return the current section, 0 to 3
+     */
     public int getSectionIndex() {
         return sectionIndex;
     }
 
+    /**
+     * Sets the current section, 0 to 3.
+     *
+     * @param sectionIndex the current section, 0 to 3
+     */
     public void setSectionIndex(int sectionIndex) {
         this.sectionIndex = sectionIndex;
     }
 
+    /**
+     * Seconds the true map is shown for; 0 for the normal belief view.
+     *
+     * @return seconds the true map is shown for; 0 for the normal belief view
+     */
     public float getPreviewTimeLeft() {
         return previewTimeLeft;
     }
 
+    /**
+     * Sets seconds the true map is shown for; 0 for the normal belief view.
+     *
+     * @param previewTimeLeft seconds the true map is shown for; 0 for the normal belief view
+     */
     public void setPreviewTimeLeft(float previewTimeLeft) {
         this.previewTimeLeft = previewTimeLeft;
     }
 
+    /**
+     * The host's trust, 0 to 100.
+     *
+     * @return the host's trust, 0 to 100
+     */
     public int getTrustScore() {
         return trustScore;
     }
 
+    /**
+     * Sets the host's trust, 0 to 100.
+     *
+     * @param trustScore the host's trust, 0 to 100
+     */
     public void setTrustScore(int trustScore) {
         this.trustScore = trustScore;
     }
 
+    /**
+     * Turns taken in this run.
+     *
+     * @return turns taken in this run
+     */
     public int getTurnCount() {
         return turnCount;
     }
 
+    /**
+     * Sets turns taken in this run.
+     *
+     * @param turnCount turns taken in this run
+     */
     public void setTurnCount(int turnCount) {
         this.turnCount = turnCount;
     }
 
+    /**
+     * The floor as the host believes it.
+     *
+     * @return the floor as the host believes it
+     */
     public FloorDto getFloor() {
         return floor;
     }
 
+    /**
+     * Sets the floor as the host believes it.
+     *
+     * @param floor the floor as the host believes it
+     */
     public void setFloor(FloorDto floor) {
         this.floor = floor;
     }
 
+    /**
+     * The characters the parasite can see.
+     *
+     * @return the characters the parasite can see
+     */
     public List<EntityDto> getVisibleEntities() {
         return visibleEntities;
     }
 
+    /**
+     * Sets the characters the parasite can see.
+     *
+     * @param visibleEntities the characters the parasite can see
+     */
     public void setVisibleEntities(List<EntityDto> visibleEntities) {
         this.visibleEntities = (visibleEntities != null) ? new ArrayList<>(visibleEntities) : new ArrayList<>();
     }
 
+    /**
+     * The run's message log.
+     *
+     * @return the run's message log
+     */
     public List<String> getEventLog() {
         return eventLog;
     }
 
+    /**
+     * Sets the run's message log.
+     *
+     * @param eventLog the run's message log
+     */
     public void setEventLog(List<String> eventLog) {
         this.eventLog = (eventLog != null) ? new ArrayList<>(eventLog) : new ArrayList<>();
     }
 
+    /**
+     * Whether the floor has just been completed.
+     *
+     * @return whether the floor has just been completed
+     */
     public boolean isFloorComplete() {
         return isFloorComplete;
     }
 
+    /**
+     * Sets whether the floor has just been completed.
+     *
+     * @param floorComplete whether the floor has just been completed
+     */
     public void setFloorComplete(boolean floorComplete) {
         isFloorComplete = floorComplete;
     }
 
+    /**
+     * Whether the run has ended.
+     *
+     * @return whether the run has ended
+     */
     public boolean isGameOver() {
         return isGameOver;
     }
 
+    /**
+     * Sets whether the run has ended.
+     *
+     * @param gameOver whether the run has ended
+     */
     public void setGameOver(boolean gameOver) {
         isGameOver = gameOver;
     }

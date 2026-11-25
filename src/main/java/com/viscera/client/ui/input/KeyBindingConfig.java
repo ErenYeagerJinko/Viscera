@@ -32,6 +32,7 @@ public class KeyBindingConfig implements Serializable {
 
     private static final String SEPARATOR = ",";
 
+    /** The keys bound to each action, primary first. */
     private final EnumMap<GameAction, List<KeyCode>> bindings = new EnumMap<>(GameAction.class);
 
     /**

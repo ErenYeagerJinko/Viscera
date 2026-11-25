@@ -13,14 +13,29 @@ public class CreateRunRequest implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** The run's seed. */
     private long seed;
+    /** The profile's id. */
     private String playerId;
+    /** The host to start in, for example GUARD. */
     private String selectedHostType = "GUARD";
+    /** Whether this is a guest run, which is not saved. */
     private boolean isGuest = false;
 
+    /**
+     * Creates an empty CreateRunRequest, for JSON.
+     */
     public CreateRunRequest() {
     }
 
+    /**
+     * Creates a CreateRunRequest.
+     *
+     * @param seed the run's seed
+     * @param playerId the profile's id
+     * @param selectedHostType the host to start in, for example GUARD
+     * @param isGuest whether this is a guest run, which is not saved
+     */
     public CreateRunRequest(long seed, String playerId, String selectedHostType, boolean isGuest) {
         this.seed = seed;
         this.playerId = playerId;
@@ -29,35 +44,75 @@ public class CreateRunRequest implements Serializable {
         this.isGuest = isGuest;
     }
 
+    /**
+     * The run's seed.
+     *
+     * @return the run's seed
+     */
     public long getSeed() {
         return seed;
     }
 
+    /**
+     * Sets the run's seed.
+     *
+     * @param seed the run's seed
+     */
     public void setSeed(long seed) {
         this.seed = seed;
     }
 
+    /**
+     * The profile's id.
+     *
+     * @return the profile's id
+     */
     public String getPlayerId() {
         return playerId;
     }
 
+    /**
+     * Sets the profile's id.
+     *
+     * @param playerId the profile's id
+     */
     public void setPlayerId(String playerId) {
         this.playerId = playerId;
     }
 
+    /**
+     * The host to start in, for example GUARD.
+     *
+     * @return the host to start in, for example GUARD
+     */
     public String getSelectedHostType() {
         return selectedHostType;
     }
 
+    /**
+     * Sets the host to start in, for example GUARD.
+     *
+     * @param selectedHostType the host to start in, for example GUARD
+     */
     public void setSelectedHostType(String selectedHostType) {
         this.selectedHostType = (selectedHostType != null && !selectedHostType.trim().isEmpty())
                 ? selectedHostType.trim().toUpperCase() : "GUARD";
     }
 
+    /**
+     * Whether this is a guest run, which is not saved.
+     *
+     * @return whether this is a guest run, which is not saved
+     */
     public boolean isGuest() {
         return isGuest;
     }
 
+    /**
+     * Sets whether this is a guest run, which is not saved.
+     *
+     * @param guest whether this is a guest run, which is not saved
+     */
     public void setGuest(boolean guest) {
         isGuest = guest;
     }

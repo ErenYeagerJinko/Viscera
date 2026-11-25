@@ -12,8 +12,11 @@ public class ErrorResponse implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** The HTTP status code. */
     private int statusCode;
+    /** A message that is safe to show the player. */
     private String message;
+    /** When it happened, in milliseconds since the epoch. */
     private long timestamp;
 
     /**

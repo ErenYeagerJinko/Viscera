@@ -15,40 +15,83 @@ public class FloorDto implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** Width in tiles. */
     private int width;
+    /** Height in tiles. */
     private int height;
+    /** The tiles. */
     private List<TileDto> tiles;
 
+    /**
+     * Creates an empty FloorDto, for JSON.
+     */
     public FloorDto() {
         this.tiles = new ArrayList<>();
     }
 
+    /**
+     * Creates a FloorDto.
+     *
+     * @param width width in tiles
+     * @param height height in tiles
+     * @param tiles the tiles
+     */
     public FloorDto(int width, int height, List<TileDto> tiles) {
         this.width = width;
         this.height = height;
         this.tiles = (tiles != null) ? new ArrayList<>(tiles) : new ArrayList<>();
     }
 
+    /**
+     * Width in tiles.
+     *
+     * @return width in tiles
+     */
     public int getWidth() {
         return width;
     }
 
+    /**
+     * Sets width in tiles.
+     *
+     * @param width width in tiles
+     */
     public void setWidth(int width) {
         this.width = width;
     }
 
+    /**
+     * Height in tiles.
+     *
+     * @return height in tiles
+     */
     public int getHeight() {
         return height;
     }
 
+    /**
+     * Sets height in tiles.
+     *
+     * @param height height in tiles
+     */
     public void setHeight(int height) {
         this.height = height;
     }
 
+    /**
+     * The tiles.
+     *
+     * @return the tiles
+     */
     public List<TileDto> getTiles() {
         return tiles;
     }
 
+    /**
+     * Sets the tiles.
+     *
+     * @param tiles the tiles
+     */
     public void setTiles(List<TileDto> tiles) {
         this.tiles = (tiles != null) ? new ArrayList<>(tiles) : new ArrayList<>();
     }
