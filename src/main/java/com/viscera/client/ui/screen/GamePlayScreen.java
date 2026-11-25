@@ -22,6 +22,7 @@ import com.viscera.client.ui.input.KeyBindingConfig;
 import com.viscera.client.ui.input.PlayerIntent;
 import com.viscera.client.ui.render.Camera2D;
 import com.viscera.client.ui.render.GameArt;
+import com.viscera.client.ui.render.SpriteRenderer;
 import com.viscera.client.ui.render.SpriteRenderer.Actor;
 import com.viscera.client.ui.render.SpriteRenderer.Step;
 import com.viscera.client.ui.render.SpriteRenderer.Target;
@@ -110,6 +111,7 @@ public final class GamePlayScreen implements Screen {
     private double clock;
     private double playerHitAt = Double.NEGATIVE_INFINITY;
     private double crawlerHitAt = Double.NEGATIVE_INFINITY;
+    private final List<SpriteRenderer.Flourish> flourishes = new ArrayList<>();
 
     /** Builds a new guest run screen.
      * @param screens navigation manager
@@ -385,6 +387,10 @@ public final class GamePlayScreen implements Screen {
         if (outcome.crawlerHit()) {
             crawlerHitAt = clock;
         }
+        flourishes.removeIf(f -> f.over(clock));
+        for (RunView.Effect e : outcome.effects()) {
+            flourishes.add(new SpriteRenderer.Flourish(e.art(), e.strip(), e.x(), e.y(), clock));
+        }
         refreshView(outcome);
         if (outcome.lieCaught()) {
             overlay.showLieCaught(run.hostless() ? run.liesToEject() : run.lies(),
@@ -501,6 +507,7 @@ public final class GamePlayScreen implements Screen {
         renderer.setFocus(run.playerX(), run.playerY());
         heading.setText("Floor " + run.floorNumber() + "   ·   Section " + (run.sectionIndex() + 1) + " / 4");
         renderer.setActors(actors(outcome != null && outcome.turnTaken()));
+        renderer.setFlourishes(flourishes);
         recentre(false);
         hud.update(new GameHud.Snapshot(run.hostName(), run.life(), run.maxLife(), run.hostless(), run.trust(),
                 run.turn(), run.par(), run.recalls(), run.lies(), run.liesToEject(), run.ejectUnlocked(),

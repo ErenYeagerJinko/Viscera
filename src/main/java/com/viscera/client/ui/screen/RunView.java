@@ -26,9 +26,31 @@ interface RunView {
      * @param playerHit      true when the player took damage (flash)
      * @param crawlerHit     true when an enemy took damage (flash)
      * @param recall         true when a recall started (show the true map)
+     * @param effects        one-off animations to play: deaths, abilities, possessions, ejections
      */
     record Outcome(List<String> messages, boolean turnTaken, boolean terrainChanged, boolean lieCaught,
-                   boolean playerHit, boolean crawlerHit, boolean recall) {
+                   boolean playerHit, boolean crawlerHit, boolean recall, List<Effect> effects) {
+        /** An outcome with no one-off animations. */
+        Outcome(List<String> messages, boolean turnTaken, boolean terrainChanged, boolean lieCaught,
+                boolean playerHit, boolean crawlerHit, boolean recall) {
+            this(messages, turnTaken, terrainChanged, lieCaught, playerHit, crawlerHit, recall, List.of());
+        }
+
+        /** Copies the effects. */
+        public Outcome {
+            effects = List.copyOf(effects);
+        }
+    }
+
+    /**
+     * Something that happened this turn and gets its own animation where it happened.
+     *
+     * @param art   the character whose strip plays
+     * @param strip {@code death}, {@code ability}, {@code possess} or {@code eject}
+     * @param x     column
+     * @param y     row
+     */
+    record Effect(GameArt art, String strip, int x, int y) {
     }
 
     /**

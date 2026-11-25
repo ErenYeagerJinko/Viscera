@@ -36,6 +36,13 @@ final class CharacterFrames {
     /** How long the walk cycle plays after a step starts; longer than the slide so it reads. */
     static final double MOVE_SECONDS = 0.40;
 
+    /** Speed of the one-off strips: a death, an ability, a possession or an ejection. */
+    static final double ONE_SHOT_FPS = 14;
+    /** How long a fallen body takes to fade once its death strip has played. */
+    static final double DEATH_FADE = 0.35;
+    /** How long reduced motion shows the fallen pose, with no animation, before it goes. */
+    static final double STILL_DEATH = 0.8;
+
     private static final int MAX_FRAMES = 32;
     private static final Map<String, Image[]> FRAMES = new HashMap<>();
     private static final Map<GameArt, Rectangle2D> ANCHORS = new HashMap<>();
@@ -91,12 +98,7 @@ final class CharacterFrames {
      * @return a path like {@code hosts/guard/move}, or null
      */
     static String folder(GameArt art, Action action, int dx, int dy) {
-        String root = switch (art) {
-            case PARASITE -> "parasite";
-            case GUARD, BAT, SCOUT, MEDIC -> "hosts/" + art.name().toLowerCase();
-            case CRAWLER, SENTRY, BOMBER, HUNTER, WARDEN -> "enemies/" + art.name().toLowerCase();
-            default -> null;
-        };
+        String root = root(art);
         if (root == null) {
             return null;
         }
@@ -114,6 +116,58 @@ final class CharacterFrames {
             };
         };
         return name == null ? null : root + "/" + name;
+    }
+
+    private static String root(GameArt art) {
+        return switch (art) {
+            case PARASITE -> "parasite";
+            case GUARD, BAT, SCOUT, MEDIC -> "hosts/" + art.name().toLowerCase();
+            case CRAWLER, SENTRY, BOMBER, HUNTER, WARDEN -> "enemies/" + art.name().toLowerCase();
+            default -> null;
+        };
+    }
+
+    /** The frames of a one-off strip, such as {@code death} or {@code ability}; empty when the
+     * character has none. Call on the JavaFX thread.
+     * @param art the character
+     * @param strip the strip's folder name
+     * @return the frames in order
+     */
+    static Image[] strip(GameArt art, String strip) {
+        String root = root(art);
+        return root == null ? new Image[0] : frames(root + "/" + strip);
+    }
+
+    /** Which frame of a one-off strip to show: it plays once and then holds its last frame.
+     * @param count number of frames
+     * @param elapsed seconds since it started
+     * @return a frame index in {@code [0, count)}
+     */
+    static int oneShotIndex(int count, double elapsed) {
+        return (int) Math.clamp(Math.floor(elapsed * ONE_SHOT_FPS), 0, Math.max(0, count - 1));
+    }
+
+    /** How solid a one-off strip is drawn, or 0 once it is over (or before it starts).
+     * A death plays, then the body fades; under reduced motion the fallen pose just shows for a
+     * moment. Other strips play once and end; under reduced motion they are skipped.
+     * @param death true for a death strip
+     * @param count number of frames
+     * @param elapsed seconds since it started
+     * @param reducedMotion whether motion is reduced
+     * @return opacity in {@code [0, 1]}
+     */
+    static double oneShotOpacity(boolean death, int count, double elapsed, boolean reducedMotion) {
+        if (count == 0 || elapsed < 0) {
+            return 0;
+        }
+        if (reducedMotion) {
+            return death && elapsed < STILL_DEATH ? 1 : 0;
+        }
+        double playing = count / ONE_SHOT_FPS;
+        if (elapsed < playing) {
+            return 1;
+        }
+        return death && elapsed < playing + DEATH_FADE ? 1 - (elapsed - playing) / DEATH_FADE : 0;
     }
 
     /** The current frame for an actor, falling back to its idle loop and then its single still.

@@ -10,6 +10,13 @@ public interface CanvasRenderer {
      */
     void setActors(List<SpriteRenderer.Actor> actors);
 
+    /** Updates the one-off animations playing on the map (deaths, abilities, possessions).
+     * Renderers without them ignore it.
+     * @param flourishes the animations, each with its start time
+     */
+    default void setFlourishes(List<SpriteRenderer.Flourish> flourishes) {
+    }
+
     /** Paints the viewport.
      * @param gc destination canvas
      * @param seconds elapsed animation time

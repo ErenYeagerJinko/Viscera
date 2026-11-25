@@ -46,6 +46,7 @@ final class ServerRun implements RunView {
     private final ApiClient api;
     private RunResponse current;
     private RunResponse previous;
+    private String lastCommand;
     private int logSeen;
     private int lies;
     private int floorLies;
@@ -110,6 +111,7 @@ final class ServerRun implements RunView {
     public CompletableFuture<Outcome> play(PlayerIntent intent) {
         CommandRequest cmd = new CommandRequest();
         String type = intent.commandType();
+        lastCommand = type;
         cmd.setCommandType("SKIP".equals(type) ? "WAIT" : type);
         if (intent.direction() != null) {
             cmd.setDirection(intent.direction());
@@ -128,6 +130,7 @@ final class ServerRun implements RunView {
 
     @Override
     public CompletableFuture<Outcome> refresh() {
+        lastCommand = null;
         return api.getState(current.getRunId()).thenApply(this::accept);
     }
 
@@ -163,7 +166,84 @@ final class ServerRun implements RunView {
         rememberHost();
         // the server sends the true map with previewTimeLeft > 0 for a section preview or a recall
         boolean trueMap = next.getPreviewTimeLeft() > 0;
-        return new Outcome(fresh, turnTaken, terrainChanged || trueMap, lieCaught, playerHit, enemyHit, trueMap);
+        List<Effect> effects = effects(previous, next, lastCommand, turnTaken, fresh);
+        return new Outcome(fresh, turnTaken, terrainChanged || trueMap, lieCaught, playerHit, enemyHit, trueMap,
+                effects);
+    }
+
+    /**
+     * Works out this turn's one-off animations by comparing two views, since the server reports
+     * events only as log text.
+     * <ul>
+     *   <li>an enemy that is gone and was in reach, or that the log says was defeated, died</li>
+     *   <li>a host the parasite was in that is gone died</li>
+     *   <li>a new {@code possessedHostId} is a possession</li>
+     *   <li>leaving a host that is still standing is an ejection</li>
+     *   <li>an ability command that took a turn played the host's ability</li>
+     * </ul>
+     *
+     * @param previous   the view before
+     * @param next       the view after
+     * @param command    the command sent, or null for a plain refresh
+     * @param turnTaken  whether the command used a turn
+     * @param freshLog   the log lines this turn added
+     * @return the animations, in the order they should start
+     */
+    static List<Effect> effects(RunResponse previous, RunResponse next, String command, boolean turnTaken,
+                                List<String> freshLog) {
+        List<Effect> list = new ArrayList<>();
+        if (previous == null || next == null || previous.getFloorNumber() != next.getFloorNumber()) {
+            return list; // a new floor: everything is new, nothing died
+        }
+        Map<String, EntityDto> now = new HashMap<>();
+        for (EntityDto e : next.getVisibleEntities()) {
+            now.put(e.getId(), e);
+        }
+        EntityDto before = playerEntity(previous);
+        EntityDto after = playerEntity(next);
+        boolean defeated = freshLog.stream().anyMatch(l -> l.toLowerCase(Locale.ROOT).contains("defeated"));
+        for (EntityDto e : previous.getVisibleEntities()) {
+            if (!isEnemy(e) || now.containsKey(e.getId()) || art(e) == null) {
+                continue;
+            }
+            boolean inReach = near(e, before, 1) || near(e, after, 1);
+            if (inReach || defeated && (near(e, before, 6) || near(e, after, 6))) {
+                list.add(new Effect(art(e), "death", e.getX(), e.getY()));
+            }
+        }
+        String wasIn = previous.getPossessedHostId();
+        String isIn = next.getPossessedHostId();
+        if (wasIn != null && !wasIn.equals(isIn)) {
+            EntityDto oldHost = previous.getVisibleEntities().stream()
+                    .filter(e -> e.getId().equals(wasIn)).findFirst().orElse(null);
+            if (oldHost != null && art(oldHost) != null) {
+                if (!now.containsKey(wasIn)) {
+                    list.add(new Effect(art(oldHost), "death", oldHost.getX(), oldHost.getY()));
+                } else if (isIn == null && after != null) {
+                    list.add(new Effect(GameArt.PARASITE, "eject", after.getX(), after.getY()));
+                }
+            }
+        }
+        if (isIn != null && !isIn.equals(wasIn)) {
+            EntityDto host = now.get(isIn);
+            if (host != null) {
+                list.add(new Effect(GameArt.PARASITE, "possess", host.getX(), host.getY()));
+            }
+        }
+        if ("ABILITY".equals(command) && turnTaken && after != null && isIn != null && isIn.equals(wasIn)
+                && art(after) != null && art(after) != GameArt.PARASITE) {
+            list.add(new Effect(art(after), "ability", after.getX(), after.getY()));
+        }
+        return list;
+    }
+
+    private static boolean near(EntityDto e, EntityDto eye, int reach) {
+        if (eye == null) {
+            return false;
+        }
+        int dx = e.getX() - eye.getX();
+        int dy = e.getY() - eye.getY();
+        return reach == 1 ? Math.abs(dx) + Math.abs(dy) <= 1 : dx * dx + dy * dy <= reach * reach + reach;
     }
 
     // -------------------------------------------------------------- map
