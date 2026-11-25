@@ -79,9 +79,25 @@ public final class RunRecords {
      * @param floors    cleared floors in order
      * @param hostsUsed hosts possessed during the run, in order
      * @param victory   true when the run was won
+     * @param cause     what ended the run, or null when it was won or left
+     * @param tip       one thing to try next time, or null
      */
     public record RunSummary(long seed, String label, List<FloorResult> floors, List<String> hostsUsed,
-                             boolean victory) {
+                             boolean victory, String cause, String tip) {
+
+        /**
+         * A summary without a cause of death, for a won or abandoned run.
+         *
+         * @param seed      run seed
+         * @param label     who played
+         * @param floors    cleared floors
+         * @param hostsUsed hosts possessed
+         * @param victory   whether the run was won
+         */
+        public RunSummary(long seed, String label, List<FloorResult> floors, List<String> hostsUsed,
+                          boolean victory) {
+            this(seed, label, floors, hostsUsed, victory, null, null);
+        }
 
         /**
          * Copies the lists so the record stays immutable.
@@ -91,6 +107,8 @@ public final class RunRecords {
          * @param floors    cleared floors
          * @param hostsUsed hosts possessed
          * @param victory   whether the run was won
+         * @param cause     what ended the run, or null
+         * @param tip       one thing to try next time, or null
          */
         public RunSummary {
             floors = List.copyOf(floors);

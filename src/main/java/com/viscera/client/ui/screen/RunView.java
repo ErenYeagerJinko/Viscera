@@ -162,6 +162,15 @@ interface RunView {
         return List.of();
     }
 
+    /**
+     * How the run ended, once it is over, for the game-over screen.
+     *
+     * @return the ending; {@link LogText.Ending#OTHER} when not known
+     */
+    default LogText.Ending ending() {
+        return LogText.Ending.OTHER;
+    }
+
     /** Trust, 0 to 100. */
     int trust();
 

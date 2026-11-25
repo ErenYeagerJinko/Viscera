@@ -76,6 +76,22 @@ public final class RunSummaryScreen implements Screen {
             rows.add(row);
             floors.getChildren().add(row);
         }
+        if (summary.cause() != null) {
+            // a lost run says why, and what to try next time, before the numbers
+            Label what = new Label(summary.cause());
+            what.setStyle("-fx-font-size: 17px; -fx-font-weight: bold;");
+            what.setWrapText(true);
+            Label next = new Label("Next time: " + summary.tip());
+            next.getStyleClass().add(Theme.DIM_CLASS);
+            next.setWrapText(true);
+            Label small = new Label("WHAT HAPPENED");
+            small.getStyleClass().add(Theme.EYEBROW_CLASS);
+            small.setStyle("-fx-text-fill: " + Theme.DANGER + ";");
+            VBox card = new VBox(6, small, what, next);
+            card.getStyleClass().add(Theme.CARD_CLASS);
+            card.setStyle("-fx-border-color: #5A2A26;");
+            floors.getChildren().add(0, card);
+        }
         ScrollPane scroll = new ScrollPane(floors);
         scroll.setFitToWidth(true);
         VBox.setVgrow(scroll, Priority.ALWAYS);

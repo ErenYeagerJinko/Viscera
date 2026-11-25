@@ -169,8 +169,9 @@ final class ServerRun implements RunView {
         // the server sends the true map with previewTimeLeft > 0 for a section preview or a recall
         boolean trueMap = next.getPreviewTimeLeft() > 0;
         List<Effect> effects = effects(previous, next, lastCommand, turnTaken, fresh);
-        return new Outcome(fresh, turnTaken, terrainChanged || trueMap, lieCaught, playerHit, enemyHit, trueMap,
-                effects, lifeChanges(previous, next, effects, fresh));
+        // events are worked out from the server's own words; the log shows the player's version
+        return new Outcome(LogText.friendly(fresh), turnTaken, terrainChanged || trueMap, lieCaught, playerHit,
+                enemyHit, trueMap, effects, lifeChanges(previous, next, effects, fresh));
     }
 
     private static final java.util.regex.Pattern DAMAGE = java.util.regex.Pattern.compile("for (\\d+) damage");
@@ -308,7 +309,7 @@ final class ServerRun implements RunView {
 
     @Override
     public List<String> introMessages() {
-        return current.getEventLog() == null ? List.of() : List.copyOf(current.getEventLog());
+        return current.getEventLog() == null ? List.of() : LogText.friendly(current.getEventLog());
     }
 
     @Override
@@ -612,6 +613,11 @@ final class ServerRun implements RunView {
     @Override
     public List<int[]> rememberedHosts() {
         return hostsSeen.values().stream().map(int[]::clone).toList();
+    }
+
+    @Override
+    public LogText.Ending ending() {
+        return LogText.ending(current.getEventLog() == null ? List.of() : current.getEventLog());
     }
 
     static ServerRun ofResponse(RunResponse first) {
