@@ -57,6 +57,7 @@ final class ServerRun implements RunView {
         this.current = first;
         this.logSeen = first.getEventLog() == null ? 0 : first.getEventLog().size();
         rememberHost();
+        rememberEmptyHosts(first);
     }
 
     /**
@@ -164,6 +165,7 @@ final class ServerRun implements RunView {
             floorLies = 0;
         }
         rememberHost();
+        rememberEmptyHosts(next);
         // the server sends the true map with previewTimeLeft > 0 for a section preview or a recall
         boolean trueMap = next.getPreviewTimeLeft() > 0;
         List<Effect> effects = effects(previous, next, lastCommand, turnTaken, fresh);
@@ -565,6 +567,53 @@ final class ServerRun implements RunView {
     }
 
     /** Builds a run from a first response without a server, for tests. */
+    /** Empty hosts the player has seen on this floor, by id, at the tile they were last seen. */
+    private final Map<String, int[]> hostsSeen = new java.util.LinkedHashMap<>();
+    private int hostsFloor = -1;
+
+    /**
+     * Keeps track of the empty hosts the player has seen, so a hostless parasite knows where to
+     * head. Only what was in sight is remembered: a host is forgotten when it is taken, when the
+     * floor changes, or when its tile is in sight again and it isn't there.
+     */
+    private void rememberEmptyHosts(RunResponse view) {
+        if (view == null || view.getVisibleEntities() == null) {
+            return;
+        }
+        if (view.getFloorNumber() != hostsFloor) {
+            hostsSeen.clear();
+            hostsFloor = view.getFloorNumber();
+        }
+        EntityDto me = playerEntity(view);
+        java.util.Set<String> inSight = new java.util.HashSet<>();
+        for (EntityDto e : view.getVisibleEntities()) {
+            inSight.add(e.getId());
+            boolean empty = !isParasite(e) && !hostKey(e).isEmpty() && !e.getId().equals(view.getPossessedHostId())
+                    && (me == null || !e.getId().equals(me.getId()));
+            if (empty) {
+                hostsSeen.put(e.getId(), new int[]{e.getX(), e.getY()});
+            }
+        }
+        if (view.getPossessedHostId() != null) {
+            hostsSeen.remove(view.getPossessedHostId());
+        }
+        if (me != null) {
+            hostsSeen.entrySet().removeIf(h -> !inSight.contains(h.getKey())
+                    && near(h.getValue()[0], h.getValue()[1], me.getX(), me.getY()));
+        }
+    }
+
+    /** Within the parasite's sight radius (6 tiles, GDD). */
+    private static boolean near(int x, int y, int fromX, int fromY) {
+        int dx = x - fromX, dy = y - fromY;
+        return dx * dx + dy * dy <= 6 * 6 + 6;
+    }
+
+    @Override
+    public List<int[]> rememberedHosts() {
+        return hostsSeen.values().stream().map(int[]::clone).toList();
+    }
+
     static ServerRun ofResponse(RunResponse first) {
         return new ServerRun(null, first);
     }
