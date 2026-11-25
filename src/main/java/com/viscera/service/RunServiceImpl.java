@@ -503,29 +503,38 @@ public class RunServiceImpl implements RunService {
 
         Parasite parasite = session.getTurnEngine().getActiveParasite();
         Host activeHost = (parasite != null && !parasite.isHostless()) ? parasite.getCurrentHost() : null;
+        String hostType = (activeHost != null) ? activeHost.getName().toUpperCase() : session.getCurrentHostType();
+        if (hostType == null || hostType.isBlank()) {
+            hostType = "GUARD";
+        }
 
         GameBoard board = session.getTurnEngine().getBoard();
         board.clearEntities();
         board.setCurrentFloor(nextFloor);
 
         if (parasite != null) {
+            parasite.eject(); // Player always starts as parasite in every floor
             parasite.setPosition(nextStart);
-            board.addEntity(parasite);
-            if (activeHost != null) {
-                activeHost.setPosition(nextStart);
-                board.addEntity(activeHost);
-            }
+            parasite.resetHostlessTimer();
             parasite.nextFloor();
+            board.addEntity(parasite);
         }
+
+        // Place starting host adjacent to nextStart so player can jump into it on turn 1
+        Position nextHostPos = findAdjacentWalkableTile(nextFloor, nextStart);
+        if (nextHostPos == null) {
+            nextHostPos = new Position(nextStart.getX() + 1, nextStart.getY());
+        }
+        Host nextStartingHost = createHostEntity(hostType, "host_f" + nextFloorNumber + "_" + session.getRunId().substring(0, 8), nextHostPos);
+        board.addEntity(nextStartingHost);
 
         // Populate newly generated unpossessed hosts and enemies on the new floor
         session.getFloorGenerator().populateEntities(board);
 
         // Reconstruct belief map for the new floor
-        Host perceptionHost = (activeHost != null) ? activeHost : new GuardHost(nextStart);
         SeededRandom beliefRandom = new SeededRandom(session.getSeed() + nextFloorNumber);
         BeliefBuilder beliefBuilder = new BeliefBuilder(beliefRandom);
-        BeliefMap nextBeliefMap = beliefBuilder.constructBeliefMap(nextFloor, perceptionHost);
+        BeliefMap nextBeliefMap = beliefBuilder.constructBeliefMap(nextFloor, nextStartingHost);
         session.getTurnEngine().setBeliefMap(nextBeliefMap);
 
         session.getEventLog().add("Descended to Floor " + nextFloorNumber + ".");
@@ -606,9 +615,13 @@ public class RunServiceImpl implements RunService {
         boolean isFloorComplete = (turnResult != null && turnResult.isFloorCompleted()) || runState.isVictory();
         boolean isGameOver = (turnResult != null && turnResult.isGameOver()) || runState.isGameOver();
 
+        int responseFloorNumber = (turnResult != null && turnResult.isFloorCompleted() && !runState.isVictory())
+                ? Math.max(1, session.getFloorNumber() - 1)
+                : session.getFloorNumber();
+
         RunResponse response = new RunResponse(
                 session.getRunId(),
-                session.getFloorNumber(),
+                responseFloorNumber,
                 runState.getCurrentSectionIndex(),
                 preview,
                 runState.getTrustScore(),

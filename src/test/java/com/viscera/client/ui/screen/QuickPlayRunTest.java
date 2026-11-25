@@ -39,6 +39,13 @@ class QuickPlayRunTest {
     private static QuickPlayRun withoutCrawler() {
         QuickPlayRun run = new QuickPlayRun();
         run.removeCrawler();
+        run.possessHostForTest(QuickPlayRun.Host.GUARD);
+        return run;
+    }
+
+    private static QuickPlayRun withCrawler() {
+        QuickPlayRun run = new QuickPlayRun();
+        run.possessHostForTest(QuickPlayRun.Host.GUARD);
         return run;
     }
 
@@ -50,15 +57,23 @@ class QuickPlayRunTest {
     }
 
     @Test
-    void startsAsGuardWithFullTrust() {
+    void startsAsParasiteHostless() {
         QuickPlayRun run = new QuickPlayRun();
 
-        assertEquals("Guard", run.hostName());
-        assertEquals(30, run.life());
+        assertEquals("Parasite (hostless)", run.hostName());
+        assertTrue(run.hostless());
+        assertEquals(5, run.life());
         assertEquals(100, run.trust());
         assertEquals(0, run.turn());
         assertEquals(2, run.recalls());
         assertTrue(run.par() > 0);
+
+        // Possess Guard on adjacent tile (30 HP minus 1 turn drain = 29)
+        QuickPlayRun.Outcome outcome = run.apply(RIGHT);
+        assertTrue(outcome.turnTaken());
+        assertEquals("Guard", run.hostName());
+        assertFalse(run.hostless());
+        assertEquals(29, run.life());
     }
 
     @Test
@@ -181,19 +196,35 @@ class QuickPlayRunTest {
     }
 
     @Test
-    void cannotTakeTheMedicWhileStillPossessing() {
+    void walkingIntoMedicWhilePossessingTransformsIntoMedic() {
         QuickPlayRun run = withoutCrawler();
         run.place(QuickPlayFixture.MEDIC_X + 1, QuickPlayFixture.MEDIC_Y);
 
         QuickPlayRun.Outcome outcome = run.apply(LEFT);
 
-        assertFalse(outcome.turnTaken());
-        assertEquals("Guard", run.hostName());
+        assertTrue(outcome.turnTaken());
+        assertEquals("Medic", run.hostName());
+        assertEquals(QuickPlayRun.Host.MEDIC.maxHp - QuickPlayRun.Host.MEDIC.drain, run.life());
+    }
+
+    @Test
+    void sameHostJumpingResetsStatsLikeHealth() {
+        QuickPlayRun run = withoutCrawler();
+        run.place(QuickPlayFixture.MEDIC_X + 1, QuickPlayFixture.MEDIC_Y);
+        run.apply(LEFT); // transforms into Medic
+        assertEquals("Medic", run.hostName());
+
+        run.apply(UP); // drains Medic HP
+        assertTrue(run.life() < QuickPlayRun.Host.MEDIC.maxHp);
+
+        // Jump into another Medic
+        run.possessMedic(run.playerX(), run.playerY());
+        assertEquals(QuickPlayRun.Host.MEDIC.maxHp - 1, run.life());
     }
 
     @Test
     void crawlerTelegraphsThenBitesIfYouStay() {
-        QuickPlayRun run = new QuickPlayRun();
+        QuickPlayRun run = withCrawler();
         run.place(QuickPlayFixture.CRAWLER_X - 1, QuickPlayFixture.CRAWLER_Y);
 
         QuickPlayRun.ActorState crawler = run.actors().get(1);
@@ -207,7 +238,7 @@ class QuickPlayRunTest {
 
     @Test
     void steppingAwayDodgesTheTelegraphedBite() {
-        QuickPlayRun run = new QuickPlayRun();
+        QuickPlayRun run = withCrawler();
         run.place(QuickPlayFixture.CRAWLER_X - 1, QuickPlayFixture.CRAWLER_Y);
 
         QuickPlayRun.Outcome outcome = run.apply(UP);
@@ -218,7 +249,7 @@ class QuickPlayRunTest {
 
     @Test
     void twoAttacksDestroyTheCrawler() {
-        QuickPlayRun run = new QuickPlayRun();
+        QuickPlayRun run = withCrawler();
         run.place(QuickPlayFixture.CRAWLER_X - 1, QuickPlayFixture.CRAWLER_Y);
         PlayerIntent attack = PlayerIntent.attack(QuickPlayFixture.CRAWLER_X, QuickPlayFixture.CRAWLER_Y);
 

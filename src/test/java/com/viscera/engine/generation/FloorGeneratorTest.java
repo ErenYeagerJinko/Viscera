@@ -99,4 +99,33 @@ class FloorGeneratorTest {
             assertEquals(hosts.size() + enemies.size(), board.getEntities().size());
         }
     }
+
+    @Test
+    @DisplayName("Should generate ample hosts and enemies across all floors 1 to 6 on seeded runs")
+    void testProgressionAcrossAllFloorsHasHostsAndEnemies() {
+        long[] testSeeds = {0x5EEDL, 42L, 777L};
+
+        for (long seed : testSeeds) {
+            FloorGenerator gen = new FloorGenerator(seed);
+
+            for (int floorNum = 1; floorNum <= 6; floorNum++) {
+                Floor floor = gen.generateFloor(floorNum);
+                assertNotNull(floor, "Floor " + floorNum + " must generate for seed " + seed);
+
+                List<Host> hosts = gen.getGeneratedHosts();
+                assertFalse(hosts.isEmpty(), "Floor " + floorNum + " must have hosts on seed " + seed);
+                assertTrue(hosts.size() >= 4, "Floor " + floorNum + " should have at least 4 hosts on seed " + seed);
+
+                List<Enemy> enemies = gen.getGeneratedEnemies();
+                assertFalse(enemies.isEmpty(), "Floor " + floorNum + " must have enemies on seed " + seed);
+                assertTrue(enemies.size() >= 3, "Floor " + floorNum + " should have at least 3 enemies on seed " + seed);
+
+                BudgetManager bm = gen.getBudgetManager();
+                assertNotNull(bm);
+                assertTrue(bm.getRemainingThreatBudget() < 25,
+                        "Threat budget should be spent on floor " + floorNum + " for seed " + seed +
+                                " (remaining: " + bm.getRemainingThreatBudget() + ")");
+            }
+        }
+    }
 }
