@@ -133,4 +133,34 @@ class TurnEffectsTest {
         assertEquals(List.of(new RunView.LifeChange(6, 5, -4, false)), ServerRun.lifeChanges(before, after, effects, log),
                 "6 damage, but it only had 4 left");
     }
+
+    @Test
+    void emptyHostsSeenAreRememberedUntilTakenOrSeenGone() {
+        EntityDto bat = entity("host_bat", "Bat", 9, 5, 18);
+        ServerRun run = ServerRun.ofResponse(view(1, "host_me", PARASITE, GUARD, bat));
+        assertEquals(1, run.rememberedHosts().size());
+        assertEquals(9, run.rememberedHosts().get(0)[0]);
+
+        // walked away: the Bat is out of sight but still remembered where it was
+        EntityDto far = entity("host_me", "Guard", 20, 5, 29);
+        run.accept(view(1, "host_me", entity("parasite_r1", "Parasite", 20, 5, 5), far));
+        assertEquals(1, run.rememberedHosts().size(), "out of sight, not forgotten");
+
+        // back near its tile and it isn't there: it's gone
+        run.accept(view(1, "host_me", PARASITE, GUARD));
+        assertTrue(run.rememberedHosts().isEmpty(), "seen gone");
+    }
+
+    @Test
+    void aHostTakenOrAFloorChangedIsForgotten() {
+        EntityDto bat = entity("host_bat", "Bat", 6, 5, 18);
+        ServerRun run = ServerRun.ofResponse(view(1, null, PARASITE, bat));
+        assertEquals(1, run.rememberedHosts().size());
+        run.accept(view(1, "host_bat", entity("parasite_r1", "Parasite", 6, 5, 5), bat));
+        assertTrue(run.rememberedHosts().isEmpty(), "the Bat is ours now");
+
+        ServerRun other = ServerRun.ofResponse(view(1, "host_me", PARASITE, GUARD, entity("host_x", "Scout", 9, 9, 15)));
+        other.accept(view(2, "host_me", PARASITE, GUARD));
+        assertTrue(other.rememberedHosts().isEmpty(), "a new floor starts empty");
+    }
 }

@@ -152,6 +152,16 @@ interface RunView {
     /** True while the parasite has no host. */
     boolean hostless();
 
+    /**
+     * Empty hosts the player has seen on this floor, at the tile each was last seen, so a
+     * hostless parasite can be pointed at one.
+     *
+     * @return {column, row} for each, nearest not first
+     */
+    default List<int[]> rememberedHosts() {
+        return List.of();
+    }
+
     /** Trust, 0 to 100. */
     int trust();
 

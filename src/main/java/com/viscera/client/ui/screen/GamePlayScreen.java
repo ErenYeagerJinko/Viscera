@@ -22,6 +22,9 @@ import com.viscera.client.ui.input.KeyBindingConfig;
 import com.viscera.client.ui.input.PlayerIntent;
 import com.viscera.client.ui.render.Camera2D;
 import com.viscera.client.ui.render.EffectLayer;
+import com.viscera.client.ui.render.Wayfinding;
+import com.viscera.client.ui.Theme;
+import javafx.scene.paint.Color;
 import com.viscera.client.ui.render.SpriteRenderer;
 import com.viscera.client.ui.render.SpriteRenderer.Actor;
 import com.viscera.client.ui.render.SpriteRenderer.Step;
@@ -62,6 +65,10 @@ public final class GamePlayScreen implements Screen {
 
     /** Screen pixels per map pixel: tiles are shown 64 pixels wide. */
     private static final double ZOOM = TopDownRenderer.ZOOM;
+    /** How much of the way to its target the zoom moves each frame. */
+    private static final double ZOOM_EASE = 0.12;
+    /** How far the off-screen pointers sit from the edge of the map view. */
+    private static final double POINTER_INSET = 34;
 
     /** Seconds the true map stays visible after a recall (GDD). */
     public static final int RECALL_SECONDS = 2;
@@ -108,6 +115,15 @@ public final class GamePlayScreen implements Screen {
     private BeliefOverlay overlay;
     private VirtualDpad dpad;
     private boolean showingTrueMap;
+    /** The zoom the map is drawn at right now; it eases out during a preview and back after. */
+    private double zoom = ZOOM;
+    /** The part of the map to fit on screen during a preview or recall, in map pixels, or null. */
+    private double[] previewBox;
+    /** Shift that centres the map when it is narrower or shorter than the view. */
+    private double offsetX;
+    private double offsetY;
+    private javafx.scene.image.WritableImage minimap;
+    private int[] exitTile;
     private double clock;
     private double playerHitAt = Double.NEGATIVE_INFINITY;
     private double crawlerHitAt = Double.NEGATIVE_INFINITY;
@@ -317,7 +333,7 @@ public final class GamePlayScreen implements Screen {
             @Override
             public void handle(long now) {
                 clock = now / 1e9;
-                camera.update(settings.reducedMotion());
+                frameCamera();
                 renderer.setHighContrast(settings.highContrast());
                 GraphicsContext gc = canvas.getGraphicsContext2D();
                 gc.save();
@@ -325,9 +341,11 @@ public final class GamePlayScreen implements Screen {
                     double[] offset = shakeOffset(clock - shakeAt, shakeSeconds, shakePixels);
                     gc.translate(offset[0], offset[1]);
                 }
-                gc.scale(ZOOM, ZOOM); // the map is drawn at 64 px a tile
+                gc.scale(zoom, zoom); // normally 64 px a tile; further out during a preview
+                gc.translate(offsetX, offsetY);
                 renderer.render(gc, clock, settings.reducedMotion(), camera);
                 gc.restore();
+                drawWayfinding(gc);
             }
         };
     }
@@ -376,8 +394,8 @@ public final class GamePlayScreen implements Screen {
         if (paused || run == null || showingTrueMap) {
             return;
         }
-        int[] tile = view.tileAt(event.getX() / ZOOM + Math.round(camera.x()),
-                event.getY() / ZOOM + Math.round(camera.y()));
+        int[] tile = view.tileAt(event.getX() / zoom - offsetX + Math.round(camera.x()),
+                event.getY() / zoom - offsetY + Math.round(camera.y()));
         int tileX = tile[0];
         int tileY = tile[1];
         mapper.fromTileClick(tileX, tileY, run.inputContext()).ifPresent(this::play);
@@ -444,12 +462,14 @@ public final class GamePlayScreen implements Screen {
             showServerTrueMap(recalled ? "Recall" : "Section preview");
         } else if (outcome.recall() && run.trueCells() != null) {
             showingTrueMap = true;
+            previewBox = boxOf(run.trueCells());
             CanvasRenderer memory = renderer;
             renderer = newRenderer(run.trueCells());
             renderer.continueFrom(memory, clock, false, settings.reducedMotion());
             renderer.setActors(actors(false));
             overlay.showTrueMap("Recall", RECALL_SECONDS, () -> {
                 showingTrueMap = false;
+                previewBox = null;
                 CanvasRenderer sight = renderer;
                 renderer = newRenderer(run.beliefCells());
                 renderer.continueFrom(sight, clock, false, settings.reducedMotion());
@@ -481,9 +501,12 @@ public final class GamePlayScreen implements Screen {
      */
     private void showServerTrueMap(String title) {
         showingTrueMap = true;
+        // the true map arrives as the tiles that aren't shimmering: fit those on screen
+        previewBox = boxOf(run.beliefCells().stream().filter(c -> !c.believed()).toList());
         int seconds = Math.max(1, Math.round(run.previewSeconds()));
         overlay.showTrueMap(title, seconds, () -> run.refresh().whenComplete((back, error) -> onFx(() -> {
             showingTrueMap = false;
+            previewBox = null;
             if (error != null) {
                 log.add("⚠ " + ApiExceptionHandler.friendlyMessage(error));
             } else {
@@ -535,8 +558,8 @@ public final class GamePlayScreen implements Screen {
         if (run.width() != view.columns() || run.height() != view.rows()) {
             // a new floor of a different size: rebuild the view and camera
             view = MapView.of(view.isometric(), run.width(), run.height());
-            camera = new Camera2D(view.pixelWidth(), view.pixelHeight(), canvas.getWidth() / ZOOM,
-                    canvas.getHeight() / ZOOM);
+            camera = new Camera2D(view.pixelWidth(), view.pixelHeight(), canvas.getWidth() / zoom,
+                    canvas.getHeight() / zoom);
             renderer = newRenderer(run.beliefCells());
             recentre(true);
         } else if (outcome != null && outcome.terrainChanged() && !showingTrueMap) {
@@ -546,6 +569,10 @@ public final class GamePlayScreen implements Screen {
             renderer.continueFrom(previous, clock, outcome.lieCaught(), settings.reducedMotion());
         }
         renderer.setFocus(run.playerX(), run.playerY());
+        List<Cell> known = run.beliefCells();
+        minimap = Wayfinding.minimap(run.width(), run.height(), known);
+        exitTile = known.stream().filter(c -> c.terrain() == TopDownRenderer.Terrain.EXIT).findFirst()
+                .map(c -> new int[]{c.x(), c.y()}).orElse(null);
         heading.setText("Floor " + run.floorNumber() + "   ·   Section " + (run.sectionIndex() + 1) + " / 4");
         renderer.setActors(actors(outcome != null && outcome.turnTaken()));
         renderer.setFlourishes(flourishes);
@@ -624,11 +651,110 @@ public final class GamePlayScreen implements Screen {
         return new double[]{size * Math.sin(elapsed * 97), size * Math.cos(elapsed * 71)};
     }
 
+    /**
+     * The box of the map, in map pixels, around some tiles and the player, padded by a tile;
+     * the whole map when there are none.
+     */
+    private double[] boxOf(List<Cell> cells) {
+        if (cells == null || cells.isEmpty()) {
+            return new double[]{0, 0, view.pixelWidth(), view.pixelHeight()};
+        }
+        double x0 = Double.MAX_VALUE, y0 = Double.MAX_VALUE, x1 = -Double.MAX_VALUE, y1 = -Double.MAX_VALUE;
+        List<int[]> tiles = new ArrayList<>();
+        cells.forEach(c -> tiles.add(new int[]{c.x(), c.y()}));
+        tiles.add(new int[]{run.playerX(), run.playerY()});
+        for (int[] t : tiles) {
+            double cx = view.centerX(t[0], t[1]), cy = view.centerY(t[0], t[1]);
+            x0 = Math.min(x0, cx);
+            y0 = Math.min(y0, cy);
+            x1 = Math.max(x1, cx);
+            y1 = Math.max(y1, cy);
+        }
+        double pad = TopDownRenderer.TILE_SIZE * 1.5;
+        return new double[]{x0 - pad, y0 - pad - (view.isometric() ? 24 : 0), x1 + pad, y1 + pad};
+    }
+
+    /**
+     * Each frame: ease the zoom toward the normal view or, during a preview, toward one that fits
+     * the section, and keep the camera on the player or on that section. Reduced motion jumps.
+     */
+    private void frameCamera() {
+        double w = canvas.getWidth(), h = canvas.getHeight();
+        if (w <= 0 || h <= 0) {
+            return;
+        }
+        double[] box = previewBox;
+        double target = box == null ? ZOOM : Wayfinding.fitZoom(w, h, box[2] - box[0], box[3] - box[1], ZOOM);
+        boolean instant = settings.reducedMotion();
+        zoom = instant || Math.abs(target - zoom) < 0.002 ? target : zoom + (target - zoom) * ZOOM_EASE;
+        camera.resize(w / zoom, h / zoom);
+        if (box != null) {
+            camera.centerOn((box[0] + box[2]) / 2, (box[1] + box[3]) / 2);
+        } else {
+            camera.centerOn(view.centerX(run.playerX(), run.playerY()), view.centerY(run.playerX(), run.playerY()));
+        }
+        camera.update(instant);
+        // a map smaller than the view sits in the middle rather than in the top left corner
+        offsetX = Math.max(0, (w / zoom - view.pixelWidth()) / 2);
+        offsetY = Math.max(0, (h / zoom - view.pixelHeight()) / 2);
+    }
+
+    /** Where a tile's centre is on screen. */
+    private double[] onScreen(int x, int y) {
+        return new double[]{(view.centerX(x, y) - camera.x() + offsetX) * zoom,
+                (view.centerY(x, y) - camera.y() + offsetY) * zoom};
+    }
+
+    /**
+     * Draws the minimap and the pointers toward the exit and, while hostless, toward the
+     * nearest host the player has seen. Hidden during a preview, which shows the map itself.
+     */
+    private void drawWayfinding(GraphicsContext gc) {
+        if (run == null || minimap == null || showingTrueMap || zoom < ZOOM - 0.05) {
+            return;
+        }
+        double w = canvas.getWidth(), h = canvas.getHeight();
+        double[] visible = view.isometric() ? null : new double[]{
+                (camera.x() - offsetX) / TopDownRenderer.TILE_SIZE, (camera.y() - offsetY) / TopDownRenderer.TILE_SIZE,
+                (camera.x() - offsetX + w / zoom) / TopDownRenderer.TILE_SIZE,
+                (camera.y() - offsetY + h / zoom) / TopDownRenderer.TILE_SIZE};
+        List<int[]> hosts = run.rememberedHosts();
+        Wayfinding.drawMinimap(gc, minimap, 18, h - minimap.getHeight() - 18,
+                new int[]{run.playerX(), run.playerY()}, hosts, visible);
+
+        if (exitTile != null) {
+            double[] at = onScreen(exitTile[0], exitTile[1]);
+            double[] edge = Wayfinding.edgePoint(w, h, at[0], at[1], POINTER_INSET);
+            if (edge != null) {
+                Wayfinding.drawPointer(gc, edge, "Exit " + Wayfinding.tiles(run.playerX(), run.playerY(),
+                        exitTile[0], exitTile[1]), Color.web(Theme.SHIMMER));
+            }
+        }
+        if (run.hostless()) {
+            int[] nearest = null;
+            int best = Integer.MAX_VALUE;
+            for (int[] host : hosts) {
+                int d = Math.abs(host[0] - run.playerX()) + Math.abs(host[1] - run.playerY());
+                if (d < best) {
+                    best = d;
+                    nearest = host;
+                }
+            }
+            if (nearest != null) {
+                double[] at = onScreen(nearest[0], nearest[1]);
+                double[] edge = Wayfinding.edgePoint(w, h, at[0], at[1], POINTER_INSET);
+                if (edge != null) {
+                    Wayfinding.drawPointer(gc, edge, "Host " + best, Color.web(Theme.PARASITE));
+                }
+            }
+        }
+    }
+
     private void recentre(boolean instant) {
         if (canvas == null || run == null) {
             return;
         }
-        camera.resize(canvas.getWidth() / ZOOM, canvas.getHeight() / ZOOM);
+        camera.resize(canvas.getWidth() / zoom, canvas.getHeight() / zoom);
         camera.centerOn(view.centerX(run.playerX(), run.playerY()), view.centerY(run.playerX(), run.playerY()));
         if (instant) {
             camera.update(true);
