@@ -1,11 +1,11 @@
 package com.viscera.client.ui.screen;
 
 import com.viscera.client.ui.Theme;
+import com.viscera.client.ui.component.Page;
 import com.viscera.client.ui.input.GameAction;
 import com.viscera.client.ui.input.KeyBindingConfig;
 import com.viscera.client.ui.state.ClientSettings;
 import javafx.geometry.Insets;
-import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
@@ -15,7 +15,10 @@ import javafx.scene.control.Slider;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 
@@ -37,17 +40,16 @@ public final class SettingsScreen implements Screen {
 
     private final ClientSettings settings;
     private final VBox content = new VBox(16);
-    private final ScrollPane root = new ScrollPane(content);
+    private final Page root;
     private final Slider master = new Slider(0, 100, 80);
     private final Slider effects = new Slider(0, 100, 80);
     private final Label masterValue = new Label();
     private final Label effectsValue = new Label();
-    private final CheckBox reducedMotion = new CheckBox("Reduced motion (no shimmer pulse, sliding, shaking or flashes)");
-    private final CheckBox highContrast = new CheckBox("High contrast (white and yellow outlines on black)");
-    private final CheckBox isometric = new CheckBox("Isometric map (top-down is the default; applies to the next run)");
+    private final CheckBox reducedMotion = new CheckBox("Reduced motion");
+    private final CheckBox highContrast = new CheckBox("High contrast");
+    private final CheckBox isometric = new CheckBox("Isometric map");
     private final Map<GameAction, Label> keyLabels = new EnumMap<>(GameAction.class);
     private final Label status = new Label();
-    private final Button back = new Button("Back");
     private GameAction listeningFor;
     private int listeningSlot;
 
@@ -59,8 +61,8 @@ public final class SettingsScreen implements Screen {
     public SettingsScreen(ScreenManager screens) {
         this.settings = ClientSettings.shared();
 
-        Label heading = new Label("Settings");
-        heading.getStyleClass().add(Theme.SUBTITLE_CLASS);
+        root = new Page("Options", "Settings", "Changes apply straight away and are kept for next time.",
+                screens::back);
 
         master.setAccessibleText("Master volume");
         effects.setAccessibleText("Effects volume");
@@ -73,10 +75,14 @@ public final class SettingsScreen implements Screen {
             effectsValue.setText(percent(v.doubleValue()));
         });
         GridPane audio = new GridPane();
-        audio.setHgap(12);
-        audio.setVgap(8);
-        audio.addRow(0, new Label("Master volume"), master, masterValue);
-        audio.addRow(1, new Label("Effects volume"), effects, effectsValue);
+        audio.setHgap(16);
+        audio.setVgap(12);
+        audio.getColumnConstraints().addAll(new ColumnConstraints(110), grow(), new ColumnConstraints(44));
+        audio.setMaxWidth(Double.MAX_VALUE);
+        master.setMaxWidth(Double.MAX_VALUE);
+        effects.setMaxWidth(Double.MAX_VALUE);
+        audio.addRow(0, dim("Master volume"), master, masterValue);
+        audio.addRow(1, dim("Effects volume"), effects, effectsValue);
 
         reducedMotion.setOnAction(e -> settings.setReducedMotion(reducedMotion.isSelected()));
         isometric.setOnAction(e -> settings.setIsometricView(isometric.isSelected()));
@@ -90,21 +96,22 @@ public final class SettingsScreen implements Screen {
         GridPane controls = new GridPane();
         controls.setHgap(12);
         controls.setVgap(6);
+        // keys sit next to the buttons that change them
+        controls.getColumnConstraints().addAll(new ColumnConstraints(170), new ColumnConstraints(170));
         int row = 0;
         for (GameAction action : GameAction.values()) {
             Label keys = new Label();
-            keys.setMinWidth(140);
+            keys.getStyleClass().add(Theme.CHIP_CLASS);
             keyLabels.put(action, keys);
             Button change = new Button("Change");
             change.setAccessibleText("Change key for " + action.label());
             change.setOnAction(e -> listen(action, 0));
             Button second = new Button("Second key");
+            second.getStyleClass().add(Theme.GHOST_CLASS);
             second.setAccessibleText("Change second key for " + action.label());
             second.setOnAction(e -> listen(action, 1));
             controls.addRow(row++, new Label(action.label()), keys, change, second);
         }
-        Label fixedKeys = new Label("Esc (pause/back) and Tab (move between buttons) can't be changed.");
-        fixedKeys.getStyleClass().add(Theme.HINT_CLASS);
 
         Button reset = new Button("Reset to defaults");
         reset.setOnAction(e -> {
@@ -116,22 +123,52 @@ public final class SettingsScreen implements Screen {
         export.setOnAction(e -> exportFile());
         Button importButton = new Button("Import...");
         importButton.setOnAction(e -> importFile());
-        back.setOnAction(e -> screens.back());
-        HBox actions = new HBox(10, reset, export, importButton, back);
+
+        VBox display = Page.card(14, Page.section("Display"),
+                toggle(isometric, "Top-down is the default. Applies from the next run."));
+        VBox access = Page.card(14, Page.section("Accessibility"),
+                toggle(reducedMotion, "No shimmer pulse, sliding, shaking, flashes or bursts."),
+                toggle(highContrast, "White and yellow outlines on black."));
+        VBox sound = Page.card(14, Page.section("Audio"), audio);
+        HBox top = new HBox(16, display, access, sound);
+        for (javafx.scene.Node card : top.getChildren()) {
+            HBox.setHgrow(card, Priority.ALWAYS);
+            ((Region) card).setMaxWidth(Double.MAX_VALUE);
+            ((Region) card).setPrefWidth(320);
+        }
+        VBox keysCard = Page.card(14, Page.section("Controls"), controls,
+                Page.hint("Esc (pause and back) and Tab (move between buttons) can't be changed."));
 
         status.setWrapText(true);
-        content.setPadding(new Insets(32));
-        content.setMaxWidth(820);
-        content.getChildren().addAll(heading,
-                section("Audio"), audio,
-                section("Display"), isometric,
-                section("Accessibility"), reducedMotion, highContrast,
-                section("Controls"), controls, fixedKeys,
-                actions, status);
-        root.setFitToWidth(true);
-        root.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+        status.getStyleClass().add(Theme.DIM_CLASS);
+        content.getChildren().addAll(top, keysCard);
+        content.setPadding(new Insets(0, 14, 8, 0));
+        ScrollPane scroll = new ScrollPane(content);
+        scroll.setFitToWidth(true);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        root.body(scroll).footer(reset, export, importButton, status);
         root.addEventFilter(KeyEvent.KEY_PRESSED, this::onKey);
         refresh();
+    }
+
+    private static ColumnConstraints grow() {
+        ColumnConstraints c = new ColumnConstraints();
+        c.setHgrow(Priority.ALWAYS);
+        return c;
+    }
+
+    private static Label dim(String text) {
+        Label l = new Label(text);
+        l.getStyleClass().add(Theme.DIM_CLASS);
+        return l;
+    }
+
+    /** A setting that is on or off, with a line saying what it does. */
+    private static VBox toggle(CheckBox box, String what) {
+        Label line = Page.hint(what);
+        line.setPadding(new Insets(0, 0, 0, 30));
+        box.setAccessibleHelp(what);
+        return new VBox(4, box, line);
     }
 
     // -------------------------------------------------------------- rebinding
@@ -229,14 +266,6 @@ public final class SettingsScreen implements Screen {
         status.setAccessibleText(text);
     }
 
-    private static Label section(String text) {
-        Label label = new Label(text);
-        label.setStyle("-fx-font-size: 18px; -fx-font-weight: bold;");
-        VBox.setMargin(label, new Insets(8, 0, 0, 0));
-        label.setAlignment(Pos.CENTER_LEFT);
-        return label;
-    }
-
     private static String percent(double value) {
         return Math.round(value) + "%";
     }
@@ -254,7 +283,7 @@ public final class SettingsScreen implements Screen {
     @Override
     public void onShow() {
         refresh();
-        back.requestFocus();
+        root.backButton().requestFocus();
     }
 
     @Override

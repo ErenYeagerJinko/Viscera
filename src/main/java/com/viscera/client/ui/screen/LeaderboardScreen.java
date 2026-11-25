@@ -6,6 +6,7 @@ import com.viscera.client.api.ApiClient;
 import com.viscera.client.api.ApiExceptionHandler;
 import com.viscera.client.api.ServerConnection;
 import com.viscera.client.ui.Theme;
+import com.viscera.client.ui.component.Page;
 import com.viscera.client.ui.input.SeedParser;
 import com.viscera.client.ui.state.ProfileStore;
 import com.viscera.client.ui.state.RunRecords;
@@ -16,7 +17,6 @@ import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
-import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tab;
@@ -52,7 +52,7 @@ public final class LeaderboardScreen implements Screen {
     record HostRow(String host, List<String> values) {
     }
 
-    private final VBox root = new VBox(14);
+    private final Page root;
     private final TabPane tabs = new TabPane();
     private final TableView<RunRecord> top = runTable(true);
     private final TableView<RunRecord> history = runTable(false);
@@ -67,13 +67,17 @@ public final class LeaderboardScreen implements Screen {
      * @param screens manager used to navigate
      */
     public LeaderboardScreen(ScreenManager screens) {
-        Label heading = new Label("Leaderboard");
-        heading.getStyleClass().add(Theme.SUBTITLE_CLASS);
+        root = new Page("Compete", "Leaderboard", "The best runs on this machine, each profile's history,"
+                + " and how every host has fared.", screens::back);
 
         profile.setAccessibleText("Profile");
-        history.setPlaceholder(new Label("No finished runs for this profile yet."));
-        top.setPlaceholder(new Label("No finished runs yet. Play one!"));
-        HBox pick = new HBox(10, new Label("Profile"), profile);
+        history.setPlaceholder(empty("No finished runs for this profile yet.",
+                "Runs appear here once they end, won or lost."));
+        top.setPlaceholder(empty("No finished runs yet.",
+                "Finish a run and its score lands here. Same seed, same floors: try to beat it."));
+        Label pickLabel = new Label("Profile");
+        pickLabel.getStyleClass().add(Theme.DIM_CLASS);
+        HBox pick = new HBox(10, pickLabel, profile);
         pick.setAlignment(Pos.CENTER_LEFT);
         VBox historyBox = new VBox(10, pick, history);
         VBox.setVgrow(history, Priority.ALWAYS);
@@ -81,7 +85,7 @@ public final class LeaderboardScreen implements Screen {
 
         hosts.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
         hosts.setAccessibleText("Statistics for each host");
-        hosts.setPlaceholder(new Label("No hosts have been possessed yet."));
+        hosts.setPlaceholder(empty("No hosts have been possessed yet.", "Every body you take over is counted here."));
 
         tabs.getTabs().addAll(new Tab("Top runs", top), new Tab("History", historyBox), new Tab("Hosts", hosts));
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
@@ -89,11 +93,10 @@ public final class LeaderboardScreen implements Screen {
 
         status.setWrapText(true);
         status.getStyleClass().add(Theme.HINT_CLASS);
-        Button back = new Button("Back");
-        back.setOnAction(e -> screens.back());
 
-        root.setPadding(new Insets(32));
-        root.getChildren().addAll(heading, tabs, status, back);
+        VBox card = Page.card(8, tabs);
+        card.setPadding(new Insets(12, 16, 16, 16));
+        root.body(card).footer(status);
 
         ServerConnection.client().ifPresentOrElse(this::loadFromServer, this::loadSamples);
     }
@@ -207,16 +210,51 @@ public final class LeaderboardScreen implements Screen {
             rank.setCellValueFactory(cell ->
                     new ReadOnlyObjectWrapper<>(table.getItems().indexOf(cell.getValue()) + 1));
             rank.setSortable(false);
+            rank.setMaxWidth(70);
+            rank.setMinWidth(56);
+            rank.setCellFactory(c -> new javafx.scene.control.TableCell<>() {
+                @Override
+                protected void updateItem(Number n, boolean empty) {
+                    super.updateItem(n, empty);
+                    setText(empty || n == null ? null : String.valueOf(n));
+                    setStyle(empty || n == null ? "" : "-fx-font-weight: bold; -fx-text-fill: " + podium(n.intValue()) + ";");
+                }
+            });
             table.getColumns().add(rank);
             table.getColumns().add(column("Profile", RunRecord::profileName));
         }
-        table.getColumns().add(column("Score", RunRecord::score));
+        TableColumn<RunRecord, Long> score = column("Score", RunRecord::score);
+        score.setStyle("-fx-font-weight: bold;");
+        table.getColumns().add(score);
         table.getColumns().add(column("Floors", r -> r.victory() ? r.floorsCleared() + " (won)"
                 : String.valueOf(r.floorsCleared())));
         table.getColumns().add(column("Seed", r -> SeedParser.format(r.seed())));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
         table.setAccessibleText(withRank ? "Top runs" : "Run history");
         return table;
+    }
+
+    /** Gold, silver and bronze for the top three; everyone else in the normal text colour. */
+    static String podium(int rank) {
+        return switch (rank) {
+            case 1 -> Theme.PARASITE;
+            case 2 -> "#C9C4D1";
+            case 3 -> "#D08A5C";
+            default -> Theme.TEXT_MUTED;
+        };
+    }
+
+    /** What an empty table says: what is missing, and how to fill it. */
+    private static VBox empty(String what, String how) {
+        Label first = new Label(what);
+        first.setStyle("-fx-font-size: 17px; -fx-font-weight: bold;");
+        Label second = new Label(how);
+        second.getStyleClass().add(Theme.DIM_CLASS);
+        second.setWrapText(true);
+        VBox box = new VBox(6, first, second);
+        box.setAlignment(Pos.CENTER);
+        box.setMaxWidth(420);
+        return box;
     }
 
     private static <S, T> TableColumn<S, T> column(String name, Function<S, T> value) {

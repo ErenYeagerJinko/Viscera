@@ -20,13 +20,14 @@ public final class MessageLogView extends ScrollPane {
      * @param messages starting messages, oldest first
      */
     public MessageLogView(List<String> messages) {
-        lines.setStyle("-fx-background-color: #19151e;");
-        lines.setPadding(new Insets(8, 12, 8, 12));
+        lines.setPadding(new Insets(8, 14, 8, 14));
         setContent(lines);
         setAccessibleText("Message log");
         setFitToWidth(true);
-        setStyle("-fx-background: #19151e; -fx-background-color: #19151e;");
-        setPrefHeight(82);
+        setHbarPolicy(ScrollBarPolicy.NEVER);
+        getStyleClass().add(com.viscera.client.ui.Theme.CARD_CLASS);
+        setStyle("-fx-padding: 0; -fx-background-radius: 10px; -fx-border-radius: 10px;");
+        setPrefHeight(86);
         messages.forEach(this::add);
     }
 
@@ -39,8 +40,11 @@ public final class MessageLogView extends ScrollPane {
         if (message == null || message.isBlank()) {
             return;
         }
+        // the newest line is bright; earlier ones step back so the eye lands on what just happened
+        lines.getChildren().forEach(old -> old.getStyleClass().setAll("label", com.viscera.client.ui.Theme.DIM_CLASS));
         Label label = new Label(message);
         label.setWrapText(true);
+        label.setStyle("-fx-font-size: 14px;");
         lines.getChildren().add(label);
         if (lines.getChildren().size() > MAX_LINES) {
             lines.getChildren().remove(0, lines.getChildren().size() - MAX_LINES);

@@ -45,6 +45,8 @@ public class ScreenManager {
      * @return the manager
      */
     public static ScreenManager forStage(Stage stage, Scene scene) {
+        // the window behind every screen is the game's dark background, never the default white
+        scene.setFill(javafx.scene.paint.Color.web(com.viscera.client.ui.Theme.VOID));
         ScreenManager manager = new ScreenManager(scene::setRoot, stage::setTitle);
         scene.addEventHandler(KeyEvent.KEY_PRESSED, event -> {
             if (event.getCode() == KeyCode.ESCAPE && manager.canGoBack()) {
