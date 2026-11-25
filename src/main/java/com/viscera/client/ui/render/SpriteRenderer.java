@@ -36,9 +36,23 @@ public final class SpriteRenderer {
      * @param hitAtSeconds time of the latest reported hit on the rendering clock, or negative infinity
      * @param step previous visible position for an ordinary move, or null to place instantly
      * @param vacant true for an empty host body the parasite can possess
+     * @param next the adjacent tile this enemy announced it will step onto, or null
      */
     public record Actor(GameArt art, int x, int y, List<Target> targets, double hitAtSeconds, Step step,
-                        boolean vacant) {
+                        boolean vacant, Target next) {
+        /** An actor that hasn't announced a step.
+         * @param art character sprite
+         * @param x column
+         * @param y row
+         * @param targets announced targets
+         * @param hitAtSeconds latest hit time on the rendering clock
+         * @param step previous visible position, or null
+         * @param vacant true for an empty host body
+         */
+        public Actor(GameArt art, int x, int y, List<Target> targets, double hitAtSeconds, Step step,
+                     boolean vacant) {
+            this(art, x, y, targets, hitAtSeconds, step, vacant, null);
+        }
         /** An actor that isn't an empty host body.
          * @param art character sprite
          * @param x column
@@ -79,6 +93,9 @@ public final class SpriteRenderer {
             if (step != null && (Math.abs((long) x - step.x()) + Math.abs((long) y - step.y()) != 1
                     || !Double.isFinite(step.started()))) {
                 throw new IllegalArgumentException("A step requires an adjacent origin and a finite start time");
+            }
+            if (next != null && Math.abs((long) next.x() - x) + Math.abs((long) next.y() - y) != 1) {
+                throw new IllegalArgumentException("An announced step must be to an adjacent tile");
             }
         }
 
@@ -155,7 +172,82 @@ public final class SpriteRenderer {
                     gc.strokeLine(x + TILE - 12, y + TILE - 6, x + TILE - 6, y + TILE - 12);
                 }
             }
+            Target next = actor.next();
+            if (next != null && visible(known, next.x(), next.y())) {
+                drawHeading(gc, next.x() * TILE + TILE / 2.0, next.y() * TILE + TILE / 2.0,
+                        next.x() - actor.x(), next.y() - actor.y(), FLAT, seconds, reducedMotion);
+            }
         }
+    }
+
+    private static final Color HEADING = Color.web("#F2D49B");
+    /** Seconds for the next-step arrows to drift once along the way the enemy will walk. */
+    static final double HEADING_CYCLE = 0.9;
+
+    /** The two-stroke chevron for an announced step, pointing along (ux, uy) and centred on (cx, cy).
+     * Returned as {tipX, tipY, wingAX, wingAY, wingBX, wingBY}.
+     * @param cx centre x
+     * @param cy centre y
+     * @param ux direction x (any length)
+     * @param uy direction y (any length)
+     * @param size overall length of the chevron's wings
+     * @return the three points of the chevron
+     */
+    static double[] chevron(double cx, double cy, double ux, double uy, double size) {
+        double length = Math.hypot(ux, uy);
+        double dx = ux / length, dy = uy / length;
+        double back = size * 0.28, side = size * 0.42;
+        return new double[]{cx + dx * back, cy + dy * back,
+                cx - dx * back - dy * side, cy - dy * back + dx * side,
+                cx - dx * back + dy * side, cy - dy * back - dx * side};
+    }
+
+    /** Top-down tiles: one tile step is one tile on screen. {x step on screen, y step on screen}. */
+    static final double[] FLAT = {TILE, 0, 0, TILE};
+    /** How long the chevron is, in tiles. */
+    private static final double HEADING_SIZE = 0.62;
+    private static final double[] XS = new double[3], YS = new double[3];
+    private static final int[] WING_TIP_WING = {1, 0, 2};
+
+    /** Where an enemy will walk next: a pale double chevron lying on that tile, pointing the way it is
+     * going. It is shaped unlike the attack reticle, so the two never rely on colour. The arrows drift
+     * along the path; under reduced motion they hold still. The chevron is laid out in tile units and
+     * then put on the floor with {@code basis}, so in the isometric view it lies flat on the diamond.
+     * @param gc destination
+     * @param cx centre of the next tile on screen
+     * @param cy centre of the next tile on screen
+     * @param stepX the step in columns (-1, 0 or 1)
+     * @param stepY the step in rows (-1, 0 or 1)
+     * @param basis where one column and one row land on screen: {colX, colY, rowX, rowY}
+     * @param seconds rendering clock
+     * @param reducedMotion hold still
+     */
+    static void drawHeading(GraphicsContext gc, double cx, double cy, int stepX, int stepY, double[] basis,
+                            double seconds, boolean reducedMotion) {
+        double phase = reducedMotion ? 0.5 : (seconds / HEADING_CYCLE) % 1;
+        double drift = (phase - 0.5) * HEADING_SIZE * 0.3;
+        double fade = reducedMotion ? 0.9 : 0.55 + 0.4 * Math.sin(Math.PI * phase);
+        gc.save();
+        gc.setLineCap(javafx.scene.shape.StrokeLineCap.ROUND);
+        gc.setLineJoin(javafx.scene.shape.StrokeLineJoin.ROUND);
+        for (int k = 0; k < 2; k++) {
+            double offset = drift + (k - 0.5) * HEADING_SIZE * 0.34;
+            double[] p = chevron(stepX * offset, stepY * offset, stepX, stepY, HEADING_SIZE);
+            for (int i = 0; i < 3; i++) {
+                int point = WING_TIP_WING[i];
+                double u = p[2 * point], v = p[2 * point + 1];
+                XS[i] = cx + u * basis[0] + v * basis[2];
+                YS[i] = cy + u * basis[1] + v * basis[3];
+            }
+            gc.setGlobalAlpha(k == 0 ? fade * 0.6 : fade);
+            gc.setStroke(Color.BLACK);
+            gc.setLineWidth(3.2);
+            gc.strokePolyline(XS, YS, 3);
+            gc.setStroke(HEADING);
+            gc.setLineWidth(1.6);
+            gc.strokePolyline(XS, YS, 3);
+        }
+        gc.restore();
     }
 
     /** How solid an empty host body is drawn. */

@@ -263,7 +263,12 @@ final class ServerRun implements RunView {
         int ty = tx >= 0 ? e.getAttackY() : -1;
         GameArt art = isPlayer && art(e) == null ? GameArt.PARASITE : art(e);
         boolean vacant = !isPlayer && !isParasite(e) && !hostKey(e).isEmpty();
-        return new ActorState(art, e.getX(), e.getY(), from[0], from[1], tx, ty, isPlayer, vacant);
+        // and the tile it will walk onto, when it announces a step instead of an attack
+        boolean steps = !isPlayer && tx < 0 && e.getNextX() >= 0
+                && Math.abs(e.getNextX() - e.getX()) + Math.abs(e.getNextY() - e.getY()) == 1;
+        int nx = steps ? e.getNextX() : -1;
+        int ny = steps ? e.getNextY() : -1;
+        return new ActorState(art, e.getX(), e.getY(), from[0], from[1], tx, ty, isPlayer, vacant, nx, ny);
     }
 
     static GameArt art(EntityDto e) {

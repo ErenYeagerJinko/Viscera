@@ -519,7 +519,8 @@ public final class GamePlayScreen implements Screen {
             };
             double hitAt = a.isPlayer() ? playerHitAt : enemy ? crawlerHitAt : Double.NEGATIVE_INFINITY;
             Step step = animateMoves && a.moved() ? new Step(a.fromX(), a.fromY(), clock) : null;
-            list.add(new Actor(a.art(), a.x(), a.y(), targets, hitAt, step, a.vacant()));
+            Target next = a.nextX() >= 0 ? new Target(a.nextX(), a.nextY()) : null;
+            list.add(new Actor(a.art(), a.x(), a.y(), targets, hitAt, step, a.vacant(), next));
         }
         return list;
     }

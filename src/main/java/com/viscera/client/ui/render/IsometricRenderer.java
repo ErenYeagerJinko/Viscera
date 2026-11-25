@@ -48,6 +48,7 @@ public final class IsometricRenderer implements CanvasRenderer {
         final List<Cell> allBeliefs = new ArrayList<>();
         final List<SpriteRenderer.Actor> actors = new ArrayList<>();
         final List<SpriteRenderer.Target> targets = new ArrayList<>();
+        final List<SpriteRenderer.Actor> headings = new ArrayList<>(); // actors whose next step lands here
     }
 
     /** Caches visible terrain by depth.
@@ -107,6 +108,9 @@ public final class IsometricRenderer implements CanvasRenderer {
      * @return map height
      */
     public int pixelHeight() { return (bands.length + 1) * HALF_H + WALL_HEIGHT; }
+
+    /** One column and one row on the isometric floor: {colX, colY, rowX, rowY}. */
+    private static final double[] ON_DIAMOND = {HALF_W, HALF_H, -HALF_W, HALF_H};
 
     private int centerX(int x, int y) { return (height + x - y) * HALF_W; }
 
@@ -240,6 +244,7 @@ public final class IsometricRenderer implements CanvasRenderer {
         for (Band b : bands) {
             b.actors.clear();
             b.targets.clear();
+            b.headings.clear();
         }
         for (var actor : actors) {
             if (!visible(actor.x(), actor.y())) continue;
@@ -251,6 +256,8 @@ public final class IsometricRenderer implements CanvasRenderer {
             for (var target : actor.targets()) {
                 if (visible(target.x(), target.y())) bands[target.x() + target.y()].targets.add(target);
             }
+            var next = actor.next();
+            if (next != null && visible(next.x(), next.y())) bands[next.x() + next.y()].headings.add(actor);
         }
     }
 
@@ -336,6 +343,12 @@ public final class IsometricRenderer implements CanvasRenderer {
                 int cx = centerX(t.x(), t.y());
                 outline(gc, cx, cy);
                 gc.strokeLine(cx - 5, cy + 8, cx + 5, cy + 3);
+            }
+            for (int i = 0; i < b.headings.size(); i++) {
+                var actor = b.headings.get(i);
+                // laid on the diamond, so it lies on the floor and points along the tile's edge
+                SpriteRenderer.drawHeading(gc, centerX(actor.next().x(), actor.next().y()), cy,
+                        actor.next().x() - actor.x(), actor.next().y() - actor.y(), ON_DIAMOND, seconds, reducedMotion);
             }
         }
         gc.restore();

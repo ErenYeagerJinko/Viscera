@@ -200,6 +200,41 @@ class ServerRunTest {
     }
 
     @Test
+    void anAnnouncedStepIsTheTileTheEnemyWillWalkOnto() {
+        EntityDto hunter = entity("enemy_1", "Hunter", 4, 1, 12, 12);
+        hunter.setTelegraphed(true);
+        hunter.setTelegraphType("MOVE");
+        hunter.setNextX(3);
+        hunter.setNextY(1);
+        ServerRun run = ServerRun.ofResponse(view("host_me", entity("parasite_r1", "Parasite", 1, 1, 5, 5),
+                entity("host_me", "Guard", 1, 1, 30, 30), hunter));
+
+        RunView.ActorState enemy = run.actors().stream().filter(a -> a.art() == GameArt.HUNTER).findFirst().orElseThrow();
+
+        assertEquals(3, enemy.nextX());
+        assertEquals(1, enemy.nextY());
+        assertEquals(-1, enemy.targetX(), "a step is not an attack");
+    }
+
+    @Test
+    void aStepThatIsNotNextDoorOrComesWithAnAttackIsNotDrawn() {
+        EntityDto far = entity("enemy_1", "Hunter", 6, 1, 12, 12);
+        far.setNextX(4);
+        far.setNextY(1);
+        EntityDto striking = entity("enemy_2", "Crawler", 3, 3, 10, 10);
+        striking.setAttackX(3);
+        striking.setAttackY(2);
+        striking.setNextX(3);
+        striking.setNextY(2);
+        ServerRun run = ServerRun.ofResponse(view("host_me", entity("parasite_r1", "Parasite", 1, 1, 5, 5),
+                entity("host_me", "Guard", 1, 1, 30, 30), far, striking));
+
+        for (RunView.ActorState a : run.actors()) {
+            assertEquals(-1, a.nextX(), a.art() + " has no step marker");
+        }
+    }
+
+    @Test
     void anEnemyWithoutAnAnnouncedAttackMarksNothing() {
         EntityDto crawler = entity("enemy_1", "Crawler", 2, 1, 10, 10); // right next to the player
         ServerRun run = ServerRun.ofResponse(view("host_me", entity("parasite_r1", "Parasite", 1, 1, 5, 5),
