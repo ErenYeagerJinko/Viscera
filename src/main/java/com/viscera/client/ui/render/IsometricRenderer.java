@@ -49,7 +49,10 @@ public final class IsometricRenderer implements CanvasRenderer {
         final List<SpriteRenderer.Actor> actors = new ArrayList<>();
         final List<SpriteRenderer.Target> targets = new ArrayList<>();
         final List<SpriteRenderer.Actor> headings = new ArrayList<>(); // actors whose next step lands here
+        final List<SpriteRenderer.Flourish> flourishes = new ArrayList<>();
     }
+
+    private List<SpriteRenderer.Flourish> flourishes = List.of();
 
     /** Caches visible terrain by depth.
      * @param width floor columns
@@ -240,6 +243,20 @@ public final class IsometricRenderer implements CanvasRenderer {
     }
 
     @Override
+    public void setFlourishes(List<SpriteRenderer.Flourish> playing) {
+        for (Band b : bands) {
+            b.flourishes.clear();
+        }
+        flourishes = List.copyOf(playing);
+        for (var f : flourishes) {
+            if (!visible(f.x(), f.y())) continue;
+            CharacterFrames.strip(f.art(), f.strip());
+            CharacterFrames.anchor(f.art());
+            bands[f.x() + f.y()].flourishes.add(f);
+        }
+    }
+
+    @Override
     public void setActors(List<SpriteRenderer.Actor> actors) {
         for (Band b : bands) {
             b.actors.clear();
@@ -308,6 +325,7 @@ public final class IsometricRenderer implements CanvasRenderer {
             gc.setGlobalAlpha(1);
             for (int i = 0; i < b.actors.size(); i++) {
                 var actor = b.actors.get(i);
+                if (SpriteRenderer.covered(flourishes, actor, seconds, reducedMotion)) continue;
                 int depth = actor.x() + actor.y();
                 double cx = centerX(actor.x(), actor.y());
                 double foot = depth * HALF_H + WALL_HEIGHT + HALF_H + 6;
@@ -335,6 +353,23 @@ public final class IsometricRenderer implements CanvasRenderer {
                 gc.setGlobalAlpha(1);
                 gc.setImageSmoothing(false);
                 SpriteRenderer.drawHit(gc, actor, seconds, reducedMotion, cx, foot - h / 2, art.get(GameArt.HIT));
+            }
+            for (int i = 0; i < b.flourishes.size(); i++) {
+                var f = b.flourishes.get(i);
+                double opacity = f.opacity(seconds, reducedMotion);
+                if (opacity <= 0) continue;
+                Image image = f.frame(seconds);
+                Rectangle2D anchor = CharacterFrames.anchor(f.art());
+                double scale = SPRITE_HEIGHT / Math.max(anchor.getWidth(), anchor.getHeight());
+                double fx = centerX(f.x(), f.y());
+                double foot = d * HALF_H + WALL_HEIGHT + HALF_H + 6;
+                gc.setImageSmoothing(true);
+                gc.setGlobalAlpha(opacity);
+                gc.drawImage(image, fx - (anchor.getMinX() + anchor.getWidth() / 2) * scale,
+                        foot - (anchor.getMinY() + anchor.getHeight()) * scale,
+                        image.getWidth() * scale, image.getHeight() * scale);
+                gc.setGlobalAlpha(1);
+                gc.setImageSmoothing(false);
             }
             gc.setStroke(WARNING);
             gc.setLineWidth(2);

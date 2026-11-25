@@ -28,6 +28,58 @@ public final class SpriteRenderer {
 
     static final double MOVE_SECONDS = 0.120;
 
+    /** A one-off animation that plays where something happened: a death, an ability, a
+     * possession or an ejection. It comes from the server's turn, so it is told once and then
+     * plays out on the rendering clock.
+     * @param art the character whose strip plays
+     * @param strip {@code death}, {@code ability}, {@code possess} or {@code eject}
+     * @param x column
+     * @param y row
+     * @param started when it began, on the rendering clock
+     */
+    public record Flourish(GameArt art, String strip, int x, int y, double started) {
+        /** Checks the strip name and the start time. */
+        public Flourish {
+            if (!List.of("death", "ability", "possess", "eject").contains(strip)) {
+                throw new IllegalArgumentException("Unknown strip: " + strip);
+            }
+            if (!Double.isFinite(started)) {
+                throw new IllegalArgumentException("A flourish needs a finite start time");
+            }
+        }
+
+        boolean death() {
+            return strip.equals("death");
+        }
+
+        /** How solid it is at this moment, 0 when it isn't showing. */
+        double opacity(double now, boolean reducedMotion) {
+            return CharacterFrames.oneShotOpacity(death(), CharacterFrames.strip(art, strip).length,
+                    now - started, reducedMotion);
+        }
+
+        Image frame(double now) {
+            Image[] frames = CharacterFrames.strip(art, strip);
+            return frames[CharacterFrames.oneShotIndex(frames.length, now - started)];
+        }
+
+        /** Whether this strip stands in for the actor, which is hidden while it plays (an ability
+         * or an ejection is the character itself moving; a possession plays over the host). */
+        boolean covers(Actor actor, double now, boolean reducedMotion) {
+            return (strip.equals("ability") || strip.equals("eject")) && actor.art() == art
+                    && actor.x() == x && actor.y() == y && opacity(now, reducedMotion) > 0;
+        }
+
+        /** True once it has finished, whatever the motion setting.
+         * @param now the rendering clock
+         * @return true when it can be dropped
+         */
+        public boolean over(double now) {
+            return now - started > CharacterFrames.strip(art, strip).length / CharacterFrames.ONE_SHOT_FPS
+                    + CharacterFrames.DEATH_FADE + CharacterFrames.STILL_DEATH;
+        }
+    }
+
     /** One visible actor and the tiles its reported attack will affect.
      * @param art character sprite
      * @param x column
@@ -111,6 +163,7 @@ public final class SpriteRenderer {
     private static final Color WARNING = Color.web("#ff9575");
     private final EnumMap<GameArt, Image> frames = new EnumMap<>(GameArt.class);
     private List<Actor> actors = List.of();
+    private List<Flourish> flourishes = List.of();
 
     /** Creates an initially empty sprite layer. */
     public SpriteRenderer() { }
@@ -124,11 +177,30 @@ public final class SpriteRenderer {
         actors = next;
     }
 
+    void setFlourishes(List<Flourish> playing) {
+        List<Flourish> next = List.copyOf(playing);
+        for (Flourish f : next) {
+            CharacterFrames.strip(f.art(), f.strip());
+            CharacterFrames.anchor(f.art());
+        }
+        flourishes = next;
+    }
+
+    /** Whether a flourish is playing in place of this actor. */
+    static boolean covered(List<Flourish> flourishes, Actor actor, double now, boolean reducedMotion) {
+        for (int i = 0; i < flourishes.size(); i++) {
+            if (flourishes.get(i).covers(actor, now, reducedMotion)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     void draw(GraphicsContext gc, boolean[][] known, double seconds, boolean reducedMotion) {
         gc.setImageSmoothing(true); // the pack's art is drawn large; smoothing keeps it clean when shrunk
         for (int i = 0; i < actors.size(); i++) {
             Actor actor = actors.get(i);
-            if (visible(known, actor.x(), actor.y())) {
+            if (visible(known, actor.x(), actor.y()) && !covered(flourishes, actor, seconds, reducedMotion)) {
                 Image image = CharacterFrames.frame(actor, seconds, reducedMotion);
                 Rectangle2D anchor = CharacterFrames.anchor(actor.art());
                 double scale = SPRITE_SIZE / Math.max(anchor.getWidth(), anchor.getHeight());
@@ -150,6 +222,20 @@ public final class SpriteRenderer {
                 gc.setGlobalAlpha(1);
                 drawHit(gc, actor, seconds, reducedMotion, left + TILE / 2,
                         top + TILE / 2, frames.get(GameArt.HIT));
+            }
+        }
+        for (int i = 0; i < flourishes.size(); i++) {
+            Flourish f = flourishes.get(i);
+            double opacity = f.opacity(seconds, reducedMotion);
+            if (opacity > 0 && visible(known, f.x(), f.y())) {
+                Image image = f.frame(seconds);
+                Rectangle2D anchor = CharacterFrames.anchor(f.art());
+                double scale = SPRITE_SIZE / Math.max(anchor.getWidth(), anchor.getHeight());
+                double x0 = f.x() * TILE + Math.floor((TILE - scale * anchor.getWidth()) / 2 - scale * anchor.getMinX());
+                double y0 = f.y() * TILE + Math.floor((TILE - scale * anchor.getHeight()) / 2 - scale * anchor.getMinY());
+                gc.setGlobalAlpha(opacity);
+                gc.drawImage(image, x0, y0, scale * image.getWidth(), scale * image.getHeight());
+                gc.setGlobalAlpha(1);
             }
         }
         for (int i = 0; i < actors.size(); i++) {

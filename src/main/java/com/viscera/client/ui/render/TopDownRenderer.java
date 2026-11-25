@@ -324,6 +324,11 @@ public final class TopDownRenderer implements CanvasRenderer {
         sprites.setActors(actors);
     }
 
+    @Override
+    public void setFlourishes(List<SpriteRenderer.Flourish> flourishes) {
+        sprites.setFlourishes(flourishes);
+    }
+
     /**
      * Paints the cached map and the belief outlines at the current time.
      * @param gc destination context
