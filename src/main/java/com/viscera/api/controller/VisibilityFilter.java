@@ -64,9 +64,10 @@ public final class VisibilityFilter {
             return new TileDto(tile.getX(), tile.getY(), tile.getVisualType(), false, true);
         }
         String type = tile.getVisualType();
-        if (type != null && HAZARDS.contains(type.toUpperCase(Locale.ROOT))) {
+        boolean hazard = type != null && HAZARDS.contains(type.toUpperCase(Locale.ROOT));
+        if (hazard) {
             type = "FLOOR";
         }
-        return new TileDto(tile.getX(), tile.getY(), type, true, false);
+        return new TileDto(tile.getX(), tile.getY(), type, tile.isShimmering() || hazard, false);
     }
 }

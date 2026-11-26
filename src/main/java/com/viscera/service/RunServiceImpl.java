@@ -187,11 +187,14 @@ public class RunServiceImpl implements RunService {
         if (req == null) {
             throw new ValidationException("CommandRequest cannot be null");
         }
+        TurnEngine engine = session.getTurnEngine();
+        if (engine.getRunState().isGameOver()) {
+            throw new ValidationException("Run has already ended");
+        }
         if (req.getCommandType() == null || req.getCommandType().trim().isEmpty()) {
             throw new ValidationException("Command type cannot be null or empty");
         }
 
-        TurnEngine engine = session.getTurnEngine();
         String cmdType = req.getCommandType().trim().toUpperCase();
         TurnResult turnResult;
 
@@ -217,6 +220,10 @@ public class RunServiceImpl implements RunService {
 
         if (turnResult.getMessage() != null && !turnResult.getMessage().trim().isEmpty()) {
             session.getEventLog().add(turnResult.getMessage());
+        }
+
+        if (turnResult.isGameOver()) {
+            engine.getRunState().setGameOver(true);
         }
 
         if (turnResult.isFloorCompleted()) {
@@ -530,6 +537,7 @@ public class RunServiceImpl implements RunService {
 
         // Populate newly generated unpossessed hosts and enemies on the new floor
         session.getFloorGenerator().populateEntities(board);
+        session.getTurnEngine().refreshEnemyTelegraphs();
 
         // Reconstruct belief map for the new floor
         SeededRandom beliefRandom = new SeededRandom(session.getSeed() + nextFloorNumber);
@@ -571,10 +579,10 @@ public class RunServiceImpl implements RunService {
                 if (bTile != null) {
                     TileType believed = bTile.getBelievedType();
                     boolean verified = bTile.isVerified();
-                    // the client only learns what the host believes: every unverified tile shimmers
-                    // the same way, and a believed hazard is never sent as a hazard (GDD FR-S1, D-13)
+                    // only deceptive beliefs or uncertain hazards shimmer, leaving standard unverified terrain as clear static memory (GDD FR-S1, D-13)
                     String shown = !verified && believed.isHazard() ? TileType.FLOOR.name() : believed.name();
-                    tileDtos.add(new TileDto(x, y, shown, !verified, verified));
+                    boolean isShimmering = !verified && (bTile.isDeceptive() || believed.isHazard());
+                    tileDtos.add(new TileDto(x, y, shown, isShimmering, verified));
                 }
                 // tiles the host knows nothing about are not sent at all, so they stay dark
             }

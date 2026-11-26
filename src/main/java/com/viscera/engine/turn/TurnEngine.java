@@ -57,6 +57,7 @@ public class TurnEngine implements Serializable {
         this.lieDetector = (lieDetector != null) ? lieDetector : new LieDetector();
         this.eventBus = eventBus;
         this.beliefMap = null;
+        refreshEnemyTelegraphs();
     }
 
     public GameBoard getBoard() {
@@ -202,6 +203,7 @@ public class TurnEngine implements Serializable {
     public TurnResult executeWait() {
         Parasite parasite = getActiveParasite();
         if (parasite == null || !parasite.isAlive()) {
+            runState.setGameOver(true);
             return TurnResult.gameOver("Parasite is deceased.");
         }
 
@@ -229,6 +231,7 @@ public class TurnEngine implements Serializable {
     private TurnResult finalizeTurn(int initialDamage, boolean lieCaught, boolean floorCompleted, String actionMessage) {
         Parasite parasite = getActiveParasite();
         if (parasite == null) {
+            runState.setGameOver(true);
             return TurnResult.gameOver("Parasite not found.");
         }
 
@@ -249,6 +252,7 @@ public class TurnEngine implements Serializable {
             parasite.decrementHostlessTurns();
             if (parasite.getHostlessTurnsRemaining() <= 0) {
                 parasite.takeDamage(parasite.getCurrentHp());
+                runState.setGameOver(true);
                 return TurnResult.gameOver("Parasite expired without a host.");
             }
         }
@@ -260,8 +264,12 @@ public class TurnEngine implements Serializable {
         // 3. Increment Run Turns
         runState.incrementTurn();
 
-        // 4. Check Defeat or Floor Clear
+        // 4. Refresh enemy telegraphs for the next turn
+        refreshEnemyTelegraphs();
+
+        // 5. Check Defeat or Floor Clear
         if (!parasite.isAlive()) {
+            runState.setGameOver(true);
             return TurnResult.gameOver("Parasite perished. Game over.");
         }
 
@@ -300,8 +308,11 @@ public class TurnEngine implements Serializable {
                         target = parasite; // Remaining enemies hit parasite directly
                     }
                 } else if (enemy.canActThisTurn(runState.getTurnCount())) {
-                    // Step towards player
-                    Position nextStep = getStepTowards(enemy.getPosition(), playerPos);
+                    // Step towards player or follow telegraphed move
+                    Position nextStep = enemy.getTelegraphedMove();
+                    if (nextStep == null || !board.getCurrentFloor().inBounds(nextStep) || board.isOccupied(nextStep)) {
+                        nextStep = getStepTowards(enemy.getPosition(), playerPos);
+                    }
                     if (nextStep != null && board.getCurrentFloor().inBounds(nextStep) && !board.isOccupied(nextStep)) {
                         Tile tile = board.getCurrentFloor().getTile(nextStep);
                         if (tile != null && tile.getActualType().isPassable()) {
@@ -313,6 +324,65 @@ public class TurnEngine implements Serializable {
         }
 
         return totalEnemyDamage;
+    }
+
+    /**
+     * Refreshes the telegraphed moves and attacks for all living enemies on turn N,
+     * allowing the client UI step indicators to display where enemies will step or strike.
+     */
+    public void refreshEnemyTelegraphs() {
+        Parasite parasite = getActiveParasite();
+        if (parasite == null || !parasite.isAlive()) {
+            for (Enemy enemy : board.getEntitiesOfType(Enemy.class)) {
+                enemy.clearTelegraph();
+            }
+            return;
+        }
+        Entity target = parasite.isHostless() ? parasite : parasite.getCurrentHost();
+        if (target == null || !target.isAlive()) {
+            for (Enemy enemy : board.getEntitiesOfType(Enemy.class)) {
+                enemy.clearTelegraph();
+            }
+            return;
+        }
+
+        Position playerPos = target.getPosition();
+        Floor floor = board.getCurrentFloor();
+        int nextTurn = runState.getTurnCount() + 1;
+        java.util.Set<Position> reservedMoves = new java.util.HashSet<>();
+
+        for (Enemy enemy : board.getEntitiesOfType(Enemy.class)) {
+            if (!enemy.isAlive()) {
+                enemy.clearTelegraph();
+                continue;
+            }
+
+            int dist = enemy.getPosition().manhattanDistance(playerPos);
+            if (dist <= enemy.getDetectionRadius()) {
+                if (dist == 1) {
+                    enemy.setTelegraphedAttackTile(playerPos);
+                    enemy.setTelegraphedMove(null);
+                } else if (enemy.canActThisTurn(nextTurn)) {
+                    Position nextStep = getStepTowards(enemy.getPosition(), playerPos);
+                    if (nextStep != null && floor.inBounds(nextStep) && !board.isOccupied(nextStep) && !reservedMoves.contains(nextStep)) {
+                        Tile tile = floor.getTile(nextStep);
+                        if (tile != null && tile.getActualType().isPassable()) {
+                            enemy.setTelegraphedMove(nextStep);
+                            enemy.setTelegraphedAttackTile(null);
+                            reservedMoves.add(nextStep);
+                        } else {
+                            enemy.clearTelegraph();
+                        }
+                    } else {
+                        enemy.clearTelegraph();
+                    }
+                } else {
+                    enemy.clearTelegraph();
+                }
+            } else {
+                enemy.clearTelegraph();
+            }
+        }
     }
 
     private Position getStepTowards(Position from, Position target) {

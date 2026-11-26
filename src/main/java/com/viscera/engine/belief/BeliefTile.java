@@ -52,6 +52,10 @@ public class BeliefTile implements Serializable {
         return isLie;
     }
 
+    public boolean isDeceptive() {
+        return isLie;
+    }
+
     public void setLie(boolean isLie) {
         this.isLie = isLie;
     }

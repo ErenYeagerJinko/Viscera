@@ -168,9 +168,9 @@ class RunControllerTest {
                 .get("floor").get("tiles");
 
         assertEquals("FLOOR", tiles.get(0).get("visualType").asText(), "believed hazard sent as floor");
-        for (JsonNode tile : tiles) {
-            assertTrue(tile.get("shimmering").asBoolean(), "every unverified tile shimmers: " + tile);
-        }
+        assertTrue(tiles.get(0).get("shimmering").asBoolean(), "hazard tile shimmers");
+        assertTrue(tiles.get(1).get("shimmering").asBoolean(), "deceptive tile shimmers");
+        assertFalse(tiles.get(2).get("shimmering").asBoolean(), "honest unverified tile does not shimmer");
     }
 
     @Test

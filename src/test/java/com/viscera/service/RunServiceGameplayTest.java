@@ -74,14 +74,24 @@ class RunServiceGameplayTest {
         RunResponse start = guestRun();
         RunResponse belief = runService.getRunState(start.getRunId());
 
+        boolean foundShimmering = false;
+        boolean foundClearStatic = false;
+
         for (TileDto t : belief.getFloor().getTiles()) {
             if (!t.isVerified()) {
-                assertTrue(t.isShimmering(), "every unverified tile shimmers: " + t);
                 assertFalse(HAZARDS.contains(t.getVisualType()), "believed hazard sent as hazard: " + t);
+                if (t.isShimmering()) {
+                    foundShimmering = true;
+                } else {
+                    foundClearStatic = true;
+                }
             } else {
                 assertFalse(t.isShimmering());
             }
         }
+
+        assertTrue(foundShimmering, "deceptive or uncertain tiles should shimmer");
+        assertTrue(foundClearStatic, "standard unverified terrain should remain clear static memory");
     }
 
     @Test

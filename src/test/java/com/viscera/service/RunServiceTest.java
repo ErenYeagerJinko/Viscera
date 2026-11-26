@@ -185,4 +185,26 @@ class RunServiceTest {
         assertEquals(initial.getRunId(), fetched.getRunId());
         assertEquals(initial.getTurnCount(), fetched.getTurnCount());
     }
+
+    @Test
+    @DisplayName("Process command rejects commands after game over with ValidationException")
+    void testProcessCommandRejectsWhenGameOver() throws Exception {
+        CreateRunRequest createReq = new CreateRunRequest(12345L, playerId, "GUARD", false);
+        RunResponse initial = runService.startNewRun(createReq);
+        String runId = initial.getRunId();
+
+        // Parasite starts hostless with 5 turns to possess a host.
+        // Waiting 5 turns causes parasite to expire without a host (Game Over).
+        RunResponse gameOverResp = null;
+        for (int i = 0; i < 5; i++) {
+            gameOverResp = runService.processCommand(runId, new CommandRequest("WAIT"));
+        }
+        assertNotNull(gameOverResp);
+        assertTrue(gameOverResp.isGameOver());
+
+        // Subsequent commands must be immediately rejected with 400 Bad Request / ValidationException
+        ValidationException ex = assertThrows(ValidationException.class, () ->
+                runService.processCommand(runId, new CommandRequest("WAIT")));
+        assertTrue(ex.getMessage().contains("Run has already ended"));
+    }
 }
