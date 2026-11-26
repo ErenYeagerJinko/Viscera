@@ -59,13 +59,13 @@ public class BeliefBuilder {
             }
         }
 
-        // 2. Bound lies per section (3 to 6 lies per section)
+        // 2. Bound lies per section (scaled from 25% on Floor 1 up to 45% on Floor 6)
+        int floorNum = Math.min(6, Math.max(1, floor.getFloorNumber()));
+        float falseRate = 0.25f + (floorNum - 1) * (0.20f / 5.0f);
+
         List<Section> sections = floor.getSections();
         if (sections != null && !sections.isEmpty()) {
             for (Section sec : sections) {
-                int baseLies = 3 + Math.round((1.0f - accuracy) * 7.5f);
-                int lieBudget = Math.min(6, Math.max(3, baseLies));
-
                 List<Tile> candidates = new ArrayList<>();
                 for (int y = sec.getStartY() + 1; y < sec.getEndY() - 1; y++) {
                     for (int x = sec.getStartX() + 1; x < sec.getEndX() - 1; x++) {
@@ -87,7 +87,7 @@ public class BeliefBuilder {
                     }
                 }
 
-                int liesToApply = Math.min(lieBudget, candidates.size());
+                int liesToApply = Math.min(candidates.size(), Math.max(1, Math.round(candidates.size() * falseRate)));
                 for (int i = 0; i < liesToApply; i++) {
                     int swapIdx = i + random.nextInt(candidates.size() - i);
                     Tile chosen = candidates.get(swapIdx);
@@ -100,9 +100,7 @@ public class BeliefBuilder {
                 }
             }
         } else {
-            // Fallback for unpartitioned test floors: 3 to 6 lies total
-            int baseLies = 3 + Math.round((1.0f - accuracy) * 7.5f);
-            int lieBudget = Math.min(6, Math.max(3, baseLies));
+            // Fallback for unpartitioned test floors: 25% to 45% deceptive beliefs
             List<Tile> candidates = new ArrayList<>();
             for (int y = 1; y < floor.getHeight() - 1; y++) {
                 for (int x = 1; x < floor.getWidth() - 1; x++) {
@@ -114,7 +112,7 @@ public class BeliefBuilder {
                     candidates.add(tile);
                 }
             }
-            int liesToApply = Math.min(lieBudget, candidates.size());
+            int liesToApply = Math.min(candidates.size(), Math.max(1, Math.round(candidates.size() * falseRate)));
             for (int i = 0; i < liesToApply; i++) {
                 int swapIdx = i + random.nextInt(candidates.size() - i);
                 Tile chosen = candidates.get(swapIdx);

@@ -131,11 +131,12 @@ public class FloorGenerator implements Serializable {
         floor.setTile(exitPos, new Tile(exitPos, TileType.EXIT_DOOR));
 
         // 7. Guarantee BFS reachability between start and exit
-        int shortestPath = calculateShortestPath(floor, startPos, exitPos);
-        if (shortestPath < 0) {
+        List<Position> bfsPath = findShortestPath(floor, startPos, exitPos);
+        if (bfsPath.isEmpty()) {
             carveCorridor(floor, startPos, exitPos);
-            shortestPath = calculateShortestPath(floor, startPos, exitPos);
+            bfsPath = findShortestPath(floor, startPos, exitPos);
         }
+        int shortestPath = bfsPath.isEmpty() ? -1 : bfsPath.size() - 1;
 
         // 8. Set par turns (1.5x shortest path or base turn allotment)
         int calculatedPar = (shortestPath > 0) ? (int) (shortestPath * 1.5) : (width + height);
@@ -145,7 +146,7 @@ public class FloorGenerator implements Serializable {
         placeHazardTiles(floor, sections, startPos, exitPos);
 
         // 10. Place unpossessed hosts (1 to 2 per section) for body jumping
-        placeUnpossessedHosts(floor, sections, startPos, exitPos);
+        placeUnpossessedHosts(floor, sections, startPos, exitPos, bfsPath);
 
         // 11. Spend threat budget on enemies across sections
         placeEnemies(floor, sections, startPos, exitPos);
@@ -224,24 +225,30 @@ public class FloorGenerator implements Serializable {
     }
 
     public int calculateShortestPath(Floor floor, Position start, Position goal) {
+        List<Position> path = findShortestPath(floor, start, goal);
+        return path.isEmpty() ? -1 : path.size() - 1;
+    }
+
+    public List<Position> findShortestPath(Floor floor, Position start, Position goal) {
         if (start.equals(goal)) {
-            return 0;
+            List<Position> path = new ArrayList<>();
+            path.add(start);
+            return path;
         }
 
         Queue<Position> queue = new ArrayDeque<>();
-        Map<Position, Integer> distances = new HashMap<>();
+        Map<Position, Position> parentMap = new HashMap<>();
         Set<Position> visited = new HashSet<>();
 
         queue.add(start);
-        distances.put(start, 0);
         visited.add(start);
 
+        boolean found = false;
         while (!queue.isEmpty()) {
             Position current = queue.poll();
-            int currentDist = distances.get(current);
-
             if (current.equals(goal)) {
-                return currentDist;
+                found = true;
+                break;
             }
 
             for (Direction dir : Direction.values()) {
@@ -251,13 +258,25 @@ public class FloorGenerator implements Serializable {
                     Tile tile = floor.getTile(next);
                     if (tile != null && (tile.getActualType().isPassable() || next.equals(goal))) {
                         visited.add(next);
-                        distances.put(next, currentDist + 1);
+                        parentMap.put(next, current);
                         queue.add(next);
                     }
                 }
             }
         }
-        return -1; // Unreachable
+
+        if (!found) {
+            return Collections.emptyList();
+        }
+
+        List<Position> path = new ArrayList<>();
+        Position curr = goal;
+        while (curr != null) {
+            path.add(curr);
+            curr = parentMap.get(curr);
+        }
+        Collections.reverse(path);
+        return path;
     }
 
     private void placeHazardTiles(Floor floor, List<Section> sections, Position start, Position exit) {
@@ -283,7 +302,7 @@ public class FloorGenerator implements Serializable {
         }
     }
 
-    private void placeUnpossessedHosts(Floor floor, List<Section> sections, Position start, Position exit) {
+    private void placeUnpossessedHosts(Floor floor, List<Section> sections, Position start, Position exit, List<Position> bfsPath) {
         Set<Position> occupied = new HashSet<>();
         occupied.add(start);
         occupied.add(exit);
@@ -299,9 +318,20 @@ public class FloorGenerator implements Serializable {
 
         for (Section sec : sections) {
             int hostCount = 1 + random.nextInt(2); // 1 or 2 unpossessed hosts per section
+            boolean isIntermediate = (sec.getSectionIndex() == 1 || sec.getSectionIndex() == 2);
+
             for (int i = 0; i < hostCount; i++) {
                 String hostType = HostFactory.AVAILABLE_TYPES.get(random.nextInt(HostFactory.AVAILABLE_TYPES.size()));
-                Position pos = findUnoccupiedFloorTile(floor, sec, occupied, sec.getSectionIndex() == 0 ? start : null, 2);
+                Position pos = null;
+
+                // Path-adjacent host placement: guarantee at least 1 intermediate host is on or within 1-2 tiles of BFS path
+                if (isIntermediate && i == 0 && bfsPath != null && !bfsPath.isEmpty()) {
+                    pos = findPathAdjacentFloorTile(floor, sec, occupied, bfsPath);
+                }
+
+                if (pos == null) {
+                    pos = findUnoccupiedFloorTile(floor, sec, occupied, sec.getSectionIndex() == 0 ? start : null, 2);
+                }
                 if (pos == null) {
                     pos = findUnoccupiedFloorTile(floor, sec, occupied, null, 0);
                 }
@@ -316,6 +346,47 @@ public class FloorGenerator implements Serializable {
                 }
             }
         }
+    }
+
+    private Position findPathAdjacentFloorTile(Floor floor, Section sec, Set<Position> occupied, List<Position> bfsPath) {
+        if (bfsPath == null || bfsPath.isEmpty()) {
+            return null;
+        }
+
+        List<Position> onPath = new ArrayList<>();
+        List<Position> nearPath = new ArrayList<>();
+
+        for (int y = sec.getStartY() + 1; y < sec.getEndY() - 1; y++) {
+            for (int x = sec.getStartX() + 1; x < sec.getEndX() - 1; x++) {
+                Position p = new Position(x, y);
+                if (occupied.contains(p)) continue;
+                Tile tile = floor.getTile(p);
+                if (tile == null || tile.getActualType() != TileType.FLOOR) continue;
+
+                int minDist = Integer.MAX_VALUE;
+                for (Position pathPos : bfsPath) {
+                    int d = p.manhattanDistance(pathPos);
+                    if (d < minDist) {
+                        minDist = d;
+                        if (minDist == 0) break;
+                    }
+                }
+
+                if (minDist == 0) {
+                    onPath.add(p);
+                } else if (minDist <= 2) {
+                    nearPath.add(p);
+                }
+            }
+        }
+
+        if (!onPath.isEmpty()) {
+            return onPath.get(random.nextInt(onPath.size()));
+        }
+        if (!nearPath.isEmpty()) {
+            return nearPath.get(random.nextInt(nearPath.size()));
+        }
+        return null;
     }
 
     private void placeEnemies(Floor floor, List<Section> sections, Position start, Position exit) {

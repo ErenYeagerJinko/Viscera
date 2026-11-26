@@ -128,4 +128,53 @@ class FloorGeneratorTest {
             }
         }
     }
+
+    @Test
+    @DisplayName("Should guarantee at least 1 unpossessed host in intermediate sections 1 and 2 is on or within 1-2 tiles of BFS path")
+    void testPathAdjacentHostPlacementInIntermediateSections() {
+        long[] testSeeds = {0x5EEDL, 42L, 777L, 12345L};
+
+        for (long seed : testSeeds) {
+            FloorGenerator gen = new FloorGenerator(seed);
+            Floor floor = gen.generateFloor(1);
+            List<Position> bfsPath = gen.findShortestPath(floor, floor.getStartPosition(), floor.getExitPosition());
+            assertFalse(bfsPath.isEmpty());
+
+            List<Host> hosts = gen.getGeneratedHosts();
+
+            // At least one intermediate host along the primary BFS path must be within 2 tiles of the path
+            boolean foundPathAdjacentInIntermediate = false;
+            for (Host host : hosts) {
+                if (host.getHomeSectionIndex() == 1 || host.getHomeSectionIndex() == 2) {
+                    int distToPath = bfsPath.stream()
+                            .mapToInt(p -> p.manhattanDistance(host.getPosition()))
+                            .min()
+                            .orElse(999);
+                    if (distToPath <= 2) {
+                        foundPathAdjacentInIntermediate = true;
+                        break;
+                    }
+                }
+            }
+            assertTrue(foundPathAdjacentInIntermediate,
+                    "Intermediate sections must contain at least 1 host within 2 tiles of primary BFS path on seed " + seed);
+
+            // Furthermore, any intermediate section that intersects the BFS path must have a host adjacent to it
+            for (int secIdx = 1; secIdx <= 2; secIdx++) {
+                com.viscera.engine.model.Section sec = floor.getSections().get(secIdx);
+                boolean pathCrossesSection = bfsPath.stream().anyMatch(sec::contains);
+                if (pathCrossesSection) {
+                    List<Host> sectionHosts = hosts.stream()
+                            .filter(h -> sec.contains(h.getPosition()))
+                            .toList();
+                    assertFalse(sectionHosts.isEmpty(), "Traversed section " + secIdx + " must have hosts on seed " + seed);
+
+                    boolean foundInCrossed = sectionHosts.stream()
+                            .anyMatch(h -> bfsPath.stream().mapToInt(p -> p.manhattanDistance(h.getPosition())).min().orElse(999) <= 2);
+                    assertTrue(foundInCrossed,
+                            "Traversed section " + secIdx + " must contain a host within 2 tiles of BFS path on seed " + seed);
+                }
+            }
+        }
+    }
 }
