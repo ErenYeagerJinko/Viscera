@@ -48,6 +48,7 @@ public final class SettingsScreen implements Screen {
     private final CheckBox reducedMotion = new CheckBox("Reduced motion");
     private final CheckBox highContrast = new CheckBox("High contrast");
     private final CheckBox isometric = new CheckBox("Isometric map");
+    private final CheckBox tutorialTips = new CheckBox("In-game guide");
     private final Map<GameAction, Label> keyLabels = new EnumMap<>(GameAction.class);
     private final Label status = new Label();
     private GameAction listeningFor;
@@ -91,6 +92,7 @@ public final class SettingsScreen implements Screen {
 
         reducedMotion.setOnAction(e -> settings.setReducedMotion(reducedMotion.isSelected()));
         isometric.setOnAction(e -> settings.setIsometricView(isometric.isSelected()));
+        tutorialTips.setOnAction(e -> settings.setShowTutorialTips(tutorialTips.isSelected()));
         highContrast.setOnAction(e -> {
             settings.setHighContrast(highContrast.isSelected());
             if (root.getScene() != null) {
@@ -130,7 +132,8 @@ public final class SettingsScreen implements Screen {
         importButton.setOnAction(e -> importFile());
 
         VBox display = Page.card(14, Page.section("Display"),
-                toggle(isometric, "Top-down is the default. Applies from the next run."));
+                toggle(isometric, "Top-down is the default. Applies from the next run."),
+                toggle(tutorialTips, "Show contextual tips while you play."));
         VBox access = Page.card(14, Page.section("Accessibility"),
                 toggle(reducedMotion, "No shimmer pulse, sliding, shaking, flashes or bursts."),
                 toggle(highContrast, "White and yellow outlines on black."));
@@ -263,6 +266,7 @@ public final class SettingsScreen implements Screen {
         reducedMotion.setSelected(settings.reducedMotion());
         highContrast.setSelected(settings.highContrast());
         isometric.setSelected(settings.isometricView());
+        tutorialTips.setSelected(settings.showTutorialTips());
         keyLabels.forEach((action, label) -> label.setText(settings.keys().describe(action)));
     }
 

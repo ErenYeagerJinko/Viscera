@@ -21,6 +21,7 @@ class ClientSettingsTest {
         assertEquals(ClientSettings.DEFAULT_VOLUME, s.masterVolume());
         assertFalse(s.reducedMotion());
         assertFalse(s.highContrast());
+        assertTrue(s.showTutorialTips());
         assertEquals(List.of(KeyCode.F), s.keys().keysFor(GameAction.ATTACK));
     }
 

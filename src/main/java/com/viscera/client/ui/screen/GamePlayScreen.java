@@ -4,6 +4,7 @@ import com.viscera.client.ui.audio.SoundEffects;
 import com.viscera.client.ui.component.BeliefOverlay;
 import com.viscera.client.ui.component.GameHud;
 import com.viscera.client.ui.component.MessageLogView;
+import com.viscera.client.ui.component.TutorialToast;
 import com.viscera.client.api.ApiExceptionHandler;
 import com.viscera.client.api.ServerConnection;
 import com.viscera.client.ui.component.RelicChoiceDialog;
@@ -131,6 +132,8 @@ public final class GamePlayScreen implements Screen {
     private GameHud hud;
     private MessageLogView log;
     private BeliefOverlay overlay;
+    private TutorialToast tutorialToast;
+    private final InGameTutorial tutorial = new InGameTutorial();
     private VirtualDpad dpad;
     private boolean showingTrueMap;
     /** The zoom the map is drawn at right now; it eases out during a preview and back after. */
@@ -314,7 +317,24 @@ public final class GamePlayScreen implements Screen {
         canvas.addEventHandler(MouseEvent.MOUSE_CLICKED, this::onMapClick);
 
         overlay = new BeliefOverlay();
-        pauseLayer.getChildren().addAll(viewport, overlay);
+        if (!settings.showTutorialTips()) {
+            tutorial.disableForRun();
+        }
+        tutorialToast = new TutorialToast(
+                () -> {
+                    tutorial.dismissCurrent();
+                    tutorialToast.hideTip();
+                    root.requestFocus();
+                },
+                () -> {
+                    tutorial.disableForRun();
+                    settings.setShowTutorialTips(false);
+                    tutorialToast.hideTip();
+                    root.requestFocus();
+                });
+        StackPane.setAlignment(tutorialToast, Pos.TOP_RIGHT);
+        StackPane.setMargin(tutorialToast, new Insets(16));
+        pauseLayer.getChildren().addAll(viewport, overlay, tutorialToast);
         pauseLayer.setAccessibleText("Pause menu");
         pauseShade.setStyle("-fx-background-color: rgba(11, 10, 15, 0.82);");
         pauseShade.setVisible(false);
@@ -534,10 +554,15 @@ public final class GamePlayScreen implements Screen {
                 renderer = newRenderer(run.beliefCells());
                 renderer.continueFrom(sight, clock, false, settings.reducedMotion());
                 renderer.setActors(actors(false));
+                updateTutorial(false);
             });
+            updateTutorial(false);
         }
         if ((run.floorComplete() || run.gameOver()) && !runEnding) {
             runEnding = true;
+            if (tutorialToast != null) {
+                tutorialToast.hideTip();
+            }
             boolean practice = run instanceof QuickPlayRun;
             boolean won = run.floorComplete() && (practice || run.floorNumber() >= LAST_FLOOR);
             overlay.showSticky(run.gameOver() ? "⚠ Run over." : "Floor " + run.floorNumber() + " cleared!");
@@ -599,6 +624,7 @@ public final class GamePlayScreen implements Screen {
     private void showServerTrueMap(String title) {
         SoundEffects.play(SoundEffects.Sound.REVEAL);
         showingTrueMap = true;
+        updateTutorial(false);
         // the true map arrives as the tiles that aren't shimmering: fit those on screen
         previewBox = boxOf(run.beliefCells().stream().filter(c -> !c.believed()).toList());
         int seconds = Math.max(1, Math.round(run.previewSeconds()));
@@ -707,8 +733,34 @@ public final class GamePlayScreen implements Screen {
         hud.update(new GameHud.Snapshot(run.hostName(), run.life(), run.maxLife(), run.hostless(), run.trust(),
                 run.turn(), run.par(), run.recalls(), run.lies(), run.liesToEject(), run.ejectUnlocked(),
                 run.abilityName(), run.cooldown(), run.enemyName(), run.enemyHp(), run.enemyMaxHp()));
+        updateTutorial(outcome != null && outcome.lieCaught());
         canvas.setAccessibleText("You are the " + run.hostName() + ". Faded tiles are your host's memory and may be wrong;"
                 + " clear tiles you have seen for yourself.");
+    }
+
+    private void updateTutorial(boolean lieCaught) {
+        if (run == null || tutorialToast == null || runEnding) {
+            return;
+        }
+        InGameTutorial.Tip tip = tutorial.update(new InGameTutorial.Context(
+                showingTrueMap,
+                run.hostless(),
+                run.life(),
+                run.ejectUnlocked(),
+                lieCaught,
+                run.enemyName() != null,
+                run.abilityName(),
+                run.cooldown() == 0,
+                bindings.describe(GameAction.ATTACK),
+                bindings.describe(GameAction.ABILITY),
+                bindings.describe(GameAction.RECALL),
+                bindings.describe(GameAction.EJECT)
+        ));
+        if (tip == null) {
+            tutorialToast.hideTip();
+        } else {
+            tutorialToast.showTip(tip, settings.reducedMotion());
+        }
     }
 
     private List<Actor> actors(boolean animateMoves) {
