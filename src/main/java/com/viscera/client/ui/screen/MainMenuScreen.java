@@ -71,7 +71,7 @@ public class MainMenuScreen implements Screen {
         if (cave != null) {
             art.setStyle("-fx-background-image: url('" + cave.toExternalForm()
                     + "'); -fx-background-position: center; -fx-background-size: cover;");
-            art.setEffect(new GaussianBlur(4));
+            art.setEffect(new GaussianBlur(1.2));
             bgBreath = new ScaleTransition(Duration.seconds(16), art);
             bgBreath.setFromX(1.02);
             bgBreath.setFromY(1.02);
@@ -99,6 +99,7 @@ public class MainMenuScreen implements Screen {
         Button exit = new Button("Exit");
         exit.getStyleClass().addAll(Theme.MENU_BUTTON_CLASS, Theme.GHOST_CLASS);
         exit.setMaxWidth(Double.MAX_VALUE);
+        decorateMenuButton(exit, "Exit");
         exit.setOnAction(e -> onExit.run());
         wireButtonMotion(exit);
         menuButtons.add(exit);
@@ -281,10 +282,32 @@ public class MainMenuScreen implements Screen {
         Button button = new Button(text);
         button.getStyleClass().add(Theme.MENU_BUTTON_CLASS);
         button.setMaxWidth(Double.MAX_VALUE);
+        decorateMenuButton(button, text);
         button.setOnAction(e -> screens.show(target.get()));
         wireButtonMotion(button);
         menuButtons.add(button);
         return button;
+    }
+
+    private void decorateMenuButton(Button button, String text) {
+        javafx.scene.shape.Polygon left = diamond();
+        javafx.scene.shape.Polygon right = diamond();
+        left.setOpacity(0);
+        right.setOpacity(0);
+        Label label = new Label(text.toUpperCase(java.util.Locale.ROOT));
+        label.setStyle("-fx-font-size: 14.5px; -fx-font-weight: bold; -fx-text-fill: inherit;");
+        HBox row = new HBox(12, left, label, right);
+        row.setAlignment(Pos.CENTER);
+        button.setGraphic(row);
+        button.setContentDisplay(javafx.scene.control.ContentDisplay.GRAPHIC_ONLY);
+        button.setText(text);
+        button.setUserData(new javafx.scene.shape.Polygon[]{left, right});
+    }
+
+    private static javafx.scene.shape.Polygon diamond() {
+        javafx.scene.shape.Polygon d = new javafx.scene.shape.Polygon(0, -4, 4, 0, 0, 4, -4, 0);
+        d.setFill(Color.web("#E5C878"));
+        return d;
     }
 
     private void wireButtonMotion(Button button) {
@@ -293,14 +316,25 @@ public class MainMenuScreen implements Screen {
     }
 
     private void animateButton(Button button, boolean active) {
+        if (button.getUserData() instanceof javafx.scene.shape.Polygon[] diamonds) {
+            for (javafx.scene.shape.Polygon d : diamonds) {
+                if (ClientSettings.shared().reducedMotion()) {
+                    d.setOpacity(active ? 1 : 0);
+                } else {
+                    FadeTransition ft = new FadeTransition(Duration.millis(120), d);
+                    ft.setToValue(active ? 1.0 : 0.0);
+                    ft.play();
+                }
+            }
+        }
         if (ClientSettings.shared().reducedMotion()) {
             button.setScaleX(1);
             button.setScaleY(1);
             return;
         }
         ScaleTransition scale = new ScaleTransition(Duration.millis(120), button);
-        scale.setToX(active ? 1.025 : 1.0);
-        scale.setToY(active ? 1.025 : 1.0);
+        scale.setToX(active ? 1.03 : 1.0);
+        scale.setToY(active ? 1.03 : 1.0);
         scale.play();
     }
 

@@ -6,6 +6,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.effect.GaussianBlur;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -54,13 +55,32 @@ public final class Page extends BorderPane {
         VBox header = new VBox(14, back, titles);
         VBox.setMargin(back, new Insets(0, 0, 0, -12)); // line the arrow up with the title
 
+        Region headerRule = new Region();
+        headerRule.setPrefHeight(1);
+        headerRule.setMaxWidth(Double.MAX_VALUE);
+        headerRule.setStyle("-fx-background-color: linear-gradient(to right, rgba(125, 227, 209, 0.40),"
+                + " rgba(255, 255, 255, 0.08) 55%, transparent);");
+
         footer.setAlignment(Pos.CENTER_LEFT);
-        column.getChildren().addAll(header);
+        column.getChildren().addAll(header, headerRule);
         column.setMaxWidth(CONTENT_WIDTH);
         column.setPadding(new Insets(28, 40, 28, 40));
-        StackPane centred = new StackPane(column);
-        centred.setAlignment(Pos.TOP_CENTER);
-        setCenter(centred);
+
+        StackPane backdrop = new StackPane();
+        java.net.URL bg = Page.class.getResource("/backgrounds/main_menu_tree_purple.png");
+        if (bg != null) {
+            Region art = new Region();
+            art.setStyle("-fx-background-image: url('" + bg.toExternalForm()
+                    + "'); -fx-background-position: center; -fx-background-size: cover;");
+            art.setEffect(new GaussianBlur(10));
+            backdrop.getChildren().add(art);
+        }
+        Region shade = new Region();
+        shade.setStyle("-fx-background-color: radial-gradient(center 50% 40%, radius 75%,"
+                + " rgba(11, 10, 15, 0.78) 0%, rgba(11, 10, 15, 0.96) 100%);");
+        backdrop.getChildren().addAll(shade, column);
+        StackPane.setAlignment(column, Pos.TOP_CENTER);
+        setCenter(backdrop);
     }
 
     /**

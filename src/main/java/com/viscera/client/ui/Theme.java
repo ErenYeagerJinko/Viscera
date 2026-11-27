@@ -120,92 +120,137 @@ public final class Theme {
 
             /* ---- surfaces ---- */
             .card {
-                -fx-background-color: %9$s;
-                -fx-background-radius: 12px;
-                -fx-border-color: %12$s;
-                -fx-border-radius: 12px;
+                -fx-background-color: rgba(17, 13, 22, 0.88);
+                -fx-background-radius: 10px;
+                -fx-border-color: rgba(255, 255, 255, 0.08);
+                -fx-border-width: 1px;
+                -fx-border-radius: 10px;
                 -fx-padding: 20px;
+                -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 18, 0.12, 0, 6);
             }
             .chip {
-                -fx-background-color: %10$s;
-                -fx-background-radius: 999px;
-                -fx-border-color: %12$s;
-                -fx-border-radius: 999px;
+                -fx-background-color: rgba(31, 25, 37, 0.90);
+                -fx-background-radius: 6px;
+                -fx-border-color: rgba(255, 255, 255, 0.10);
+                -fx-border-radius: 6px;
                 -fx-padding: 3px 10px;
                 -fx-font-size: 12.5px;
                 -fx-text-fill: %13$s;
             }
 
-            /* ---- buttons: secondary by default, .primary, .danger, .ghost ---- */
+            /* ---- buttons: forged dark-fantasy obsidian & crimson-gold plates ---- */
             .button {
-                -fx-background-color: %10$s;
+                -fx-background-color:
+                        #09070C,
+                        linear-gradient(to bottom, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03)),
+                        linear-gradient(to bottom, #261E30, #16111D);
+                -fx-background-insets: 0, 1, 2;
+                -fx-background-radius: 3px, 2px, 2px;
                 -fx-text-fill: %8$s;
-                -fx-border-color: %12$s;
-                -fx-border-width: 1px;
-                -fx-background-radius: 8px;
-                -fx-border-radius: 8px;
+                -fx-font-weight: bold;
                 -fx-padding: 9px 20px;
                 -fx-cursor: hand;
-                -fx-background-insets: 0;
+                -fx-border-color: transparent;
+                -fx-border-width: 0;
+                -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.55), 10, 0.15, 0, 3);
             }
             .button:hover {
-                -fx-background-color: %11$s;
-                -fx-border-color: %4$s;
+                -fx-background-color:
+                        #09070C,
+                        linear-gradient(to bottom, rgba(125, 227, 209, 0.65), rgba(125, 227, 209, 0.18)),
+                        linear-gradient(to bottom, #31273E, #1D1626);
+                -fx-effect: dropshadow(gaussian, rgba(125, 227, 209, 0.22), 14, 0.2, 0, 2);
             }
             .button:armed {
-                -fx-background-color: %2$s;
+                -fx-background-color:
+                        #060508,
+                        rgba(125, 227, 209, 0.35),
+                        linear-gradient(to bottom, #15101C, #1D1626);
+                -fx-translate-y: 1px;
             }
             .button:focused {
-                -fx-border-color: %7$s;
-                -fx-border-width: 2px;
+                -fx-background-color:
+                        #09070C,
+                        linear-gradient(to bottom, rgba(231, 217, 107, 0.85), rgba(231, 217, 107, 0.30)),
+                        linear-gradient(to bottom, #2E2439, #1A1422);
             }
             .button:disabled {
-                -fx-opacity: 0.4;
+                -fx-opacity: 0.38;
             }
             .button.primary {
-                -fx-background-color: %7$s;
-                -fx-text-fill: #1A1408;
+                -fx-background-color:
+                        #120608,
+                        linear-gradient(to bottom, #E5C878, #8A6A28),
+                        linear-gradient(to bottom, #7B1A24, #470B12);
+                -fx-background-insets: 0, 1, 2;
+                -fx-background-radius: 3px, 2px, 2px;
+                -fx-text-fill: #F5EFEA;
                 -fx-font-weight: bold;
-                -fx-border-color: %7$s;
+                -fx-effect: dropshadow(gaussian, rgba(160, 32, 46, 0.40), 16, 0.2, 0, 3);
             }
             .button.primary:hover {
-                -fx-background-color: #F2E58A;
+                -fx-background-color:
+                        #120608,
+                        linear-gradient(to bottom, #FCE7A2, #B8913E),
+                        linear-gradient(to bottom, #96222E, #5B1018);
+                -fx-text-fill: #FFFFFF;
+                -fx-effect: dropshadow(gaussian, rgba(229, 200, 120, 0.38), 20, 0.25, 0, 3);
             }
             .button.primary:armed {
-                -fx-background-color: #CFC05A;
+                -fx-background-color:
+                        #120608,
+                        #B8913E,
+                        linear-gradient(to bottom, #420A10, #5E121A);
+                -fx-translate-y: 1px;
             }
             .button.primary:focused {
-                -fx-border-color: %8$s;
+                -fx-background-color:
+                        #120608,
+                        linear-gradient(to bottom, #FFF3C4, #D4AE54),
+                        linear-gradient(to bottom, #8A1E29, #4F0E15);
             }
             .button.danger {
-                -fx-text-fill: %6$s;
-                -fx-border-color: #6B2E25;
+                -fx-background-color:
+                        #0C0607,
+                        linear-gradient(to bottom, rgba(232, 85, 61, 0.55), rgba(232, 85, 61, 0.18)),
+                        linear-gradient(to bottom, #2A1417, #1A0B0D);
+                -fx-text-fill: #F5A396;
             }
             .button.danger:hover {
-                -fx-background-color: #2C1517;
-                -fx-border-color: %6$s;
+                -fx-background-color:
+                        #0C0607,
+                        linear-gradient(to bottom, #E8553D, rgba(232, 85, 61, 0.40)),
+                        linear-gradient(to bottom, #3C1A1E, #240E11);
+                -fx-text-fill: #FFFFFF;
             }
             .button.ghost {
                 -fx-background-color: transparent;
+                -fx-background-insets: 0;
                 -fx-border-color: transparent;
                 -fx-text-fill: %13$s;
+                -fx-font-weight: normal;
                 -fx-padding: 8px 12px;
+                -fx-effect: null;
             }
             .button.ghost:hover {
-                -fx-background-color: %10$s;
+                -fx-background-color: rgba(255, 255, 255, 0.06);
+                -fx-background-insets: 0;
+                -fx-background-radius: 3px;
                 -fx-text-fill: %8$s;
             }
             .button.ghost:focused {
-                -fx-border-color: %7$s;
+                -fx-background-color: rgba(231, 217, 107, 0.08);
+                -fx-border-color: rgba(231, 217, 107, 0.55);
+                -fx-border-width: 1px;
+                -fx-border-radius: 3px;
             }
             .menu-button {
                 -fx-min-width: 280px;
-                -fx-font-size: 17px;
-                -fx-padding: 11px 24px;
-                -fx-background-color: rgba(21, 17, 26, 0.86);
-            }
-            .menu-button:hover {
-                -fx-background-color: rgba(42, 33, 49, 0.95);
+                -fx-font-size: 15.5px;
+                -fx-font-weight: bold;
+                -fx-padding: 12px 24px;
+                -fx-background-insets: 0, 1, 2;
+                -fx-background-radius: 3px, 2px, 2px;
             }
 
             /* ---- choice cards: one of a set, picked like a radio button ---- */
