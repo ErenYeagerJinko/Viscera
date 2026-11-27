@@ -24,6 +24,8 @@ public class RunState implements Serializable {
     private boolean active;
     private boolean victory;
     private boolean gameOver;
+    /** Relics taken so far this run, in order (GDD 4.4). */
+    private java.util.ArrayList<RelicType> relics = new java.util.ArrayList<>();
 
     public RunState(long seed) {
         this.seed = seed;
@@ -58,7 +60,7 @@ public class RunState implements Serializable {
         this.currentSectionIndex = 0;
         this.floorTurnCount = 0;
         this.floorLiesCaught = 0;
-        this.recallsRemaining = DEFAULT_RECALLS_PER_FLOOR;
+        resetRecalls();
     }
 
     public int getCurrentSectionIndex() {
@@ -120,7 +122,51 @@ public class RunState implements Serializable {
     }
 
     public void resetRecalls() {
-        this.recallsRemaining = DEFAULT_RECALLS_PER_FLOOR;
+        // Chrono Anchor: one extra recall per floor (GDD 4.4)
+        this.recallsRemaining = DEFAULT_RECALLS_PER_FLOOR + (hasRelic(RelicType.CHRONO_ANCHOR) ? 1 : 0);
+    }
+
+    /**
+     * Takes a relic for the rest of the run. Chrono Anchor's extra recall applies to the
+     * floor about to start as well.
+     *
+     * @param relic the relic chosen after a floor
+     */
+    public void addRelic(RelicType relic) {
+        if (relic == null || hasRelic(relic)) {
+            return;
+        }
+        relics().add(relic);
+        if (relic == RelicType.CHRONO_ANCHOR) {
+            recallsRemaining++;
+        }
+    }
+
+    /**
+     * Whether the run holds a relic.
+     *
+     * @param relic the relic
+     * @return true if it was taken
+     */
+    public boolean hasRelic(RelicType relic) {
+        return relics().contains(relic);
+    }
+
+    /**
+     * The relics taken so far.
+     *
+     * @return the relics, in the order they were taken
+     */
+    public java.util.List<RelicType> getRelics() {
+        return java.util.List.copyOf(relics());
+    }
+
+    /** The relic list, also for runs saved before relics were stored. */
+    private java.util.ArrayList<RelicType> relics() {
+        if (relics == null) {
+            relics = new java.util.ArrayList<>();
+        }
+        return relics;
     }
 
     public int getTotalScore() {

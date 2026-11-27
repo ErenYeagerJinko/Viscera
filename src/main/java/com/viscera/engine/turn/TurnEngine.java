@@ -1,5 +1,6 @@
 package com.viscera.engine.turn;
 
+import com.viscera.engine.belief.BeliefBuilder;
 import com.viscera.engine.belief.BeliefMap;
 import com.viscera.engine.belief.BeliefTile;
 import com.viscera.engine.belief.LieDetector;
@@ -11,7 +12,9 @@ import com.viscera.engine.model.GameBoard;
 import com.viscera.engine.model.Hazard;
 import com.viscera.engine.model.Host;
 import com.viscera.engine.model.Parasite;
+import com.viscera.engine.generation.SeededRandom;
 import com.viscera.engine.model.Position;
+import com.viscera.engine.model.RelicType;
 import com.viscera.engine.model.RunState;
 import com.viscera.engine.model.Tile;
 import com.viscera.engine.model.TileType;
@@ -20,6 +23,9 @@ import com.viscera.engine.pattern.observer.GameEventBus;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -42,6 +48,18 @@ public class TurnEngine implements Serializable {
     private final LieDetector lieDetector;
     private BeliefMap beliefMap;
     private GameEventBus eventBus;
+
+    /** Trust lost per caught lie (GDD 3.5); Lie Detector Optic halves it. */
+    public static final int TRUST_PER_LIE = 10;
+    /** Trust gained when a host is possessed for the first time (GDD 3.5). */
+    public static final int TRUST_PER_FRESH_HOST = 20;
+
+    /** Each host's own memory of this floor, built when it is first needed (GDD D.3). */
+    private HashMap<String, BeliefMap> hostBeliefs = new HashMap<>();
+    /** Tiles verified on this floor; a fact about the true map, kept when the host changes. */
+    private HashSet<Position> verifiedTiles = new HashSet<>();
+    /** Hosts possessed at some point this run, so only a fresh one restores trust. */
+    private HashSet<String> possessedHosts = new HashSet<>();
 
     public TurnEngine(GameBoard board, RunState runState) {
         this(board, runState, new LieDetector(), null);
@@ -78,6 +96,81 @@ public class TurnEngine implements Serializable {
 
     public void setBeliefMap(BeliefMap beliefMap) {
         this.beliefMap = beliefMap;
+    }
+
+    /**
+     * Starts a floor: forgets the last floor's memories and verified tiles and shows the first
+     * host's memory of the new one.
+     *
+     * @param firstHost the host the player is about to take, whose memory is shown first
+     */
+    public void beginFloor(Host firstHost) {
+        hostBeliefs().clear();
+        verifiedTiles().clear();
+        if (firstHost != null) {
+            showBeliefsOf(firstHost);
+        }
+    }
+
+    /**
+     * Switches the shown memory to a host's own (GDD D.3). It is built the first time and then
+     * kept, so the same host always remembers the same things; tiles already verified on this
+     * floor stay verified whatever the host believes.
+     *
+     * @param host the host whose memory to show
+     */
+    public void showBeliefsOf(Host host) {
+        Floor floor = board.getCurrentFloor();
+        if (host == null || floor == null) {
+            return;
+        }
+        BeliefMap memory = hostBeliefs().computeIfAbsent(host.getId(),
+                id -> new BeliefBuilder(new SeededRandom(beliefSeed(host, floor))).constructBeliefMap(floor, host));
+        for (Position p : verifiedTiles()) {
+            Tile actual = floor.getTile(p);
+            if (actual == null) {
+                continue;
+            }
+            BeliefTile b = memory.getBelief(p);
+            if (b == null) {
+                b = new BeliefTile(p, actual.getActualType(), false);
+                memory.putBelief(p, b);
+            }
+            b.setBelievedType(actual.getActualType());
+            b.setVerified(true);
+        }
+        this.beliefMap = memory;
+    }
+
+    /** A seed for a host's memory from the run seed, the floor and where and what the host is. */
+    private long beliefSeed(Host host, Floor floor) {
+        Position p = host.getPosition();
+        long h = runState.getSeed();
+        h = h * 31 + floor.getFloorNumber();
+        h = h * 31 + (p == null ? 0 : p.getX() * 1009L + p.getY());
+        h = h * 31 + host.getClass().getSimpleName().hashCode();
+        return h;
+    }
+
+    private HashMap<String, BeliefMap> hostBeliefs() {
+        if (hostBeliefs == null) {
+            hostBeliefs = new HashMap<>(); // a run saved before memories were kept per host
+        }
+        return hostBeliefs;
+    }
+
+    private HashSet<Position> verifiedTiles() {
+        if (verifiedTiles == null) {
+            verifiedTiles = new HashSet<>();
+        }
+        return verifiedTiles;
+    }
+
+    private HashSet<String> possessedHosts() {
+        if (possessedHosts == null) {
+            possessedHosts = new HashSet<>();
+        }
+        return possessedHosts;
     }
 
     public GameEventBus getEventBus() {
@@ -130,28 +223,36 @@ public class TurnEngine implements Serializable {
             // Case A: Host encounter (hostless possession OR host-to-host body transform)
             if (entity instanceof Host targetHost && targetHost.isAlive() && targetHost != parasite.getCurrentHost()) {
                 Host previousHost = parasite.getCurrentHost();
-                boolean sameHostType = previousHost != null && previousHost.getClass().equals(targetHost.getClass());
-
                 if (previousHost != null) {
+                    // the body left behind keeps the life it had: re-entering it later restores nothing
                     previousHost.setPosition(currentPos);
                     parasite.eject();
                 }
-
+                boolean fresh = possessedHosts().add(targetHost.getId());
+                // possessing costs the new host 1 + swaps this floor (GDD 3.4), applied in possess()
                 parasite.possess(targetHost);
-
-                if (sameHostType) {
-                    // Same host jumping in same host resets stats like health to fresh first-possession state
-                    targetHost.setCurrentHp(targetHost.getMaxHp() - 1);
-                    targetHost.resetCooldowns();
-                    targetHost.resetCaughtLies();
+                if (runState.hasRelic(RelicType.VIRAL_SYMBIOSIS)) {
+                    targetHost.heal(1); // Viral Symbiosis: possession strain -1
                 }
-
-                String msg = sameHostType
-                        ? "Transferred into another " + targetHost.getName() + " (health and abilities restored)!"
-                        : (previousHost != null
-                                ? "Transformed into " + targetHost.getName() + "!"
-                                : "Possessed " + targetHost.getName() + ".");
-                return finalizeTurn(0, false, false, msg);
+                if (!targetHost.isAlive()) {
+                    // the strain of the jump was too much for a worn-out body: it dies and the
+                    // parasite is left without a host
+                    parasite.eject();
+                    parasite.setPosition(targetPos);
+                    board.removeEntity(targetHost);
+                    boolean lie = verifySurroundings(targetPos, floor, null);
+                    return finalizeTurn(0, lie, false, "The " + targetHost.getName()
+                            + " was too weak to take you and collapses.");
+                }
+                if (fresh) {
+                    runState.adjustTrust(TRUST_PER_FRESH_HOST);
+                }
+                showBeliefsOf(targetHost);
+                String msg = previousHost != null
+                        ? "Transformed into " + targetHost.getName() + "!"
+                        : "Possessed " + targetHost.getName() + ".";
+                boolean lie = verifySurroundings(targetPos, floor, targetHost);
+                return finalizeTurn(0, lie, false, msg);
             }
 
             // Case B: Enemy encounter -> MELEE ATTACK
@@ -238,10 +339,22 @@ public class TurnEngine implements Serializable {
         int totalDamageToPlayer = initialDamage;
         Host currentHost = parasite.getCurrentHost();
 
+        // Trust at 0: the host rebels and throws the parasite out (GDD 3.5)
+        if (lieCaught && currentHost != null && runState.getTrustScore() <= 0) {
+            parasite.eject();
+            actionMessage = (actionMessage == null ? "" : actionMessage + " ")
+                    + "Your host no longer trusts you and casts you out!";
+            currentHost = null;
+        }
+
         // 1. Host Life Drain or Hostless Countdown
         if (currentHost != null && currentHost.isAlive()) {
             int preDrainHp = currentHost.getCurrentHp();
             currentHost.applyTurnDrain();
+            if (runState.hasRelic(RelicType.VIRAL_SYMBIOSIS) && runState.getTurnCount() % 3 == 2
+                    && currentHost.isAlive() && currentHost.getCurrentHp() < preDrainHp) {
+                currentHost.heal(1); // Viral Symbiosis: drain reduced by 1 every 3rd turn
+            }
             totalDamageToPlayer += Math.max(0, preDrainHp - currentHost.getCurrentHp());
             currentHost.decrementCooldown();
 
@@ -260,6 +373,11 @@ public class TurnEngine implements Serializable {
         // 2. Enemy AI Turn
         int enemyDamage = resolveEnemyTurns(parasite);
         totalDamageToPlayer += enemyDamage;
+
+        // Brace wears off a turn at a time
+        if (parasite.getCurrentHost() != null) {
+            parasite.getCurrentHost().tickBrace();
+        }
 
         // 3. Increment Run Turns
         runState.incrementTurn();
@@ -280,6 +398,11 @@ public class TurnEngine implements Serializable {
         return new TurnResult(true, totalDamageToPlayer, lieCaught, false, false, actionMessage, TurnPhase.POST_TURN_CHECK);
     }
 
+    /** An enemy's detection radius; Phantom Stride makes enemies notice the player 1 tile later. */
+    private int detectionRadius(Enemy enemy) {
+        return enemy.getDetectionRadius() - (runState.hasRelic(RelicType.PHANTOM_STRIDE) ? 1 : 0);
+    }
+
     private int resolveEnemyTurns(Parasite parasite) {
         Entity target = parasite.isHostless() ? parasite : parasite.getCurrentHost();
         if (target == null || !target.isAlive()) {
@@ -296,11 +419,15 @@ public class TurnEngine implements Serializable {
             }
 
             int dist = enemy.getPosition().manhattanDistance(playerPos);
-            if (dist <= enemy.getDetectionRadius()) {
+            if (dist <= detectionRadius(enemy)) {
                 // If adjacent, attack player
                 if (dist == 1) {
                     int preHp = target.getCurrentHp();
-                    target.takeDamage(enemy.getAttackPower());
+                    int power = enemy.getAttackPower();
+                    if (target instanceof Host && runState.hasRelic(RelicType.IRON_PLATING)) {
+                        power = Math.max(1, power - 1); // Iron Plating: -1 from every hit, at least 1
+                    }
+                    target.takeDamage(power);
                     totalEnemyDamage += Math.max(0, preHp - target.getCurrentHp());
 
                     if (target instanceof Host host && !host.isAlive()) {
@@ -358,7 +485,7 @@ public class TurnEngine implements Serializable {
             }
 
             int dist = enemy.getPosition().manhattanDistance(playerPos);
-            if (dist <= enemy.getDetectionRadius()) {
+            if (dist <= detectionRadius(enemy)) {
                 if (dist == 1) {
                     enemy.setTelegraphedAttackTile(playerPos);
                     enemy.setTelegraphedMove(null);
@@ -402,28 +529,76 @@ public class TurnEngine implements Serializable {
         return bestPos;
     }
 
+    /**
+     * Step 2 of a turn (GDD 3.5, D-05): the tiles around the parasite are verified. Terrain is
+     * verified from next door; a hazard only by standing on it, so a hazard remembered as floor
+     * can still hurt and be caught as a lie. Sensory Web widens the ring by one.
+     */
     private boolean verifySurroundings(Position center, Floor floor, Host host) {
         if (beliefMap == null || center == null || floor == null) {
             return false;
         }
-
-        boolean caughtLie = false;
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dy = -1; dy <= 1; dy++) {
+        int radius = 1 + (runState.hasRelic(RelicType.SENSORY_WEB) ? 1 : 0);
+        List<Position> ring = new java.util.ArrayList<>();
+        for (int dy = -radius; dy <= radius; dy++) {
+            for (int dx = -radius; dx <= radius; dx++) {
                 Position p = new Position(center.getX() + dx, center.getY() + dy);
-                if (floor.inBounds(p)) {
-                    Tile actualTile = floor.getTile(p);
-                    BeliefTile believedTile = beliefMap.getBelief(p);
-                    if (actualTile != null && believedTile != null && !believedTile.isVerified()) {
-                        if (lieDetector.verifyTile(actualTile, believedTile, host, runState)) {
-                            caughtLie = true;
-                        }
-                    }
+                Tile actual = floor.inBounds(p) ? floor.getTile(p) : null;
+                boolean contact = dx == 0 && dy == 0;
+                if (actual != null && (contact || !actual.getActualType().isHazard())) {
+                    ring.add(p);
                 }
             }
         }
+        return verify(ring, host) > 0;
+    }
 
-        return caughtLie;
+    /**
+     * Verifies a set of tiles, for example the area an Echo or a Flare reveals. Hazards in it are
+     * verified too. Each tile whose remembered type was wrong is a caught lie: it counts on the
+     * host and the run and costs trust.
+     *
+     * @param tiles the tiles to verify
+     * @return how many lies were caught
+     */
+    public int verifyArea(Collection<Position> tiles) {
+        Parasite parasite = getActiveParasite();
+        return verify(tiles, parasite == null ? null : parasite.getCurrentHost());
+    }
+
+    private int verify(Collection<Position> tiles, Host host) {
+        Floor floor = board.getCurrentFloor();
+        if (beliefMap == null || floor == null) {
+            return 0;
+        }
+        int lies = 0;
+        for (Position p : tiles) {
+            Tile actual = floor.inBounds(p) ? floor.getTile(p) : null;
+            if (actual == null) {
+                continue;
+            }
+            verifiedTiles().add(p);
+            BeliefTile believed = beliefMap.getBelief(p);
+            if (believed == null) {
+                // a tile the host had no memory of: now known, but not a lie (GDD D.4)
+                BeliefTile known = new BeliefTile(p, actual.getActualType(), false);
+                known.setVerified(true);
+                beliefMap.putBelief(p, known);
+                actual.setVerified(true);
+            } else if (!believed.isVerified()) {
+                boolean wrong = believed.getBelievedType() != actual.getActualType();
+                // one false memory is one lie: the rest of an exposed patch is put right quietly
+                if (wrong && beliefMap.exposePatch(believed.getPatch())) {
+                    lieDetector.verifyTile(actual, believed, host, runState);
+                    lies++;
+                    runState.adjustTrust(-(runState.hasRelic(RelicType.LIE_DETECTOR_OPTIC)
+                            ? TRUST_PER_LIE / 2 : TRUST_PER_LIE));
+                } else {
+                    lieDetector.verifyTile(actual, believed);
+                }
+            }
+        }
+        return lies;
     }
 
     public Parasite getActiveParasite() {

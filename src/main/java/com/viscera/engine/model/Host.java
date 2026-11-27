@@ -21,6 +21,8 @@ public abstract class Host extends Entity {
     protected String attackAbilityName;
     protected int attackAbilityCooldown;
     protected int attackAbilityCooldownRemaining;
+    /** Turns left of Brace's damage reduction (GDD: -50 % for 2 turns). */
+    protected int braceTurnsRemaining;
 
     public Host(String id, String name, Position position, int maxHp,
                 int lifeDrainPerTurn, int abilityCooldown, float beliefAccuracy,
@@ -148,6 +150,37 @@ public abstract class Host extends Entity {
 
     public int getAttackAbilityCooldownRemaining() {
         return attackAbilityCooldownRemaining;
+    }
+
+    /**
+     * Starts Brace: incoming damage is halved for the given number of turns.
+     *
+     * @param turns how many turns the buff lasts
+     */
+    public void brace(int turns) {
+        this.braceTurnsRemaining = Math.max(braceTurnsRemaining, turns);
+    }
+
+    /**
+     * Whether Brace is active.
+     *
+     * @return true while incoming damage is halved
+     */
+    public boolean isBraced() {
+        return braceTurnsRemaining > 0;
+    }
+
+    /** Counts one turn off Brace; called at the end of every turn. */
+    public void tickBrace() {
+        if (braceTurnsRemaining > 0) {
+            braceTurnsRemaining--;
+        }
+    }
+
+    /** Halves damage while Brace is active (rounded up, so a hit always hurts a little). */
+    @Override
+    public void takeDamage(int amount) {
+        super.takeDamage(isBraced() && amount > 0 ? (amount + 1) / 2 : amount);
     }
 
     public abstract void applyTurnDrain();

@@ -20,6 +20,8 @@ public class BeliefMap implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private final Map<Position, BeliefTile> beliefTiles;
+    /** False memories already exposed; their other tiles are put right without counting again. */
+    private java.util.HashSet<Integer> exposedPatches = new java.util.HashSet<>();
 
     public BeliefMap() {
         this.beliefTiles = new HashMap<>();
@@ -84,5 +86,18 @@ public class BeliefMap implements Serializable {
 
     public int size() {
         return beliefTiles.size();
+    }
+
+    /**
+     * Marks a false memory as exposed. One false memory is one lie, however many tiles it covers.
+     *
+     * @param patch the patch number
+     * @return true the first time, false if it was already exposed
+     */
+    public boolean exposePatch(int patch) {
+        if (exposedPatches == null) {
+            exposedPatches = new java.util.HashSet<>();
+        }
+        return patch <= 0 || exposedPatches.add(patch);
     }
 }

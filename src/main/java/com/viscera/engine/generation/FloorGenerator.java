@@ -138,9 +138,9 @@ public class FloorGenerator implements Serializable {
         }
         int shortestPath = bfsPath.isEmpty() ? -1 : bfsPath.size() - 1;
 
-        // 8. Set par turns (1.5x shortest path or base turn allotment)
-        int calculatedPar = (shortestPath > 0) ? (int) (shortestPath * 1.5) : (width + height);
-        floor.setParTurns(Math.max(25, calculatedPar));
+        // 8. Par = BFS shortest path x 1.4, rounded up (GDD 3.8)
+        int calculatedPar = (shortestPath > 0) ? (int) Math.ceil(shortestPath * 1.4) : (width + height);
+        floor.setParTurns(calculatedPar);
 
         // 9. Scatter environmental hazards according to hazard budget
         placeHazardTiles(floor, sections, startPos, exitPos);
@@ -318,15 +318,22 @@ public class FloorGenerator implements Serializable {
 
         for (Section sec : sections) {
             int hostCount = 1 + random.nextInt(2); // 1 or 2 unpossessed hosts per section
-            boolean isIntermediate = (sec.getSectionIndex() == 1 || sec.getSectionIndex() == 2);
+            // every section after the first gets a body near the route; the first already has the
+            // starting host beside the entrance
+            boolean isIntermediate = sec.getSectionIndex() >= 1;
 
             for (int i = 0; i < hostCount; i++) {
                 String hostType = HostFactory.AVAILABLE_TYPES.get(random.nextInt(HostFactory.AVAILABLE_TYPES.size()));
                 Position pos = null;
 
-                // Path-adjacent host placement: guarantee at least 1 intermediate host is on or within 1-2 tiles of BFS path
+                // Path-adjacent host placement: at least 1 host per later section on or within 1-2 tiles of the BFS path
                 if (isIntermediate && i == 0 && bfsPath != null && !bfsPath.isEmpty()) {
                     pos = findPathAdjacentFloorTile(floor, sec, occupied, bfsPath);
+                    if (pos != null && floor.getFloorNumber() <= 2) {
+                        // early floors teach the swap: the body by the route is a lasting one, a tough
+                        // but forgetful Guard or a sharp but frail Scout (GDD 4.1 trade-off)
+                        hostType = floor.getFloorNumber() == 1 || random.nextInt(2) == 0 ? "GUARD" : "SCOUT";
+                    }
                 }
 
                 if (pos == null) {
