@@ -81,6 +81,11 @@ public final class SettingsScreen implements Screen {
         audio.setMaxWidth(Double.MAX_VALUE);
         master.setMaxWidth(Double.MAX_VALUE);
         effects.setMaxWidth(Double.MAX_VALUE);
+        // a short sound when a slider is let go, so the new level can be heard
+        master.setOnMouseReleased(e -> com.viscera.client.ui.audio.SoundEffects.play(
+                com.viscera.client.ui.audio.SoundEffects.Sound.HIT));
+        effects.setOnMouseReleased(e -> com.viscera.client.ui.audio.SoundEffects.play(
+                com.viscera.client.ui.audio.SoundEffects.Sound.HIT));
         audio.addRow(0, dim("Master volume"), master, masterValue);
         audio.addRow(1, dim("Effects volume"), effects, effectsValue);
 

@@ -1,5 +1,6 @@
 package com.viscera.client.ui.screen;
 
+import com.viscera.client.ui.audio.SoundEffects;
 import com.viscera.client.ui.component.BeliefOverlay;
 import com.viscera.client.ui.component.GameHud;
 import com.viscera.client.ui.component.MessageLogView;
@@ -108,6 +109,10 @@ public final class GamePlayScreen implements Screen {
     private boolean waiting;
     /** One input that arrived while the server was answering, played next. */
     private PlayerIntent pending;
+    /** When the last lie was caught, on the frame clock; far in the past until then. */
+    private double lastLieAt = Double.NEGATIVE_INFINITY;
+    /** The next floor's preview, held back while the relic is being chosen; null otherwise. */
+    private String previewAfterRelic;
     private PlayerIntent lastIntent;
     private double nudgeAt = Double.NEGATIVE_INFINITY;
     private double nudgeX;
@@ -115,6 +120,10 @@ public final class GamePlayScreen implements Screen {
     private final String hostType;
     private final String playerId;
     private final List<FloorResult> clearedFloors = new ArrayList<>();
+    /** The run's turn count when the current floor began. */
+    private int floorStartTurn;
+    /** The floor the view last showed, to notice a new one. */
+    private int shownFloor;
     private CanvasRenderer renderer;
     private MapView view;
     private Camera2D camera;
@@ -282,6 +291,8 @@ public final class GamePlayScreen implements Screen {
 
     private void buildRun(ScreenManager screens, RunView chosen, String note) {
         run = chosen;
+        floorStartTurn = run.turn();
+        shownFloor = run.floorNumber();
         // the view is chosen when the run starts; changing it in Settings applies to the next run
         view = MapView.of(settings.isometricView(), run.width(), run.height());
         renderer = newRenderer(run.beliefCells());
@@ -469,22 +480,45 @@ public final class GamePlayScreen implements Screen {
         if (outcome.messages().contains(LogText.WALL) && lastIntent != null) {
             nudge(lastIntent.direction());
         }
+        boolean possessed = outcome.effects().stream().anyMatch(e -> e.strip().equals("possess"));
+        boolean killed = outcome.effects().stream().anyMatch(e -> e.strip().equals("death") && switch (e.art()) {
+            case GUARD, BAT, SCOUT, MEDIC -> false;
+            default -> true;
+        });
+        boolean ending = !runEnding && (run.gameOver() || run.floorComplete());
+        SoundEffects.Sound sound = soundFor(ending && run.gameOver(), ending && run.floorComplete(),
+                outcome.lieCaught(), possessed, killed, outcome.playerHit(), outcome.crawlerHit(),
+                outcome.messages().contains(LogText.WALL), outcome.turnTaken());
+        if (sound != null) {
+            SoundEffects.play(sound);
+        }
+        boolean repeatLie = outcome.lieCaught() && BeliefOverlay.isRepeat(clock - lastLieAt);
         if (outcome.lieCaught()) {
             bursts.add(new EffectLayer.Burst("lie_caught", run.playerX(), run.playerY(), clock));
-            shake(0.20, 6);
+            if (!repeatLie) {
+                shake(0.20, 6);
+            }
+            lastLieAt = clock;
         } else if (outcome.playerHit()) {
             shake(0.15, 4);
         }
         refreshView(outcome);
         if (outcome.lieCaught()) {
             overlay.showLieCaught(run.hostless() ? run.liesToEject() : run.lies(),
-                    run.liesToEject(), settings.reducedMotion());
+                    run.liesToEject(), settings.reducedMotion() || repeatLie);
         }
         if (outcome.recall() && run.trueCells() == null) {
             // a server preview or recall: the response already holds the true map of the section
             boolean recalled = outcome.messages().stream().anyMatch(m -> m.toLowerCase(java.util.Locale.ROOT)
                     .contains("recall"));
-            showServerTrueMap(recalled ? "Recall" : "Section preview");
+            if (run.floorComplete() && !runEnding) {
+                // the step onto the exit also brings the next floor's preview: it waits until the
+                // relic is chosen, so it isn't spent behind the dialog and the "cleared" banner
+                // below can't cancel its countdown (which would leave input blocked for good)
+                previewAfterRelic = "Section preview";
+            } else {
+                showServerTrueMap(recalled ? "Recall" : "Section preview");
+            }
         } else if (outcome.recall() && run.trueCells() != null) {
             showingTrueMap = true;
             previewBox = boxOf(run.trueCells());
@@ -492,6 +526,7 @@ public final class GamePlayScreen implements Screen {
             renderer = newRenderer(run.trueCells());
             renderer.continueFrom(memory, clock, false, settings.reducedMotion());
             renderer.setActors(actors(false));
+            SoundEffects.play(SoundEffects.Sound.REVEAL);
             overlay.showTrueMap("Recall", RECALL_SECONDS, () -> {
                 showingTrueMap = false;
                 previewBox = null;
@@ -520,11 +555,49 @@ public final class GamePlayScreen implements Screen {
     }
 
     /**
+     * The one sound a turn makes: when several things happen at once, the one that matters most
+     * is heard, so a busy turn doesn't turn into noise.
+     *
+     * @param lost        the run was lost this turn
+     * @param cleared     the floor was cleared this turn
+     * @param lie         a lie was caught
+     * @param possessed   the parasite took over a host
+     * @param killed      an enemy died
+     * @param hurt        the player's body took damage
+     * @param hit         the player's attack landed
+     * @param bump        the player walked into a wall
+     * @param step        a turn passed
+     * @return the sound to play, or null for none
+     */
+    static SoundEffects.Sound soundFor(boolean lost, boolean cleared, boolean lie, boolean possessed, boolean killed,
+                                       boolean hurt, boolean hit, boolean bump, boolean step) {
+        if (lost) {
+            return SoundEffects.Sound.DEATH;
+        } else if (cleared) {
+            return SoundEffects.Sound.FLOOR_CLEAR;
+        } else if (lie) {
+            return SoundEffects.Sound.LIE;
+        } else if (possessed) {
+            return SoundEffects.Sound.POSSESS;
+        } else if (killed) {
+            return SoundEffects.Sound.KILL;
+        } else if (hurt) {
+            return SoundEffects.Sound.HURT;
+        } else if (hit) {
+            return SoundEffects.Sound.HIT;
+        } else if (bump) {
+            return SoundEffects.Sound.BUMP;
+        }
+        return step ? SoundEffects.Sound.STEP : null;
+    }
+
+    /**
      * Keeps the true map from the server on screen for its preview time, with a
      * countdown, then asks for the normal belief view again. Input is ignored
      * meanwhile, like the server does until the preview is over (GDD).
      */
     private void showServerTrueMap(String title) {
+        SoundEffects.play(SoundEffects.Sound.REVEAL);
         showingTrueMap = true;
         // the true map arrives as the tiles that aren't shimmering: fit those on screen
         previewBox = boxOf(run.beliefCells().stream().filter(c -> !c.believed()).toList());
@@ -549,12 +622,29 @@ public final class GamePlayScreen implements Screen {
             dialog.initOwner(root.getScene().getWindow());
         }
         // show() rather than showAndWait(): this runs from an animation callback
+        boolean[] handled = {false};
         dialog.setOnHidden(e -> {
+            // a Dialog can report "hidden" twice; a second pass would record the floor again and
+            // hide the overlay, cancelling the next floor's preview and leaving input blocked
+            if (handled[0]) {
+                return;
+            }
+            handled[0] = true;
             Relic relic = dialog.getResult();
             if (relic != null) {
                 log.add("You take " + relic.name() + ".");
+                if (run instanceof ServerRun serverRun) {
+                    // the relic's effect lives on the server for the rest of the run
+                    serverRun.chooseRelic(relic.id()).whenComplete((ok, error) -> onFx(() -> {
+                        if (error != null) {
+                            log.add("⚠ " + ApiExceptionHandler.friendlyMessage(error));
+                        }
+                    }));
+                }
             }
-            clearedFloors.add(new FloorResult(floor, run.hostLifeLeft(), run.turn(), run.par(), run.floorLies(),
+            // the server counts turns over the whole run; a floor's score needs that floor's own turns
+            clearedFloors.add(new FloorResult(floor, run.hostLifeLeft(), run.turn() - floorStartTurn, run.par(),
+                    run.floorLies(),
                     relic == null ? null : relic.name()));
             if (runWon || run.gameOver()) {
                 showSummary();
@@ -563,6 +653,11 @@ public final class GamePlayScreen implements Screen {
                 overlay.hide();
                 runEnding = false;
                 log.add("Head on to floor " + (floor + 1) + ".");
+                if (previewAfterRelic != null) {
+                    String title = previewAfterRelic;
+                    previewAfterRelic = null;
+                    showServerTrueMap(title);
+                }
             }
         });
         dialog.show();
@@ -575,12 +670,17 @@ public final class GamePlayScreen implements Screen {
         }
         LogText.Ending ending = run.gameOver() && !victory ? run.ending() : null;
         screens.replace(new RunSummaryScreen(screens, new RunSummary(runSeed(), player, clearedFloors,
-                run.hostsUsed(), victory, ending == null ? null : ending.cause(), ending == null ? null : ending.tip())));
+                run.hostsUsed(), victory, ending == null ? null : ending.cause(), ending == null ? null : ending.tip(),
+                run.floorNumber())));
     }
 
     // -------------------------------------------------------------- view
 
     private void refreshView(RunView.Outcome outcome) {
+        if (run.floorNumber() != shownFloor) {
+            shownFloor = run.floorNumber();
+            floorStartTurn = run.turn();
+        }
         if (run.width() != view.columns() || run.height() != view.rows()) {
             // a new floor of a different size: rebuild the view and camera
             view = MapView.of(view.isometric(), run.width(), run.height());
