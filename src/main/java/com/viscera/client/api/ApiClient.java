@@ -115,6 +115,18 @@ public class ApiClient {
     }
 
     /**
+     * Takes the relic chosen after a floor; it lasts for the rest of the run.
+     *
+     * @param runId     run id
+     * @param relicType the relic, for example {@code IRON_PLATING}
+     * @return the run's view after taking it
+     */
+    public CompletableFuture<RunResponse> chooseRelic(String runId, String relicType) {
+        return send("POST", RestRoutes.path(RestRoutes.RUN_RELIC, runId) + "?type="
+                + java.net.URLEncoder.encode(relicType, java.nio.charset.StandardCharsets.UTF_8), null, RunResponse.class);
+    }
+
+    /**
      * Saves a run in its profile's save slot and closes it (save and quit).
      *
      * @param runId run id

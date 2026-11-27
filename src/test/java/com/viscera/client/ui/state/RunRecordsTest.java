@@ -29,12 +29,12 @@ class RunRecordsTest {
 
     @Test
     void offerIsThreeDistinctUnownedRelicsAndRepeatable() {
-        List<RunRecords.Relic> offer = RunRecords.offer(42L, 1, List.of("DEEP_MEMORY"));
+        List<RunRecords.Relic> offer = RunRecords.offer(42L, 1, List.of("CHRONO_ANCHOR"));
 
         assertEquals(3, offer.size());
         assertEquals(3, new HashSet<>(offer).size());
-        assertTrue(offer.stream().noneMatch(r -> r.id().equals("DEEP_MEMORY")));
-        assertEquals(offer, RunRecords.offer(42L, 1, List.of("DEEP_MEMORY")));
+        assertTrue(offer.stream().noneMatch(r -> r.id().equals("CHRONO_ANCHOR")));
+        assertEquals(offer, RunRecords.offer(42L, 1, List.of("CHRONO_ANCHOR")));
     }
 
     @Test
@@ -47,7 +47,7 @@ class RunRecordsTest {
     @Test
     void summaryTotals() {
         RunRecords.RunSummary summary = new RunRecords.RunSummary(7L, "Eren", List.of(
-                new RunRecords.FloorResult(1, 20, 25, 30, 2, "Deep Memory"),
+                new RunRecords.FloorResult(1, 20, 25, 30, 2, "Chrono Anchor"),
                 new RunRecords.FloorResult(2, 10, 40, 30, 0, null)), List.of("Guard", "Medic"), false);
 
         assertEquals(ScoreFormula.floorScore(20, 30, 25, 2) + ScoreFormula.floorScore(10, 30, 40, 0),

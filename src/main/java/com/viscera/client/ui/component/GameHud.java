@@ -80,11 +80,12 @@ public final class GameHud extends VBox {
      * @param onAction called with the action of a pressed button
      */
     public GameHud(KeyBindingConfig bindings, Consumer<GameAction> onAction) {
-        super(14);
+        // tight enough that the HUD and the D-pad fit beside the map at 1280×720 without a scrollbar
+        super(10);
         this.bindings = Objects.requireNonNull(bindings, "bindings");
         Objects.requireNonNull(onAction, "onAction");
         getStyleClass().add(Theme.CARD_CLASS);
-        setPadding(new Insets(16));
+        setPadding(new Insets(14));
 
         role.getStyleClass().add(Theme.EYEBROW_CLASS);
         hostName.setStyle("-fx-font-size: 21px; -fx-font-weight: bold;");

@@ -168,9 +168,28 @@ class RunControllerTest {
                 .get("floor").get("tiles");
 
         assertEquals("FLOOR", tiles.get(0).get("visualType").asText(), "believed hazard sent as floor");
-        assertTrue(tiles.get(0).get("shimmering").asBoolean(), "hazard tile shimmers");
-        assertTrue(tiles.get(1).get("shimmering").asBoolean(), "deceptive tile shimmers");
-        assertFalse(tiles.get(2).get("shimmering").asBoolean(), "honest unverified tile does not shimmer");
+        for (JsonNode tile : tiles) {
+            assertTrue(tile.get("shimmering").asBoolean(), "every unverified tile shimmers: " + tile);
+        }
+    }
+
+    @Test
+    void choosingARelicPassesItOnAndReturnsTheFilteredView() throws Exception {
+        when(runs.chooseRelic("run-1", "IRON_PLATING")).thenReturn(view(new TileDto(0, 0, "SPIKES", false, false)));
+
+        HttpResponse<String> r = send("POST", RestRoutes.path(RestRoutes.RUN_RELIC, "run-1") + "?type=iron_plating", null);
+
+        assertEquals(200, r.statusCode());
+        verify(runs).chooseRelic("run-1", "IRON_PLATING");
+        assertEquals("FLOOR", json(r).get("floor").get("tiles").get(0).get("visualType").asText(), "still filtered");
+    }
+
+    @Test
+    void choosingNoRelicIs400() throws Exception {
+        HttpResponse<String> r = send("POST", RestRoutes.path(RestRoutes.RUN_RELIC, "run-1"), null);
+
+        assertEquals(400, r.statusCode());
+        verify(runs, never()).chooseRelic(any(), any());
     }
 
     @Test

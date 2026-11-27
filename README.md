@@ -126,8 +126,8 @@ All visual and audio assets (sprites, isometric tilesets, textures, audio) are h
 
 ## 🎨 Visual Presentation Model
 
-* **Map:** Rendered exclusively in **2.5D Isometric projection** ($x_s = (x - y) \cdot \frac{tileW}{2}$, $y_s = (x + y) \cdot \frac{tileH}{4}$) with diamond tiles and wall height extrusion.
-* **Entities:** Rendered as **2D billboard sprites** anchored to the center of each isometric tile coordinate.
+* **Map:** **Top-down** by default (32×32 tiles), with a **2.5D isometric** view selectable in Settings ($x_s = (x - y) \cdot \frac{tileW}{2}$, $y_s = (x + y) \cdot \frac{tileH}{4}$, diamond tiles with extruded walls).
+* **Entities:** Rendered as **2D sprites** anchored to the center of each tile, with next-step telegraphs for enemies.
 * **Belief Layer:** Unverified believed tiles shimmer dynamically with alpha oscillations; verified tiles are drawn solid.
 
 ---
@@ -137,7 +137,7 @@ All visual and audio assets (sprites, isometric tilesets, textures, audio) are h
 - **Java Version:** OpenJDK 21 (LTS) or higher
 - **Build Tool:** Apache Maven 3.9+
 - **Testing Framework:** **JUnit 5** with **Mockito** for mock data and dependency isolation.
-- **Testing Scope:** Testing is strictly focused on the **Business Layer (BL)** (`com.viscera.engine.*` and `com.viscera.service.*`) to verify deterministic generation, belief map lie detection, and turn mechanics without requiring live databases.
+- **Testing Scope:** The **Business Layer** (`com.viscera.engine.*`, `com.viscera.service.*`) is tested for deterministic generation, belief map lie detection and turn mechanics without live databases; the **REST layer** (`com.viscera.api.*`) for status codes and the visibility rule; and the **client** (`com.viscera.client.*`) for input mapping, rendering maths and screen logic.
 
 ### Common Commands:
 ```bash
@@ -149,6 +149,9 @@ mvn test
 
 # Package the application
 mvn clean package
+
+# Run the game (starts the local game server, then opens the window)
+mvn javafx:run
 ```
 
 ---

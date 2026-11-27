@@ -40,8 +40,8 @@ public final class RelicChoiceDialog extends Dialog<Relic> {
 
     /** Icon file for each relic, from the items pack. */
     private static final Map<String, String> ICONS = Map.of(
-            "IRON_STOMACH", "relic_1", "DEEP_MEMORY", "relic_2", "QUICK_SHIFT", "relic_3",
-            "SILVER_TONGUE", "relic_4", "BARBED_CLAWS", "relic_5", "SECOND_SIGHT", "relic_6");
+            "VIRAL_SYMBIOSIS", "relic_1", "CHRONO_ANCHOR", "relic_2", "PHANTOM_STRIDE", "relic_3",
+            "SENSORY_WEB", "relic_4", "IRON_PLATING", "relic_5", "LIE_DETECTOR_OPTIC", "relic_6");
     private static final double CARD_ICON = 96;
     private static final double CARD_WIDTH = 180;
     private static final double CARD_HEIGHT = 300;

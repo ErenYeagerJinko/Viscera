@@ -58,11 +58,11 @@ public final class RunSummaryScreen implements Screen {
      */
     public RunSummaryScreen(ScreenManager screens, RunSummary summary) {
         this.summary = summary;
-        String headingText = summary.victory() ? "Victory!"
-                : summary.floors().isEmpty() ? "Run over" : "Floor cleared";
+        String headingText = heading(summary);
         Label heading = new Label(headingText);
         heading.getStyleClass().add(Theme.TITLE_CLASS);
-        Label who = new Label(summary.label() + "  ·  seed " + SeedParser.format(summary.seed()));
+        Label who = new Label(summary.label() + "  ·  seed " + SeedParser.format(summary.seed())
+                + (summary.cause() != null && summary.endFloor() > 0 ? "  ·  ended on floor " + summary.endFloor() : ""));
         who.getStyleClass().add(Theme.SUBTITLE_CLASS);
 
         VBox floors = new VBox(8);
@@ -94,7 +94,11 @@ public final class RunSummaryScreen implements Screen {
         }
         ScrollPane scroll = new ScrollPane(floors);
         scroll.setFitToWidth(true);
-        VBox.setVgrow(scroll, Priority.ALWAYS);
+        // as tall as the floors and no taller, so the total sits right under them; with many
+        // floors on a small window it shrinks and scrolls instead
+        scroll.prefViewportHeightProperty().bind(floors.heightProperty());
+        scroll.setMaxHeight(Region.USE_PREF_SIZE);
+        VBox.setVgrow(scroll, Priority.SOMETIMES);
 
         Label formula = new Label("Floor score = " + ScoreFormula.BASE + " + " + ScoreFormula.PER_LIFE
                 + " × host life + " + ScoreFormula.PER_TURN_UNDER_PAR + " × turns under par − "
@@ -181,6 +185,20 @@ public final class RunSummaryScreen implements Screen {
                 + "; -fx-background-radius: 6; -fx-border-radius: 6;");
         row.setAccessibleText(spoken + "score " + f.score());
         return row;
+    }
+
+    /**
+     * The big heading: a won run, a lost run, or a practice floor that was cleared.
+     *
+     * @param summary the finished run
+     * @return the heading text
+     */
+    static String heading(RunSummary summary) {
+        if (summary.victory()) {
+            return "Victory!";
+        }
+        // a run that ended in death is over, however many floors it cleared first
+        return summary.cause() != null || summary.floors().isEmpty() ? "Run over" : "Floor cleared";
     }
 
     private static Region spacer() {
