@@ -141,26 +141,23 @@ class TurnEngineTest {
     }
 
     @Test
-    @DisplayName("Same host jumping in same host resets stats like health like first possession")
-    void testSameHostJumpingResetsStatsLikeHealth() {
-        // Parasite in Guard at (1, 1) with reduced HP
+    @DisplayName("Walking into another host while possessed transfers into it without restoring its health")
+    void testTransferKeepsTheNewHostsOwnHealth() {
         GuardHost guard1 = new GuardHost("guard1", new Position(1, 1));
         board.addEntity(guard1);
         parasite.possess(guard1);
-        guard1.takeDamage(15); // Damaged down to 14 HP
-        assertTrue(guard1.getCurrentHp() < 20);
+        guard1.takeDamage(15);
 
-        // Second Guard placed at (2, 1)
         GuardHost guard2 = new GuardHost("guard2", new Position(2, 1));
         board.addEntity(guard2);
+        int before = guard2.getCurrentHp();
 
-        // Guard 1 walks into Guard 2
         TurnResult result = engine.executeMove(Direction.RIGHT);
 
         assertTrue(result.isTurnSuccessful());
-        assertEquals("Guard", parasite.getCurrentHost().getName());
         assertEquals(guard2.getId(), parasite.getCurrentHost().getId());
-        // Health should be reset to fresh first possession (maxHp - 1), then turn drain (-1) applies
-        assertEquals(GuardHost.BASE_HP - 1 - GuardHost.LIFE_DRAIN_PER_TURN, parasite.getCurrentHost().getCurrentHp());
+        // possession strain (1 + swaps this floor, GDD 3.4) and one turn of drain; never a refill
+        assertTrue(guard2.getCurrentHp() < before);
+        assertTrue(guard1.getCurrentHp() <= GuardHost.BASE_HP - 15, "the body left behind keeps its damage");
     }
 }

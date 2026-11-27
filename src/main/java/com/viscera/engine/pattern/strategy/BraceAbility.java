@@ -34,6 +34,8 @@ public class BraceAbility implements HostAbility {
         }
 
         this.activeTurnsRemaining = BUFF_DURATION_TURNS;
+        // the buff lives on the host: this ability object is made fresh for each use
+        host.brace(BUFF_DURATION_TURNS);
         host.triggerCooldown();
     }
 

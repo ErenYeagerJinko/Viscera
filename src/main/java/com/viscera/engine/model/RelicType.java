@@ -7,32 +7,32 @@ package com.viscera.engine.model;
 public enum RelicType {
     IRON_PLATING(
             "Iron Plating",
-            "Reinforced exoskeleton plates reducing all incoming damage by 1.",
+            "Reinforced exoskeleton plates: -1 damage from every hit (minimum 1).",
             1
     ),
     SENSORY_WEB(
             "Sensory Web",
-            "Expands baseline terrain verification radius by 1 additional tile.",
+            "Verification radius +1.",
             1
     ),
     LIE_DETECTOR_OPTIC(
             "Lie Detector Optic",
-            "Neural optic overlay that highlights deceptive belief tiles with elevated suspicion.",
+            "Trust lost per caught lie is halved.",
             15
     ),
     PHANTOM_STRIDE(
             "Phantom Stride",
-            "Phase-shifting membrane that negates movement penalties across deep water hazards.",
+            "Phase-shifting membrane: enemy detection radius -1.",
             1
     ),
     VIRAL_SYMBIOSIS(
             "Viral Symbiosis",
-            "Harmonizes parasite physiology with hosts, reducing turn-based life drain by 1.",
+            "Host life drain reduced by 1 every 3rd turn; possession strain -1.",
             1
     ),
     CHRONO_ANCHOR(
             "Chrono Anchor",
-            "Anchors the temporal tether, granting +1 additional floor recall.",
+            "+1 recall per floor.",
             1
     );
 

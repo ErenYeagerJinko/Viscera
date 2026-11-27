@@ -20,6 +20,8 @@ public class BeliefTile implements Serializable {
     private TileType believedType;
     private boolean verified;
     private boolean isLie;
+    /** The false memory this lie belongs to: tiles of one patch share it; 0 for none (GDD D.4). */
+    private int patch;
 
     public BeliefTile(Position position, TileType believedType, boolean isLie) {
         this.position = Objects.requireNonNull(position, "position must not be null");
@@ -50,6 +52,24 @@ public class BeliefTile implements Serializable {
 
     public boolean isLie() {
         return isLie;
+    }
+
+    /**
+     * The false memory (patch of lying tiles) this tile belongs to.
+     *
+     * @return the patch number, or 0 if the tile is not part of one
+     */
+    public int getPatch() {
+        return patch;
+    }
+
+    /**
+     * Puts the tile in a false memory.
+     *
+     * @param patch the patch number, above 0
+     */
+    public void setPatch(int patch) {
+        this.patch = patch;
     }
 
     public boolean isDeceptive() {
