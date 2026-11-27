@@ -27,6 +27,8 @@ import com.viscera.engine.model.TileType;
 import com.viscera.engine.pattern.command.EjectCommand;
 import com.viscera.engine.pattern.command.RecallCommand;
 import com.viscera.engine.pattern.command.UseAbilityCommand;
+import com.viscera.engine.pattern.strategy.EchoAbility;
+import com.viscera.engine.pattern.strategy.FlareAbility;
 import com.viscera.exception.AbilityCooldownException;
 import com.viscera.exception.LieThresholdNotMetException;
 import com.viscera.engine.model.Entity;
@@ -37,6 +39,7 @@ import com.viscera.engine.model.Host;
 import com.viscera.engine.model.MedicHost;
 import com.viscera.engine.model.Parasite;
 import com.viscera.engine.model.Position;
+import com.viscera.engine.model.RelicType;
 import com.viscera.engine.model.RunState;
 import com.viscera.engine.model.ScoutHost;
 import com.viscera.engine.turn.TurnEngine;
@@ -147,10 +150,6 @@ public class RunServiceImpl implements RunService {
         }
         Host host = createHostEntity(hostType, "host_" + runId.substring(0, 8), hostPos);
 
-        SeededRandom beliefRandom = new SeededRandom(seed);
-        BeliefBuilder beliefBuilder = new BeliefBuilder(beliefRandom);
-        BeliefMap beliefMap = beliefBuilder.constructBeliefMap(floor, host);
-
         GameBoard board = new GameBoard(floor);
         board.addEntity(parasite);
         board.addEntity(host);
@@ -158,7 +157,8 @@ public class RunServiceImpl implements RunService {
 
         RunState runState = new RunState(seed);
         TurnEngine turnEngine = new TurnEngine(board, runState);
-        turnEngine.setBeliefMap(beliefMap);
+        // the starting host's own memory of the floor (GDD D.3); each host gets its own
+        turnEngine.beginFloor(host);
 
         ActiveRunSession session = new ActiveRunSession(
                 runId, playerId, username, seed, 1,
@@ -267,9 +267,56 @@ public class RunServiceImpl implements RunService {
         if (!ability.isValid(engine.getBoard(), parasite, engine.getRunState())) {
             throw new AbilityCooldownException("Your host's ability isn't ready yet.");
         }
+        Host host = parasite.getCurrentHost();
+        Position at = host.getPosition();
+        Floor floor = engine.getBoard().getCurrentFloor();
         ability.execute(engine.getBoard(), parasite, engine.getRunState());
-        session.getEventLog().add("Your host used its ability.");
+        // Echo and Flare verify what they reveal, so lies among those tiles are caught (GDD D.6)
+        String said;
+        if (host instanceof BatHost) {
+            int lies = engine.verifyArea(new EchoAbility().getRevealedArea(at, floor));
+            said = "Echo maps the ground around you" + caught(lies);
+        } else if (host instanceof ScoutHost) {
+            int lies = engine.verifyArea(new FlareAbility().getRevealedArea(at, floor));
+            said = "Flare lights up the tiles around you" + caught(lies);
+        } else if (host instanceof GuardHost) {
+            said = "Brace: you take half damage for 2 turns.";
+        } else if (host instanceof MedicHost) {
+            said = "Mend: your host recovers some life.";
+        } else {
+            said = "Your host used its ability.";
+        }
+        session.getEventLog().add(said);
         return engine.executeWait();
+    }
+
+    private static String caught(int lies) {
+        return lies == 0 ? "." : lies == 1 ? ": 1 false memory exposed." : ": " + lies + " false memories exposed.";
+    }
+
+    @Override
+    public RunResponse chooseRelic(String runId, String relicType) throws RunNotFoundException, ValidationException {
+        validateRunId(runId);
+        ActiveRunSession session = activeRuns.get(runId.trim());
+        if (session == null) {
+            throw new RunNotFoundException("Active run session not found for id: " + runId);
+        }
+        RelicType type;
+        try {
+            type = RelicType.valueOf(relicType == null ? "" : relicType.trim().toUpperCase());
+        } catch (IllegalArgumentException ex) {
+            throw new ValidationException("Unknown relic: " + relicType);
+        }
+        RunState state = session.getTurnEngine().getRunState();
+        if (!state.hasRelic(type)) {
+            state.addRelic(type);
+            PlayerEntity player = new PlayerEntity(session.getPlayerId(), session.getUsername(), session.getStartTime().toString());
+            GameRunEntity run = new GameRunEntity(session.getRunId(), player, session.getSeed(), session.getStartTime().toString());
+            // taken after the floor just cleared
+            session.getRelics().add(new RunRelicEntity(UUID.randomUUID().toString(), run, type.name(),
+                    Math.max(1, session.getFloorNumber() - 1)));
+        }
+        return buildRunResponse(session, null);
     }
 
     /** Leaves the host; only allowed after enough caught lies (GDD: 2). */
@@ -539,11 +586,8 @@ public class RunServiceImpl implements RunService {
         session.getFloorGenerator().populateEntities(board);
         session.getTurnEngine().refreshEnemyTelegraphs();
 
-        // Reconstruct belief map for the new floor
-        SeededRandom beliefRandom = new SeededRandom(session.getSeed() + nextFloorNumber);
-        BeliefBuilder beliefBuilder = new BeliefBuilder(beliefRandom);
-        BeliefMap nextBeliefMap = beliefBuilder.constructBeliefMap(nextFloor, nextStartingHost);
-        session.getTurnEngine().setBeliefMap(nextBeliefMap);
+        // a fresh floor: the starting host's memory of it, and nothing verified yet
+        session.getTurnEngine().beginFloor(nextStartingHost);
 
         session.getEventLog().add("Descended to Floor " + nextFloorNumber + ".");
     }
@@ -579,10 +623,11 @@ public class RunServiceImpl implements RunService {
                 if (bTile != null) {
                     TileType believed = bTile.getBelievedType();
                     boolean verified = bTile.isVerified();
-                    // only deceptive beliefs or uncertain hazards shimmer, leaving standard unverified terrain as clear static memory (GDD FR-S1, D-13)
+                    // every unverified tile shimmers the same way, so the view never tells a true memory
+                    // from a false one; it also keeps previewed tiles (not shimmering) apart from
+                    // memories; a believed hazard is never sent as a hazard (GDD FR-S1, D-13)
                     String shown = !verified && believed.isHazard() ? TileType.FLOOR.name() : believed.name();
-                    boolean isShimmering = !verified && (bTile.isDeceptive() || believed.isHazard());
-                    tileDtos.add(new TileDto(x, y, shown, isShimmering, verified));
+                    tileDtos.add(new TileDto(x, y, shown, !verified, verified));
                 }
                 // tiles the host knows nothing about are not sent at all, so they stay dark
             }

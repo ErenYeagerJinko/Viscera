@@ -58,6 +58,21 @@ public interface RunService {
             throws RunNotFoundException, ValidationException, DatabaseException;
 
     /**
+     * Takes the relic the player chose after clearing a floor; it lasts for the rest of the run
+     * (GDD 4.4).
+     *
+     * @param runId     active run id
+     * @param relicType one of the relic type names, for example {@code IRON_PLATING}
+     * @return the run's current view
+     * @throws RunNotFoundException if the run doesn't exist
+     * @throws ValidationException  if the relic type is unknown
+     */
+    default RunResponse chooseRelic(String runId, String relicType)
+            throws RunNotFoundException, ValidationException {
+        throw new ValidationException("Relics aren't supported by this service.");
+    }
+
+    /**
      * Retrieves the current authoritative state of an active run without advancing a turn.
      *
      * @param runId active run session identifier
