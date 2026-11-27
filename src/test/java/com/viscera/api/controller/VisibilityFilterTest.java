@@ -24,21 +24,21 @@ class VisibilityFilterTest {
     }
 
     @Test
-    void unverifiedTilesPreserveShimmeringFlag() {
-        // Only uncertain or deceptive tiles shimmer; standard unverified tiles remain static
+    void unverifiedTilesAllShimmerSoLiesAreNotRevealed() {
+        // the service marks only the lie as shimmering; that would tell the player which tile lies
         RunResponse raw = view(0, new TileDto(0, 0, "FLOOR", true, false), new TileDto(1, 0, "FLOOR", false, false));
 
         RunResponse safe = VisibilityFilter.apply(raw);
 
         assertTrue(at(safe, 0).isShimmering());
-        assertFalse(at(safe, 1).isShimmering());
+        assertTrue(at(safe, 1).isShimmering(), "an honest believed tile looks the same as a lie");
     }
 
     @Test
     void unverifiedHazardsAreSentAsFloor() {
-        RunResponse raw = view(0, new TileDto(0, 0, "SPIKES", true, false),
-                new TileDto(1, 0, "POISON_VENT", true, false), new TileDto(2, 0, "DEEP_WATER", true, false),
-                new TileDto(3, 0, "SPIKE", true, false));
+        RunResponse raw = view(0, new TileDto(0, 0, "SPIKES", false, false),
+                new TileDto(1, 0, "POISON_VENT", false, false), new TileDto(2, 0, "DEEP_WATER", false, false),
+                new TileDto(3, 0, "SPIKE", false, false));
 
         RunResponse safe = VisibilityFilter.apply(raw);
 

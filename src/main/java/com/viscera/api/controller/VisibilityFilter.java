@@ -15,8 +15,9 @@ import java.util.Set;
  *
  * <p>Outside a preview or recall ({@code previewTimeLeft > 0}):</p>
  * <ul>
- *   <li>every tile that isn't verified is marked as shimmering, so the
- *       response doesn't reveal which believed tiles are lies;</li>
+ *   <li>every tile that isn't verified is marked as shimmering, whatever
+ *       the service sent, so the response never reveals which believed tiles
+ *       are lies;</li>
  *   <li>a hazard that isn't verified is sent as {@code FLOOR}, never as the
  *       hazard itself (GDD D-13).</li>
  * </ul>
@@ -64,10 +65,11 @@ public final class VisibilityFilter {
             return new TileDto(tile.getX(), tile.getY(), tile.getVisualType(), false, true);
         }
         String type = tile.getVisualType();
-        boolean hazard = type != null && HAZARDS.contains(type.toUpperCase(Locale.ROOT));
-        if (hazard) {
+        if (type != null && HAZARDS.contains(type.toUpperCase(Locale.ROOT))) {
             type = "FLOOR";
         }
-        return new TileDto(tile.getX(), tile.getY(), type, tile.isShimmering() || hazard, false);
+        // the flag the service sent is ignored on purpose: if only lies shimmered,
+        // the player could read the lies straight off the screen
+        return new TileDto(tile.getX(), tile.getY(), type, true, false);
     }
 }

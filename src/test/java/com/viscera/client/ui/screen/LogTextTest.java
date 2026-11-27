@@ -70,4 +70,14 @@ class LogTextTest {
         assertEquals(GamePlayScreen.NUDGE_PIXELS, GamePlayScreen.nudgeOffset(GamePlayScreen.NUDGE_SECONDS / 2), 1e-9);
         assertTrue(GamePlayScreen.nudgeOffset(GamePlayScreen.NUDGE_SECONDS * 0.9) < GamePlayScreen.NUDGE_PIXELS / 2);
     }
+
+    @Test
+    void aRebellionReadsAsOneClearSentence() {
+        assertEquals("Your host has lost all trust in you and throws you out!",
+                LogText.friendly("Moved to (3, 1). Your host no longer trusts you and casts you out!"));
+        assertEquals("You leap into the Scout. Your host has lost all trust in you and throws you out!",
+                LogText.friendly("Transformed into Scout! Your host no longer trusts you and casts you out!"));
+        assertEquals("The Guard was too weak to take you and collapses.",
+                LogText.friendly("The Guard was too weak to take you and collapses."));
+    }
 }

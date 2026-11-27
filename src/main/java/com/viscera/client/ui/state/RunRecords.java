@@ -81,9 +81,26 @@ public final class RunRecords {
      * @param victory   true when the run was won
      * @param cause     what ended the run, or null when it was won or left
      * @param tip       one thing to try next time, or null
+     * @param endFloor  the floor the run ended on, or 0 when not known
      */
     public record RunSummary(long seed, String label, List<FloorResult> floors, List<String> hostsUsed,
-                             boolean victory, String cause, String tip) {
+                             boolean victory, String cause, String tip, int endFloor) {
+
+        /**
+         * A summary that doesn't say which floor the run ended on.
+         *
+         * @param seed      run seed
+         * @param label     who played
+         * @param floors    cleared floors
+         * @param hostsUsed hosts possessed
+         * @param victory   whether the run was won
+         * @param cause     what ended the run, or null
+         * @param tip       one thing to try next time, or null
+         */
+        public RunSummary(long seed, String label, List<FloorResult> floors, List<String> hostsUsed,
+                          boolean victory, String cause, String tip) {
+            this(seed, label, floors, hostsUsed, victory, cause, tip, 0);
+        }
 
         /**
          * A summary without a cause of death, for a won or abandoned run.
@@ -109,6 +126,7 @@ public final class RunRecords {
          * @param victory   whether the run was won
          * @param cause     what ended the run, or null
          * @param tip       one thing to try next time, or null
+         * @param endFloor  the floor the run ended on, or 0 when not known
          */
         public RunSummary {
             floors = List.copyOf(floors);
@@ -135,12 +153,13 @@ public final class RunRecords {
     }
 
     private static final List<Relic> CATALOG = List.of(
-            new Relic("IRON_STOMACH", "Iron Stomach", "Your host loses life more slowly."),
-            new Relic("SECOND_SIGHT", "Second Sight", "Previews last 1 second longer."),
-            new Relic("DEEP_MEMORY", "Deep Memory", "One extra recall per floor."),
-            new Relic("SILVER_TONGUE", "Silver Tongue", "Caught lies cost 5 less trust."),
-            new Relic("BARBED_CLAWS", "Barbed Claws", "Attacks deal 2 more damage."),
-            new Relic("QUICK_SHIFT", "Quick Shift", "The hostless window lasts 2 more turns."));
+            // the engine's relics (engine.model.RelicType), so a choice can be sent to the server as is
+            new Relic("IRON_PLATING", "Iron Plating", "Take 1 less damage from every hit."),
+            new Relic("SENSORY_WEB", "Sensory Web", "You verify tiles 1 step further away."),
+            new Relic("LIE_DETECTOR_OPTIC", "Lie Detector Optic", "Caught lies cost half as much trust."),
+            new Relic("PHANTOM_STRIDE", "Phantom Stride", "Enemies notice you 1 tile later."),
+            new Relic("VIRAL_SYMBIOSIS", "Viral Symbiosis", "Less life drain, and swapping hosts strains them less."),
+            new Relic("CHRONO_ANCHOR", "Chrono Anchor", "One extra recall on every floor."));
 
     private RunRecords() {
     }

@@ -12,8 +12,9 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /**
- * On-screen arrow pad so the game can be played with the mouse only.
- * The centre button skips the turn.
+ * On-screen arrow pad so the game can be played with the mouse only. It is laid out like
+ * the arrow keys, two rows high, so it fits under the HUD at the default window size;
+ * skipping a turn is the HUD's Skip button.
  */
 public final class VirtualDpad extends GridPane {
 
@@ -34,16 +35,15 @@ public final class VirtualDpad extends GridPane {
         setAlignment(Pos.CENTER);
         add(button(GameAction.MOVE_UP, "▲", onAction), 1, 0);
         add(button(GameAction.MOVE_LEFT, "◀", onAction), 0, 1);
-        add(button(GameAction.SKIP, "•", onAction), 1, 1);
+        add(button(GameAction.MOVE_DOWN, "▼", onAction), 1, 1);
         add(button(GameAction.MOVE_RIGHT, "▶", onAction), 2, 1);
-        add(button(GameAction.MOVE_DOWN, "▼", onAction), 1, 2);
         setAccessibleText("Movement pad");
     }
 
     /**
      * The button for an action, for example to disable it while a request is running.
      *
-     * @param action one of the move actions or {@link GameAction#SKIP}
+     * @param action one of the move actions
      * @return the button, or {@code null} if the pad has no button for that action
      */
     public Button buttonFor(GameAction action) {

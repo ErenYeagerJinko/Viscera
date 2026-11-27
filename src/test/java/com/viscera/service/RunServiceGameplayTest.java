@@ -74,24 +74,14 @@ class RunServiceGameplayTest {
         RunResponse start = guestRun();
         RunResponse belief = runService.getRunState(start.getRunId());
 
-        boolean foundShimmering = false;
-        boolean foundClearStatic = false;
-
         for (TileDto t : belief.getFloor().getTiles()) {
             if (!t.isVerified()) {
+                assertTrue(t.isShimmering(), "every unverified tile shimmers: " + t);
                 assertFalse(HAZARDS.contains(t.getVisualType()), "believed hazard sent as hazard: " + t);
-                if (t.isShimmering()) {
-                    foundShimmering = true;
-                } else {
-                    foundClearStatic = true;
-                }
             } else {
                 assertFalse(t.isShimmering());
             }
         }
-
-        assertTrue(foundShimmering, "deceptive or uncertain tiles should shimmer");
-        assertTrue(foundClearStatic, "standard unverified terrain should remain clear static memory");
     }
 
     @Test
@@ -207,5 +197,19 @@ class RunServiceGameplayTest {
     @Test
     void endingAnUnknownRunIsNotFound() {
         assertThrows(RunNotFoundException.class, () -> runService.endRun("nope", true));
+    }
+
+    @Test
+    void aChosenRelicLastsForTheRun() throws Exception {
+        RunResponse start = guestRun();
+        int recalls = start.getRecallsRemaining();
+
+        RunResponse after = runService.chooseRelic(start.getRunId(), "CHRONO_ANCHOR");
+
+        assertEquals(recalls + 1, after.getRecallsRemaining(), "Chrono Anchor adds a recall");
+        RunResponse again = runService.chooseRelic(start.getRunId(), "chrono_anchor");
+        assertEquals(recalls + 1, again.getRecallsRemaining(), "the same relic twice changes nothing");
+        assertThrows(com.viscera.exception.ValidationException.class,
+                () -> runService.chooseRelic(start.getRunId(), "NOT_A_RELIC"));
     }
 }

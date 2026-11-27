@@ -55,6 +55,7 @@ public final class RunController implements RouteGroup {
         app.get(RestRoutes.RUN_STATE, this::state);
         app.post(RestRoutes.RUN_END, this::end);
         app.post(RestRoutes.RUN_SAVE, this::save);
+        app.post(RestRoutes.RUN_RELIC, this::relic);
         app.post(RestRoutes.PROFILE_RESUME, this::resume);
     }
 
@@ -99,6 +100,15 @@ public final class RunController implements RouteGroup {
         boolean completed = Boolean.parseBoolean(ctx.queryParam("completed"));
         runs.endRun(runId(ctx), completed);
         ctx.status(HttpStatus.NO_CONTENT);
+    }
+
+    /** The relic chosen after a floor; it lasts for the rest of the run. */
+    private void relic(Context ctx) throws Exception {
+        String type = ctx.queryParam("type");
+        if (type == null || type.isBlank()) {
+            throw new ValidationException("Pick a relic.");
+        }
+        ctx.json(VisibilityFilter.apply(runs.chooseRelic(runId(ctx), type.trim().toUpperCase(Locale.ROOT))));
     }
 
     /** Save and quit: the run is stored in the profile's save slot and closed. */

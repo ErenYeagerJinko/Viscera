@@ -100,6 +100,17 @@ final class ServerRun implements RunView {
     }
 
     /**
+     * Tells the server which relic was taken. The reply isn't shown: the view still holds the
+     * next floor's preview, and the relic's effect shows in the next response anyway.
+     *
+     * @param relicId the relic, for example {@code IRON_PLATING}
+     * @return completes when the server has it
+     */
+    CompletableFuture<Void> chooseRelic(String relicId) {
+        return api.chooseRelic(current.getRunId(), relicId).thenAccept(r -> { });
+    }
+
+    /**
      * Saves this run on its profile and closes it on the server (save and quit).
      *
      * @return completes when the server has saved it

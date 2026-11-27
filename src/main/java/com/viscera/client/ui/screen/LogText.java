@@ -67,11 +67,20 @@ final class LogText {
      * @param line a line from the server's log
      * @return the line to show, or null when it is only noise (a plain step)
      */
+    /** What the engine says when Trust runs out and the host throws the parasite out. */
+    static final String REBELLION = "Your host no longer trusts you";
+
     static String friendly(String line) {
         if (line == null || line.isBlank()) {
             return null;
         }
         String text = line.trim();
+        int rebellion = text.indexOf(REBELLION);
+        if (rebellion > 0) {
+            // the engine adds the rebellion to the turn's own line: say both, the move left out
+            String before = friendly(text.substring(0, rebellion));
+            return (before == null ? "" : before + " ") + "Your host has lost all trust in you and throws you out!";
+        }
         if (MOVED.matcher(text).matches()) {
             return null; // the map already shows the step
         }
@@ -110,6 +119,7 @@ final class LogText {
             case "Parasite expired without a host." -> "With no host, the parasite withers away.";
             case "Parasite perished. Game over.", "Parasite is deceased." -> "The parasite is dead.";
             case "Floor completed successfully!" -> "Floor cleared!";
+            case "Your host no longer trusts you and casts you out!" -> "Your host has lost all trust in you and throws you out!";
             default -> COORDINATES.matcher(text).replaceAll("");
         };
     }

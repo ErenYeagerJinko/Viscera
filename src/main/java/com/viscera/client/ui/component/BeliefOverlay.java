@@ -51,7 +51,11 @@ public final class BeliefOverlay extends StackPane {
      * @param reducedMotion true to skip the shake
      */
     public void showLieCaught(int lies, int liesToEject, boolean reducedMotion) {
-        stopCountdown();
+        if (countdown != null && countdown.getStatus() == Animation.Status.RUNNING) {
+            // the true map is up and its countdown must finish, or the screen would wait forever;
+            // the lie still shows in the log and on the HUD
+            return;
+        }
         show("⚠ Your host lied!  (" + GameHud.lieProgress(lies, liesToEject) + ")", Theme.DANGER);
         if (!reducedMotion) {
             TranslateTransition shake = new TranslateTransition(SHAKE.divide(4), banner);
@@ -134,6 +138,18 @@ public final class BeliefOverlay extends StackPane {
             }
         });
         hideLater.play();
+    }
+
+    /**
+     * Whether a lie comes so soon after the last one that its banner is still
+     * up. Then the text is updated but nothing shakes again, so a run of lies
+     * doesn't rattle the screen on every step.
+     *
+     * @param secondsSinceLast seconds since the previous lie was caught
+     * @return true if the previous lie's banner is still showing
+     */
+    public static boolean isRepeat(double secondsSinceLast) {
+        return secondsSinceLast >= 0 && secondsSinceLast < LIE_BANNER.toSeconds();
     }
 
     private void stopCountdown() {
