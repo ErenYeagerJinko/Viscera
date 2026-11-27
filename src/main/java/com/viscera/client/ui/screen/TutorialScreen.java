@@ -93,10 +93,10 @@ public final class TutorialScreen implements Screen {
         controlsGrid.setManaged(false);
 
         picture.setPreserveRatio(true);
-        picture.setFitWidth(155);
-        picture.setFitHeight(155);
+        picture.setFitWidth(172);
+        picture.setFitHeight(172);
         picture.setSmooth(true);
-        picture.setEffect(new DropShadow(18, Color.rgb(125, 227, 209, 0.22)));
+        picture.setEffect(new DropShadow(20, Color.rgb(125, 227, 209, 0.25)));
         floatAnim = new TranslateTransition(Duration.seconds(2.4), picture);
         floatAnim.setFromY(0);
         floatAnim.setToY(-5);
@@ -104,22 +104,23 @@ public final class TutorialScreen implements Screen {
         floatAnim.setCycleCount(Animation.INDEFINITE);
 
         frame = new StackPane(picture);
-        frame.setMinSize(220, 220);
-        frame.setMaxSize(220, 220);
-        frame.setStyle("-fx-background-color: radial-gradient(center 50% 50%, radius 65%, rgba(62, 46, 76, 0.65), "
-                + Theme.SURFACE + "); -fx-background-radius: 14px;"
-                + " -fx-border-color: rgba(255, 255, 255, 0.10); -fx-border-radius: 14px;");
+        frame.setMinSize(238, 238);
+        frame.setMaxSize(238, 238);
+        frame.setStyle("-fx-background-color: radial-gradient(center 50% 50%, radius 65%, rgba(125, 227, 209, 0.16), "
+                + Theme.SURFACE + "); -fx-background-radius: 10px;"
+                + " -fx-border-color: rgba(255, 255, 255, 0.10); -fx-border-radius: 10px;");
 
         step.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: " + Theme.SHIMMER + ";"
                 + " -fx-background-color: rgba(125, 227, 209, 0.10); -fx-background-radius: 4px;"
                 + " -fx-padding: 3px 9px;");
         words = new VBox(12, step, pageTitle, body, controlsGrid);
-        words.setAlignment(Pos.TOP_LEFT);
+        words.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(words, Priority.ALWAYS);
-        HBox content = new HBox(32, frame, words);
+        HBox content = new HBox(34, frame, words);
         content.setAlignment(Pos.CENTER_LEFT);
         VBox card = Page.card(0, content);
-        card.setPadding(new Insets(32));
+        card.setPadding(new Insets(36));
+        card.setMinHeight(310);
         card.setMaxHeight(Region.USE_PREF_SIZE);
 
         for (int i = 0; i < pages.size(); i++) {
@@ -155,8 +156,12 @@ public final class TutorialScreen implements Screen {
         HBox nav = new HBox(10, dots, gap, previous, next, playNow);
         nav.setAlignment(Pos.CENTER_LEFT);
 
-        VBox stack = new VBox(18, card, nav);
-        root.body(stack).footer(Page.hint("Left and Right arrows turn the page  ·  Esc returns to the menu"));
+        VBox stack = new VBox(20, card, nav);
+        stack.setMaxWidth(940);
+        stack.setMaxHeight(Region.USE_PREF_SIZE);
+        StackPane centerWrap = new StackPane(stack);
+        centerWrap.setAlignment(Pos.CENTER);
+        root.body(centerWrap).footer(Page.hint("Left and Right arrows turn the page  ·  Esc returns to the menu"));
         root.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
             if (e.getCode() == KeyCode.RIGHT) {
                 show(index + 1);
@@ -179,17 +184,17 @@ public final class TutorialScreen implements Screen {
         c2.setPercentWidth(50);
         grid.getColumnConstraints().addAll(c1, c2);
 
-        String moveKeys = keys.describe(GameAction.MOVE_UP) + " "
-                + keys.describe(GameAction.MOVE_LEFT) + " "
-                + keys.describe(GameAction.MOVE_DOWN) + " "
+        String moveKeys = keys.describe(GameAction.MOVE_UP) + " · "
+                + keys.describe(GameAction.MOVE_LEFT) + " · "
+                + keys.describe(GameAction.MOVE_DOWN) + " · "
                 + keys.describe(GameAction.MOVE_RIGHT);
-        grid.add(keyRow(moveKeys, "Move / Possess"), 0, 0);
-        grid.add(keyRow(keys.describe(GameAction.ATTACK), "Attack enemy"), 1, 0);
-        grid.add(keyRow(keys.describe(GameAction.ABILITY), "Host ability"), 0, 1);
-        grid.add(keyRow(keys.describe(GameAction.RECALL), "Recall true map"), 1, 1);
-        grid.add(keyRow(keys.describe(GameAction.EJECT), "Eject host"), 0, 2);
-        grid.add(keyRow(keys.describe(GameAction.SKIP), "Skip turn"), 1, 2);
-        grid.add(keyRow("Esc", "Pause / Back"), 0, 3);
+        grid.add(keyRow(moveKeys, "Move / Possess"), 0, 0, 2, 1);
+        grid.add(keyRow(keys.describe(GameAction.ATTACK), "Attack enemy"), 0, 1);
+        grid.add(keyRow(keys.describe(GameAction.ABILITY), "Host ability"), 1, 1);
+        grid.add(keyRow(keys.describe(GameAction.RECALL), "Recall true map"), 0, 2);
+        grid.add(keyRow(keys.describe(GameAction.EJECT), "Eject host"), 1, 2);
+        grid.add(keyRow(keys.describe(GameAction.SKIP), "Skip turn"), 0, 3);
+        grid.add(keyRow("Esc", "Pause / Back"), 1, 3);
 
         Label mouseHint = Page.hint("Mouse: click an adjacent tile to move, click an enemy to attack, or use the D-pad.");
         mouseHint.setWrapText(true);
@@ -203,6 +208,7 @@ public final class TutorialScreen implements Screen {
                 + " -fx-border-color: rgba(231, 217, 107, 0.28); -fx-border-radius: 5px; -fx-padding: 3px 8px;");
         key.setMinWidth(Region.USE_PREF_SIZE);
         Label desc = new Label(actionText);
+        desc.setMinWidth(Region.USE_PREF_SIZE);
         desc.setStyle("-fx-font-size: 13.5px; -fx-text-fill: " + Theme.TEXT + ";");
         HBox row = new HBox(10, key, desc);
         row.setAlignment(Pos.CENTER_LEFT);

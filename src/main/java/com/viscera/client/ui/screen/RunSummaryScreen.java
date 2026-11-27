@@ -1,6 +1,7 @@
 package com.viscera.client.ui.screen;
 
 import com.viscera.client.ui.Theme;
+import com.viscera.client.ui.component.Page;
 import com.viscera.client.ui.component.RelicChoiceDialog;
 import com.viscera.client.ui.input.SeedParser;
 import com.viscera.client.ui.state.ClientSettings;
@@ -24,6 +25,7 @@ import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.util.Duration;
 
@@ -42,7 +44,7 @@ public final class RunSummaryScreen implements Screen {
     private static final double COUNT_SECONDS = 1.2;
 
     private final VBox root = new VBox(14);
-    private final javafx.scene.layout.StackPane frame = new javafx.scene.layout.StackPane(root);
+    private final StackPane frame;
     private final Button menu = new Button("Main menu");
     private final List<Node> rows = new ArrayList<>();
     private final Label total = new Label();
@@ -61,14 +63,20 @@ public final class RunSummaryScreen implements Screen {
         String headingText = heading(summary);
         Label heading = new Label(headingText);
         heading.getStyleClass().add(Theme.TITLE_CLASS);
+        if (summary.victory()) {
+            heading.setStyle("-fx-text-fill: " + Theme.PARASITE + ";");
+        } else if (summary.cause() != null || summary.floors().isEmpty()) {
+            heading.setStyle("-fx-text-fill: #E87D70;");
+        }
         Label who = new Label(summary.label() + "  ·  seed " + SeedParser.format(summary.seed())
                 + (summary.cause() != null && summary.endFloor() > 0 ? "  ·  ended on floor " + summary.endFloor() : ""));
-        who.getStyleClass().add(Theme.SUBTITLE_CLASS);
+        who.getStyleClass().add(Theme.DIM_CLASS);
 
-        VBox floors = new VBox(8);
+        VBox floors = new VBox(10);
         if (summary.floors().isEmpty()) {
-            Label none = new Label("No floor was cleared this run.");
-            none.getStyleClass().add(Theme.HINT_CLASS);
+            VBox none = Page.card(0, Page.emptyState("No floor was cleared this run.",
+                    "Reach the floor exit to record floor scores and relics."));
+            none.setAlignment(Pos.CENTER);
             floors.getChildren().add(none);
         }
         for (FloorResult f : summary.floors()) {
@@ -79,7 +87,7 @@ public final class RunSummaryScreen implements Screen {
         if (summary.cause() != null) {
             // a lost run says why, and what to try next time, before the numbers
             Label what = new Label(summary.cause());
-            what.setStyle("-fx-font-size: 17px; -fx-font-weight: bold;");
+            what.setStyle("-fx-font-size: 16.5px; -fx-font-weight: bold; -fx-text-fill: #F5EFEA;");
             what.setWrapText(true);
             Label next = new Label("Next time: " + summary.tip());
             next.getStyleClass().add(Theme.DIM_CLASS);
@@ -89,7 +97,8 @@ public final class RunSummaryScreen implements Screen {
             small.setStyle("-fx-text-fill: " + Theme.DANGER + ";");
             VBox card = new VBox(6, small, what, next);
             card.getStyleClass().add(Theme.CARD_CLASS);
-            card.setStyle("-fx-border-color: #5A2A26;");
+            card.setStyle("-fx-background-color: #140709, rgba(232, 85, 61, 0.35), linear-gradient(to bottom, #251114, #150A0C);"
+                    + " -fx-background-insets: 0, 1, 2; -fx-background-radius: 5px, 4px, 4px; -fx-padding: 18px;");
             floors.getChildren().add(0, card);
         }
         ScrollPane scroll = new ScrollPane(floors);
@@ -106,83 +115,102 @@ public final class RunSummaryScreen implements Screen {
         formula.getStyleClass().add(Theme.HINT_CLASS);
         Label hosts = new Label("Hosts used: " + (summary.hostsUsed().isEmpty() ? "none"
                 : String.join(", ", summary.hostsUsed())) + "   ·   Lies caught: " + summary.totalLies());
-        total.setStyle("-fx-font-size: 34px; -fx-font-weight: bold; -fx-text-fill: " + Theme.PARASITE + ";");
+        hosts.getStyleClass().add(Theme.DIM_CLASS);
+        total.setStyle("-fx-font-family: \"Georgia\", serif; -fx-font-size: 32px; -fx-font-weight: bold; -fx-text-fill: "
+                + Theme.PARASITE + ";");
         total.setText(totalText(reducedMotion ? summary.total() : 0));
         total.setAccessibleText("Total score " + summary.total());
 
         menu.setDefaultButton(true);
         menu.getStyleClass().add(Theme.PRIMARY_CLASS);
+        menu.setMinWidth(160);
+        menu.setPrefHeight(44);
         menu.setOnAction(e -> screens.back());
-        HBox actions = new HBox(10, menu);
+        HBox tallyBar = new HBox(16, total, spacer(), menu);
+        tallyBar.setAlignment(Pos.CENTER_LEFT);
+        tallyBar.setPadding(new Insets(12, 0, 0, 0));
 
         Label small = new Label("RUN SUMMARY");
         small.getStyleClass().add(Theme.EYEBROW_CLASS);
-        VBox.setMargin(small, new Insets(0, 0, -12, 0));
-        root.setPadding(new Insets(36, 40, 30, 40));
+        VBox.setMargin(small, new Insets(0, 0, -10, 0));
+        VBox headerTexts = new VBox(2, small, heading, who);
+        Label seedBadge = new Label("SEED " + SeedParser.format(summary.seed()));
+        seedBadge.getStyleClass().add(Theme.CHIP_CLASS);
+        HBox topHeader = new HBox(16, headerTexts, spacer(), seedBadge);
+        topHeader.setAlignment(Pos.TOP_LEFT);
+
+        Region bottomPush = new Region();
+        VBox.setVgrow(bottomPush, Priority.ALWAYS);
+
+        root.setPadding(new Insets(28, 40, 26, 40));
         root.setAlignment(Pos.TOP_LEFT);
-        root.setMaxWidth(com.viscera.client.ui.component.Page.CONTENT_WIDTH);
-        root.getChildren().addAll(small, heading, who, scroll, formula, hosts, total, actions);
-        frame.setAlignment(Pos.TOP_CENTER);
+        root.setMaxWidth(Page.CONTENT_WIDTH);
+        root.getChildren().addAll(topHeader, Page.rule(), scroll, formula, hosts, bottomPush, Page.rule(), tallyBar);
+        frame = Page.backdrop(root);
+        StackPane.setAlignment(root, Pos.TOP_CENTER);
     }
 
     /** One floor: its number, how the score was made, the relic and the score. */
     private Node row(FloorResult f) {
         Label floor = new Label("Floor " + f.floor());
-        floor.setStyle("-fx-font-size: 18px; -fx-font-weight: bold;");
-        floor.setMinWidth(80);
+        floor.setStyle("-fx-font-size: 17px; -fx-font-weight: bold; -fx-text-fill: #F2ECE8;");
+        Label turns = new Label(f.turns() + " / " + f.par() + " turns");
+        turns.getStyleClass().add(Theme.HINT_CLASS);
+        VBox leftCol = new VBox(3, floor, turns);
+        leftCol.setMinWidth(100);
 
-        HBox parts = new HBox(14);
+        HBox parts = new HBox(8);
         parts.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(parts, Priority.ALWAYS);
         StringBuilder spoken = new StringBuilder("Floor " + f.floor() + ": ");
         for (ScoreFormula.Part p : ScoreFormula.parts(f.hostLifeLeft(), f.par(), f.turns(), f.liesCaught())) {
             String sign = p.points() < 0 ? "−" : "+";
-            String text = p.name().equals("base") ? "base " + p.points()
-                    : p.name() + " " + p.detail() + " = " + sign + Math.abs(p.points());
-            Label part = new Label(text);
+            String label = p.name().equals("base") ? "Base " + p.points()
+                    : p.name() + " " + sign + Math.abs(p.points());
+            Label part = new Label(label);
+            part.getStyleClass().add(Theme.CHIP_CLASS);
             if (p.points() < 0) {
                 part.setStyle("-fx-text-fill: " + Theme.DANGER + ";");
+            } else if (p.points() > 0 && !p.name().equals("base")) {
+                part.setStyle("-fx-text-fill: " + Theme.SHIMMER + ";");
             } else if (p.points() == 0 && !p.name().equals("base")) {
-                part.setStyle("-fx-opacity: 0.55;");
+                part.setOpacity(0.45);
             }
             parts.getChildren().add(part);
-            spoken.append(text).append(", ");
+            spoken.append(label).append(", ");
         }
-        Label turns = new Label(f.turns() + " / " + f.par() + " turns");
-        turns.getStyleClass().add(Theme.HINT_CLASS);
 
-        VBox middle = new VBox(4, parts, turns);
-        HBox.setHgrow(middle, Priority.ALWAYS);
-
-        HBox relic = new HBox(6);
+        HBox relic = new HBox(8);
         relic.setAlignment(Pos.CENTER_LEFT);
-        relic.setMinWidth(150);
+        relic.setMinWidth(175);
         if (f.relic() != null) {
             Image icon = RunRecords.catalog().stream().filter(r -> r.name().equals(f.relic())).findFirst()
                     .map(r -> RelicChoiceDialog.icon(r.id())).orElse(null);
             if (icon != null) {
                 ImageView view = new ImageView(icon);
-                view.setFitHeight(34);
+                view.setFitHeight(32);
                 view.setPreserveRatio(true);
                 relic.getChildren().add(view);
             }
-            relic.getChildren().add(new Label(f.relic()));
+            Label relicName = new Label(f.relic());
+            relicName.setStyle("-fx-font-weight: bold; -fx-text-fill: #E6E1EA;");
+            relic.getChildren().add(relicName);
             spoken.append("relic ").append(f.relic()).append(", ");
         } else {
-            Label none = new Label("no relic");
+            Label none = new Label("No relic");
             none.getStyleClass().add(Theme.HINT_CLASS);
             relic.getChildren().add(none);
         }
 
-        Label score = new Label(String.valueOf(f.score()));
+        Label score = new Label(String.format("%,d", f.score()));
         score.setStyle("-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: " + Theme.SHIMMER + ";");
-        score.setMinWidth(70);
+        score.setMinWidth(74);
         score.setAlignment(Pos.CENTER_RIGHT);
 
-        HBox row = new HBox(16, floor, middle, relic, spacer(), score);
+        HBox row = new HBox(18, leftCol, parts, relic, score);
         row.setAlignment(Pos.CENTER_LEFT);
-        row.setPadding(new Insets(10, 16, 10, 16));
-        row.setStyle("-fx-background-color: " + Theme.WALL + "; -fx-border-color: " + Theme.WALL_TOP
-                + "; -fx-background-radius: 6; -fx-border-radius: 6;");
+        row.setStyle("-fx-background-color: #08060B, rgba(255, 255, 255, 0.08), linear-gradient(to bottom, #1B1524, #120E19);"
+                + " -fx-background-insets: 0, 1, 2; -fx-background-radius: 5px, 4px, 4px; -fx-padding: 12px 18px;");
         row.setAccessibleText(spoken + "score " + f.score());
         return row;
     }
