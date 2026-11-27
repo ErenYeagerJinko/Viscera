@@ -43,7 +43,7 @@ In the top-down view, each tile occupies 32 × 32 logical pixels. Unknown tiles 
 | Accessibility references | `hud-and-ui/hud-and-ui_colourblind-safe-icon-variants.png` and `hud-and-ui/hud-and-ui_reduced-motion-static-variants.png` |
 | Menu and end screens | `backgrounds/`, including main menu, game over and run summary images |
 
-The UI uses this working assignment for the six numbered icons. The pack manifest groups them as six frames, and the game defines the relic IDs separately. The first, second, fifth and sixth matches follow the artwork closely. The skull and chalice assignments are provisional visual choices.
+The UI uses this assignment for the six numbered icons. The pack manifest groups them as six frames; the names are the engine's relics (`RelicType`), which the relic picker offers. The first, second, fifth and sixth matches follow the artwork closely. The skull and chalice assignments are provisional visual choices.
 
 | File in `items/relics/` | Relic | Visual cue |
 | --- | --- | --- |
@@ -53,3 +53,7 @@ The UI uses this working assignment for the six numbered icons. The pack manifes
 | `relic_4.png` | Sensory Web | Purple chalice, assigned by elimination |
 | `relic_5.png` | Iron Plating | Armoured metal gauntlet |
 | `relic_6.png` | Lie Detector Optic | Mechanical eye with cables |
+
+## Sound
+
+The game ships no audio files. `com.viscera.client.ui.audio.SoundEffects` synthesises its short effects (steps, hits, possession, caught lies, previews, floor clear, death) in code when they are first played, so there is nothing to download or license. They play at the master volume times the effects volume from Settings.
