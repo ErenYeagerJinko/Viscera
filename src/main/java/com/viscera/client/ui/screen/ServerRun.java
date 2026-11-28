@@ -37,11 +37,16 @@ final class ServerRun implements RunView {
     /** Lies needed before eject unlocks (GDD). */
     static final int LIES_TO_EJECT = 2;
 
-    private static final Set<String> ENEMIES = Set.of("CRAWLER", "SENTRY", "BOMBER", "HUNTER", "WARDEN");
-    private static final Set<String> HOSTS = Set.of("GUARD", "BAT", "SCOUT", "MEDIC");
+    private static final Set<String> ENEMIES = Set.of(
+            "CRAWLER", "SENTRY", "BOMBER", "HUNTER", "LEECH", "SPITTER", "TANK", "WARDEN");
+    private static final Set<String> HOSTS = Set.of(
+            "GUARD", "BAT", "SCOUT", "MEDIC", "DIVER", "GHOST", "MINER");
     private static final Map<String, String> ABILITIES = Map.of(
-            "GUARD", "Brace", "BAT", "Echo", "SCOUT", "Flare", "MEDIC", "Mend");
-    private static final Map<String, Integer> DRAIN = Map.of("GUARD", 1, "BAT", 2, "SCOUT", 1, "MEDIC", 2);
+            "GUARD", "Brace", "BAT", "Echo", "SCOUT", "Flare", "MEDIC", "Mend",
+            "DIVER", "Hydro Blast", "GHOST", "Phase", "MINER", "Seismic Slam");
+    private static final Map<String, Integer> DRAIN = Map.of(
+            "GUARD", 1, "BAT", 1, "SCOUT", 1, "MEDIC", 2,
+            "DIVER", 1, "GHOST", 1, "MINER", 1);
 
     private final ApiClient api;
     private RunResponse current;
@@ -456,8 +461,8 @@ final class ServerRun implements RunView {
         if (type.startsWith("PARASITE")) {
             return GameArt.PARASITE;
         }
-        for (String name : List.of("GUARD", "BAT", "SCOUT", "MEDIC", "CRAWLER", "SENTRY", "BOMBER", "HUNTER",
-                "WARDEN")) {
+        for (String name : List.of("GUARD", "BAT", "SCOUT", "MEDIC", "DIVER", "GHOST", "MINER",
+                "CRAWLER", "SENTRY", "BOMBER", "HUNTER", "LEECH", "SPITTER", "TANK", "WARDEN")) {
             if (type.contains(name)) {
                 return GameArt.valueOf(name);
             }

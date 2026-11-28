@@ -498,7 +498,7 @@ public final class GamePlayScreen implements Screen {
                 bursts.add(new EffectLayer.Burst(burst, e.x(), e.y(), clock));
             }
             boolean hostDied = e.strip().equals("death") && switch (e.art()) {
-                case GUARD, BAT, SCOUT, MEDIC -> true;
+                case GUARD, BAT, SCOUT, MEDIC, DIVER, GHOST, MINER -> true;
                 default -> false;
             };
             if (hostDied) {
@@ -513,7 +513,7 @@ public final class GamePlayScreen implements Screen {
         }
         boolean possessed = outcome.effects().stream().anyMatch(e -> e.strip().equals("possess"));
         boolean killed = outcome.effects().stream().anyMatch(e -> e.strip().equals("death") && switch (e.art()) {
-            case GUARD, BAT, SCOUT, MEDIC -> false;
+            case GUARD, BAT, SCOUT, MEDIC, DIVER, GHOST, MINER -> false;
             default -> true;
         });
         boolean ending = !runEnding && (run.gameOver() || run.floorComplete());
@@ -576,13 +576,14 @@ public final class GamePlayScreen implements Screen {
             }
             boolean practice = run instanceof QuickPlayRun;
             boolean floorWasComplete = run.floorComplete();
-            boolean won = floorWasComplete && (practice || run.floorNumber() >= LAST_FLOOR);
-            overlay.showSticky(run.gameOver() ? "⚠ Run over." : "Floor " + run.floorNumber() + " cleared!");
-            int floor = run.floorNumber();
+            int clearedFloor = (floorWasComplete && run instanceof ServerRun)
+                    ? Math.max(1, run.floorNumber() - 1) : run.floorNumber();
+            boolean won = floorWasComplete && (practice || clearedFloor >= LAST_FLOOR);
+            overlay.showSticky(run.gameOver() ? "⚠ Run over." : "Floor " + clearedFloor + " cleared!");
             PauseTransition beat = new PauseTransition(END_DELAY);
             beat.setOnFinished(e -> {
                 if (floorWasComplete) {
-                    offerRelic(floor, won);
+                    offerRelic(clearedFloor, won);
                 } else {
                     showSummary();
                 }
@@ -789,7 +790,7 @@ public final class GamePlayScreen implements Screen {
         for (RunView.ActorState a : run.actors()) {
             List<Target> targets = a.targetX() >= 0 ? List.of(new Target(a.targetX(), a.targetY())) : List.of();
             boolean enemy = switch (a.art()) {
-                case CRAWLER, SENTRY, BOMBER, HUNTER, WARDEN -> true;
+                case CRAWLER, SENTRY, BOMBER, HUNTER, LEECH, SPITTER, TANK, WARDEN -> true;
                 default -> false;
             };
             double hitAt = a.isPlayer() ? playerHitAt : enemy ? crawlerHitAt : Double.NEGATIVE_INFINITY;
