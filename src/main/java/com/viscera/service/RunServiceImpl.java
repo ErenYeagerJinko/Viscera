@@ -394,7 +394,7 @@ public class RunServiceImpl implements RunService {
         );
 
         RunState runState = session.getTurnEngine().getRunState();
-        int partialScore = completed ? 0 : (runState.getFloorTurnCount() * 5 + runState.getFloorLiesCaught() * 15);
+        int partialScore = completed ? 0 : Math.max(0, runState.getFloorTurnCount() * 5 - runState.getFloorLiesCaught() * 15);
         int finalScore = runState.getTotalScore() + partialScore;
         int floorsCleared = Math.max(0, session.getFloorNumber() - (completed ? 0 : 1));
         int liesCaught = runState.getTotalLiesCaught();

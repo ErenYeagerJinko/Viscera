@@ -699,10 +699,10 @@ public final class GamePlayScreen implements Screen {
         }
         LogText.Ending ending = run.gameOver() && !victory ? run.ending() : null;
         int clearedLies = clearedFloors.stream().mapToInt(FloorResult::liesCaught).sum();
-        int totalRunLies = Math.max(clearedLies, clearedLies + run.floorLies());
+        int totalRunLies = run.floorComplete() ? clearedLies : clearedLies + run.floorLies();
         long clearedScore = clearedFloors.stream().mapToLong(FloorResult::score).sum();
         int currentTurns = Math.max(0, run.turn() - floorStartTurn);
-        long partialScore = run.floorComplete() ? 0 : (currentTurns * 5L + run.floorLies() * 15L);
+        long partialScore = run.floorComplete() ? 0 : Math.max(0L, currentTurns * 5L - run.floorLies() * 15L);
         long totalRunScore = clearedScore + partialScore;
         screens.replace(new RunSummaryScreen(screens, new RunSummary(runSeed(), player, clearedFloors,
                 run.hostsUsed(), victory, ending == null ? null : ending.cause(), ending == null ? null : ending.tip(),
