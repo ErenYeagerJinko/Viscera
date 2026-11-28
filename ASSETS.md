@@ -9,8 +9,8 @@ Extract the ZIP's `resources/` folder under `src/main/`. The manifest should lan
 | Role | First idle frame | Other artwork |
 | --- | --- | --- |
 | Parasite | `characters/parasite/idle/idle_00.png` | Directional movement, exposed, possess and eject |
-| Guard, Bat, Scout, Medic | `characters/hosts/<host>/idle/idle_00.png` | Move, ability and death |
-| Crawler, Sentry, Bomber, Hunter, Warden | `characters/enemies/<enemy>/idle/idle_00.png` | Each has a `telegraph/` sequence. The attack study pairs a wind-up frame with a frame from the enemy's attack sequence. |
+| Guard, Medic, Bat, Miner, Diver, Scout, Ghost | `characters/hosts/<host>/idle/idle_00.png` | Move, ability and death |
+| Crawler, Sentry, Bomber, Hunter, Leech, Spitter, Tank, Warden | `characters/enemies/<enemy>/idle/idle_00.png` | Each has a `telegraph/` sequence. The attack study pairs a wind-up frame with a frame from the enemy's attack sequence. |
 
 Use the lowercase name for `<host>` or `<enemy>`. A telegraph frame shows the enemy winding up. Its targeted tiles also need a visible marker on the map.
 
@@ -18,7 +18,7 @@ Use the lowercase name for `<host>` or `<enemy>`. A telegraph frame shows the en
 
 | Game element | Artwork in the pack |
 | --- | --- |
-| Floor and walls | `environment/tiles/floor/`, `environment/tiles/wall/`, `environment/tiles/corners_edges/` |
+| Floor and walls | `environment/tiles/floor/`, `environment/tiles/wall/`, `environment/tiles/corners_edges/` (themed variants for `monster_home`, `hospital`, `factory`, `forest`, `boss_floor`, and `ruins`) |
 | Entrance and exit | `environment/tiles/entrance_exit/entrance_exit_01.png` (open arch), `entrance_exit_02.png` (barred arch, same folder) |
 | Spikes | `environment/hazards/spikes/` |
 | Poison vent | `environment/hazards/gas_vent/` |
