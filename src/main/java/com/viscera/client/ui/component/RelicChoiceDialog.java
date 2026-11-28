@@ -140,6 +140,11 @@ public final class RelicChoiceDialog extends Dialog<Relic> {
 
         Label name = new Label(relic.name());
         name.setStyle("-fx-font-size: 17px; -fx-font-weight: bold;");
+        // a long name (Lie Detector Optic) wraps onto two lines instead of being cut off
+        name.setWrapText(true);
+        name.setTextAlignment(TextAlignment.CENTER);
+        name.setMaxWidth(160);
+        name.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
         Label description = new Label(relic.description());
         description.setWrapText(true);
         description.setTextAlignment(TextAlignment.CENTER);
