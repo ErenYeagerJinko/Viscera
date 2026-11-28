@@ -48,9 +48,11 @@ public final class VisibilityFilter {
                 safe.add(safeTile(tile));
             }
         }
+        FloorDto filteredFloor = new FloorDto(floor.getWidth(), floor.getHeight(), safe);
+        filteredFloor.setTheme(floor.getTheme());
         RunResponse copy = new RunResponse(response.getRunId(), response.getFloorNumber(), response.getSectionIndex(),
                 response.getPreviewTimeLeft(), response.getTrustScore(), response.getTurnCount(),
-                new FloorDto(floor.getWidth(), floor.getHeight(), safe), response.getVisibleEntities(),
+                filteredFloor, response.getVisibleEntities(),
                 response.getEventLog(), response.isFloorComplete(), response.isGameOver());
         copy.setParTurns(response.getParTurns());
         copy.setRecallsRemaining(response.getRecallsRemaining());

@@ -136,6 +136,9 @@ public class RunServiceImpl implements RunService {
 
         FloorGenerator floorGenerator = new FloorGenerator(seed);
         Floor floor = floorGenerator.generateFloor(1);
+        if (req.isSeedRun() || (!guest && req.getSeed() != 0L)) {
+            floor.setTheme("monster_home");
+        }
 
         Position startPos = (floor.getStartPosition() != null)
                 ? floor.getStartPosition() : new Position(1, 1);
@@ -646,6 +649,7 @@ public class RunServiceImpl implements RunService {
         }
 
         FloorDto floorDto = new FloorDto(width, height, tileDtos);
+        floorDto.setTheme(floor.getTheme());
 
         // only what the parasite can see is sent: itself, its host, anything in view, and enemies
         // that announce an attack (GDD App. D.3, FR-S1); the rest of the floor stays unknown
@@ -668,6 +672,7 @@ public class RunServiceImpl implements RunService {
             int maxHp = (e instanceof Parasite) ? Parasite.DEFAULT_HOSTLESS_TURNS : e.getMaxHp();
             EntityDto dto = new EntityDto(e.getId(), e.getName(), e.getPosition().getX(), e.getPosition().getY(),
                     hp, maxHp, announced, attack != null ? "ATTACK" : next != null ? "MOVE" : null);
+            dto.setState(e.getCurrentState().name());
             if (attack != null) {
                 dto.setAttackX(attack.getX());
                 dto.setAttackY(attack.getY());
