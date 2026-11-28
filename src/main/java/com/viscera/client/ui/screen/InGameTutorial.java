@@ -14,12 +14,19 @@ public final class InGameTutorial {
 
     /** Ordered milestone tips shown during a run. */
     public enum Step {
+        /** The first section preview: memorise the true layout. */
         SECTION_PREVIEW,
+        /** The run starts hostless: walk into the nearby host. */
         HOSTLESS_START,
+        /** Inside a host: memories may lie and life drains. */
         FIRST_HOST,
+        /** An enemy is in view: read its next-move marker. */
         ENEMY_TELEGRAPH,
+        /** The host's ability is ready while an enemy is near. */
         ABILITY_READY,
+        /** The first false memory has been exposed. */
         LIE_CAUGHT,
+        /** The host is running low: change bodies. */
         SWAP_HOST
     }
 
@@ -59,6 +66,11 @@ public final class InGameTutorial {
     }
 
     private final Set<Step> seen = EnumSet.noneOf(Step.class);
+
+    /** Creates a guide with no tips shown yet. */
+    public InGameTutorial() {
+    }
+
     private boolean disabled;
     private Tip active;
     private int activeUpdates;
@@ -101,7 +113,7 @@ public final class InGameTutorial {
         if (!ctx.showingTrueMap() && ctx.lieCaught() && seen.add(Step.LIE_CAUGHT)) {
             return activate(new Tip(Step.LIE_CAUGHT, seen.size(), total, "False Memory Caught",
                     "Your host misremembered that tile (-10 Trust). Catch 2 lies to unlock Eject, or Recall to see true terrain.",
-                    key(ctx.recallKey(), "R") + " · Recall   |   " + key(ctx.ejectKey(), "E") + " · Eject"));
+                    key(ctx.recallKey(), "R") + " · Recall   |   " + key(ctx.ejectKey(), "Q") + " · Eject"));
         }
 
         if (!ctx.showingTrueMap() && ctx.enemyVisible() && seen.add(Step.ENEMY_TELEGRAPH)) {
@@ -113,8 +125,8 @@ public final class InGameTutorial {
         if (!ctx.showingTrueMap() && !ctx.hostless() && (ctx.life() <= 8 || ctx.ejectUnlocked())
                 && seen.add(Step.SWAP_HOST)) {
             return activate(new Tip(Step.SWAP_HOST, seen.size(), total, "Swap Bodies to Survive",
-                    "Before your host runs out of life or Trust hits 0, walk into any spare host body to jump in and gain +20 Trust.",
-                    key(ctx.ejectKey(), "E") + " · Eject"));
+                    "Before your host runs out of life or Trust hits 0, walk into another host to jump in. A host you have never used restores 20 Trust.",
+                    "WASD / Arrows · Walk into a host"));
         }
 
         if (!ctx.showingTrueMap() && !ctx.hostless() && seen.add(Step.FIRST_HOST)) {
@@ -127,7 +139,7 @@ public final class InGameTutorial {
                 && ctx.abilityReady() && ctx.abilityName() != null && seen.add(Step.ABILITY_READY)) {
             return activate(new Tip(Step.ABILITY_READY, seen.size(), total, "Use Your Host's Skill",
                     "Trigger " + ctx.abilityName() + " whenever its cooldown is ready to gain an edge in combat.",
-                    key(ctx.abilityKey(), "Q") + " · " + ctx.abilityName()));
+                    key(ctx.abilityKey(), "E") + " · " + ctx.abilityName()));
         }
 
         return active;
@@ -164,7 +176,11 @@ public final class InGameTutorial {
         activeUpdates = 0;
     }
 
-    /** Whether tips have been turned off for this run. */
+    /**
+     * Whether tips have been turned off for this run.
+     *
+     * @return true once the player hid the guide
+     */
     public boolean isDisabled() {
         return disabled;
     }

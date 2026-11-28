@@ -333,7 +333,8 @@ public final class GamePlayScreen implements Screen {
                     root.requestFocus();
                 });
         StackPane.setAlignment(tutorialToast, Pos.TOP_RIGHT);
-        StackPane.setMargin(tutorialToast, new Insets(16));
+        // below the banner row, so a tip never covers the lie or preview banner
+        StackPane.setMargin(tutorialToast, new Insets(68, 16, 16, 16));
         pauseLayer.getChildren().addAll(viewport, overlay, tutorialToast);
         pauseLayer.setAccessibleText("Pause menu");
         pauseShade.setStyle("-fx-background-color: rgba(11, 10, 15, 0.82);");
