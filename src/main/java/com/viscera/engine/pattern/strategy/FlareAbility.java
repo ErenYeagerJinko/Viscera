@@ -23,8 +23,8 @@ public class FlareAbility implements HostAbility {
     private static final long serialVersionUID = 1L;
 
     public static final String ABILITY_NAME = "Flare";
-    public static final int COOLDOWN_TURNS = 4;
-    public static final int RADIUS = 1; // 3x3 Chebyshev bounding box
+    public static final int COOLDOWN_TURNS = 7;
+    public static final int RADIUS = 8; // Much larger reveal area than Bat's Echo
 
     private Position targetPosition;
 
