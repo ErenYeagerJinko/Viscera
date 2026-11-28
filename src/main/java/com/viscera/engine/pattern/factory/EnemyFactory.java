@@ -4,8 +4,11 @@ import com.viscera.engine.model.BomberEnemy;
 import com.viscera.engine.model.CrawlerEnemy;
 import com.viscera.engine.model.Enemy;
 import com.viscera.engine.model.HunterEnemy;
+import com.viscera.engine.model.LeechEnemy;
 import com.viscera.engine.model.Position;
 import com.viscera.engine.model.SentryEnemy;
+import com.viscera.engine.model.SpitterEnemy;
+import com.viscera.engine.model.TankEnemy;
 import com.viscera.engine.model.WardenBossEnemy;
 
 import java.io.Serial;
@@ -25,9 +28,13 @@ public class EnemyFactory implements Serializable {
     public static final String SENTRY = "SENTRY";
     public static final String BOMBER = "BOMBER";
     public static final String HUNTER = "HUNTER";
+    public static final String LEECH = "LEECH";
+    public static final String SPITTER = "SPITTER";
+    public static final String TANK = "TANK";
     public static final String WARDEN = "WARDEN";
 
-    public static final List<String> AVAILABLE_TYPES = List.of(CRAWLER, SENTRY, BOMBER, HUNTER, WARDEN);
+    public static final List<String> AVAILABLE_TYPES = List.of(
+            CRAWLER, SENTRY, BOMBER, HUNTER, LEECH, SPITTER, TANK, WARDEN);
 
     public EnemyFactory() {
     }
@@ -52,6 +59,9 @@ public class EnemyFactory implements Serializable {
             case SENTRY -> new SentryEnemy(pos);
             case BOMBER -> new BomberEnemy(pos);
             case HUNTER -> new HunterEnemy(pos);
+            case LEECH -> new LeechEnemy(pos);
+            case SPITTER -> new SpitterEnemy(pos);
+            case TANK -> new TankEnemy(pos);
             case WARDEN -> new WardenBossEnemy(pos);
             default -> throw new IllegalArgumentException("Unknown enemy type: " + enemyType);
         };
@@ -78,6 +88,9 @@ public class EnemyFactory implements Serializable {
             case SENTRY -> new SentryEnemy(entityId, pos);
             case BOMBER -> new BomberEnemy(entityId, pos);
             case HUNTER -> new HunterEnemy(entityId, pos);
+            case LEECH -> new LeechEnemy(entityId, pos);
+            case SPITTER -> new SpitterEnemy(entityId, pos);
+            case TANK -> new TankEnemy(entityId, pos);
             case WARDEN -> new WardenBossEnemy(entityId, pos);
             default -> throw new IllegalArgumentException("Unknown enemy type: " + enemyType);
         };

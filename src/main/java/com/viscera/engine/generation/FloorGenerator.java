@@ -316,6 +316,7 @@ public class FloorGenerator implements Serializable {
             }
         }
 
+        List<String> allowedHosts = hostsForFloor(floor.getFloorNumber());
         for (Section sec : sections) {
             int hostCount = 1 + random.nextInt(2); // 1 or 2 unpossessed hosts per section
             // every section after the first gets a body near the route; the first already has the
@@ -323,17 +324,12 @@ public class FloorGenerator implements Serializable {
             boolean isIntermediate = sec.getSectionIndex() >= 1;
 
             for (int i = 0; i < hostCount; i++) {
-                String hostType = HostFactory.AVAILABLE_TYPES.get(random.nextInt(HostFactory.AVAILABLE_TYPES.size()));
+                String hostType = allowedHosts.get(random.nextInt(allowedHosts.size()));
                 Position pos = null;
 
                 // Path-adjacent host placement: at least 1 host per later section on or within 1-2 tiles of the BFS path
                 if (isIntermediate && i == 0 && bfsPath != null && !bfsPath.isEmpty()) {
                     pos = findPathAdjacentFloorTile(floor, sec, occupied, bfsPath);
-                    if (pos != null && floor.getFloorNumber() <= 2) {
-                        // early floors teach the swap: the body by the route is a lasting one, a tough
-                        // but forgetful Guard or a sharp but frail Scout (GDD 4.1 trade-off)
-                        hostType = floor.getFloorNumber() == 1 || random.nextInt(2) == 0 ? "GUARD" : "SCOUT";
-                    }
                 }
 
                 if (pos == null) {
@@ -417,8 +413,8 @@ public class FloorGenerator implements Serializable {
 
         int floorNumber = floor.getFloorNumber();
 
-        // On Floor 6, spawn The Warden boss in section 3 (exit section)
-        if (floorNumber == 6 && budgetManager.canAffordEnemy(150)) {
+        // On Floor 5+ (boss floor), spawn The Warden boss in the exit section
+        if (floorNumber >= 5) {
             Section bossSection = sections.get(sections.size() - 1);
             Position bossPos = findUnoccupiedFloorTile(floor, bossSection, occupied, start, 6);
             if (bossPos == null) {
@@ -426,47 +422,52 @@ public class FloorGenerator implements Serializable {
             }
             if (bossPos != null) {
                 occupied.add(bossPos);
-                Enemy warden = enemyFactory.createEnemy(EnemyFactory.WARDEN, "warden_f6_boss", bossPos);
+                Enemy warden = enemyFactory.createEnemy(EnemyFactory.WARDEN, "warden_f" + floorNumber + "_boss", bossPos);
                 generatedEnemies.add(warden);
-                budgetManager.spendEnemyBudget(150);
+                if (budgetManager.canAffordEnemy(150)) {
+                    budgetManager.spendEnemyBudget(150);
+                }
             }
         }
 
-        String[] types = {EnemyFactory.CRAWLER, EnemyFactory.BOMBER, EnemyFactory.SENTRY, EnemyFactory.HUNTER};
-        int[] costs = {25, 35, 40, 50};
+        List<String> allowedEnemies = enemiesForFloor(floorNumber);
+        Map<String, Integer> costByType = Map.of(
+                EnemyFactory.CRAWLER, 25,
+                EnemyFactory.BOMBER, 35,
+                EnemyFactory.LEECH, 35,
+                EnemyFactory.SENTRY, 40,
+                EnemyFactory.SPITTER, 45,
+                EnemyFactory.HUNTER, 50,
+                EnemyFactory.TANK, 65
+        );
 
         int maxAttempts = 200;
         int attempts = 0;
+        int sectionCursor = 0;
 
         while (budgetManager.canAffordEnemy(25) && attempts < maxAttempts) {
             attempts++;
 
-            List<Integer> candidateIndices = new ArrayList<>();
-            for (int i = 0; i < types.length; i++) {
-                if (i == 3 && floorNumber < 2) continue; // Hunter from floor 2+
-                if (budgetManager.canAffordEnemy(costs[i])) {
-                    candidateIndices.add(i);
+            List<String> affordable = new ArrayList<>();
+            for (String t : allowedEnemies) {
+                if (budgetManager.canAffordEnemy(costByType.getOrDefault(t, 25))) {
+                    affordable.add(t);
                 }
             }
 
-            if (candidateIndices.isEmpty()) {
+            if (affordable.isEmpty()) {
                 break;
             }
 
-            int chosenIdx = candidateIndices.get(random.nextInt(candidateIndices.size()));
-            String enemyType = types[chosenIdx];
-            int cost = costs[chosenIdx];
-
-            Section targetSection;
-            if (sections.size() > 1) {
-                if (random.nextFloat() < 0.85f) {
-                    targetSection = sections.get(1 + random.nextInt(sections.size() - 1));
-                } else {
-                    targetSection = sections.get(0);
-                }
-            } else {
-                targetSection = sections.get(0);
+            String enemyType = affordable.get(random.nextInt(affordable.size()));
+            if (floorNumber == 1 && generatedEnemies.size() < 2 && budgetManager.getRemainingThreatBudget() - costByType.getOrDefault(enemyType, 25) < 25) {
+                enemyType = EnemyFactory.CRAWLER;
             }
+            int cost = costByType.getOrDefault(enemyType, 25);
+
+            // Spread enemies evenly round-robin across sections
+            Section targetSection = sections.get(sectionCursor % sections.size());
+            sectionCursor++;
 
             int minDistanceToStart = (targetSection.getSectionIndex() == 0) ? 4 : 2;
             Position enemyPos = findUnoccupiedFloorTile(floor, targetSection, occupied, start, minDistanceToStart);
@@ -497,6 +498,27 @@ public class FloorGenerator implements Serializable {
                 attempts = 0;
             }
         }
+    }
+
+    private static List<String> hostsForFloor(int floorNumber) {
+        return switch (floorNumber) {
+            case 1 -> List.of(HostFactory.GUARD, HostFactory.MEDIC);
+            case 2 -> List.of(HostFactory.GUARD, HostFactory.MEDIC, HostFactory.BAT, HostFactory.MINER);
+            case 3 -> List.of(HostFactory.GUARD, HostFactory.MEDIC, HostFactory.BAT, HostFactory.MINER,
+                    HostFactory.DIVER, HostFactory.SCOUT);
+            default -> HostFactory.AVAILABLE_TYPES;
+        };
+    }
+
+    private static List<String> enemiesForFloor(int floorNumber) {
+        return switch (floorNumber) {
+            case 1 -> List.of(EnemyFactory.CRAWLER, EnemyFactory.SENTRY);
+            case 2 -> List.of(EnemyFactory.CRAWLER, EnemyFactory.SENTRY, EnemyFactory.BOMBER, EnemyFactory.LEECH);
+            case 3 -> List.of(EnemyFactory.CRAWLER, EnemyFactory.SENTRY, EnemyFactory.BOMBER, EnemyFactory.LEECH,
+                    EnemyFactory.SPITTER, EnemyFactory.HUNTER);
+            default -> List.of(EnemyFactory.CRAWLER, EnemyFactory.SENTRY, EnemyFactory.BOMBER, EnemyFactory.LEECH,
+                    EnemyFactory.SPITTER, EnemyFactory.HUNTER, EnemyFactory.TANK);
+        };
     }
 
     private Position findAnyUnoccupiedFloorTile(Floor floor, Set<Position> occupied, Position avoidNear) {

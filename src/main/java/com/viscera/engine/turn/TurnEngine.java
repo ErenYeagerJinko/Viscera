@@ -7,15 +7,20 @@ import com.viscera.engine.belief.LieDetector;
 import com.viscera.engine.model.Direction;
 import com.viscera.engine.model.Enemy;
 import com.viscera.engine.model.Entity;
+import com.viscera.engine.model.EntityState;
 import com.viscera.engine.model.Floor;
 import com.viscera.engine.model.GameBoard;
 import com.viscera.engine.model.Hazard;
 import com.viscera.engine.model.Host;
+import com.viscera.engine.model.LeechEnemy;
 import com.viscera.engine.model.Parasite;
 import com.viscera.engine.generation.SeededRandom;
+import com.viscera.engine.model.PoisonGasVentHazard;
 import com.viscera.engine.model.Position;
 import com.viscera.engine.model.RelicType;
 import com.viscera.engine.model.RunState;
+import com.viscera.engine.model.SpitterEnemy;
+import com.viscera.engine.model.TankEnemy;
 import com.viscera.engine.model.Tile;
 import com.viscera.engine.model.TileType;
 import com.viscera.engine.pattern.command.Command;
@@ -207,8 +212,16 @@ public class TurnEngine implements Serializable {
         }
 
         Tile targetTile = floor.getTile(targetPos);
-        if (targetTile == null || !targetTile.getActualType().isPassable()) {
+        boolean canPhaseWall = targetTile != null
+                && targetTile.getActualType() == TileType.WALL
+                && targetPos.getX() > 0 && targetPos.getX() < floor.getWidth() - 1
+                && targetPos.getY() > 0 && targetPos.getY() < floor.getHeight() - 1
+                && activePlayerEntity instanceof Host h && h.hasPhaseCharges();
+        if (targetTile == null || (!targetTile.getActualType().isPassable() && !canPhaseWall)) {
             return TurnResult.failure("Target tile is impassable wall: " + targetPos);
+        }
+        if (canPhaseWall && activePlayerEntity instanceof Host h) {
+            h.consumePhaseCharge();
         }
 
         int damageDealtToPlayer = 0;
@@ -273,11 +286,19 @@ public class TurnEngine implements Serializable {
 
         // Move active player entity
         activePlayerEntity.setPosition(targetPos);
+        activePlayerEntity.setCurrentState(EntityState.MOVE);
         parasite.setPosition(targetPos);
+        if (activePlayerEntity instanceof Host movingHost) {
+            movingHost.onHostMove();
+        }
 
         // Step on hazard
         for (Hazard hazard : board.getEntitiesOfType(Hazard.class)) {
             if (hazard.isAlive() && targetPos.equals(hazard.getPosition())) {
+                if (activePlayerEntity instanceof Host h && h.hasPhaseCharges()) {
+                    h.consumePhaseCharge();
+                    continue;
+                }
                 int preHp = activePlayerEntity.getCurrentHp();
                 hazard.onEntityStep(activePlayerEntity);
                 int postHp = activePlayerEntity.getCurrentHp();
@@ -417,22 +438,47 @@ public class TurnEngine implements Serializable {
             if (!enemy.isAlive()) {
                 continue;
             }
+            enemy.setCurrentState(EntityState.IDLE);
 
             int dist = enemy.getPosition().manhattanDistance(playerPos);
-            if (dist <= detectionRadius(enemy)) {
-                // If adjacent, attack player
-                if (dist == 1) {
-                    int preHp = target.getCurrentHp();
-                    int power = enemy.getAttackPower();
-                    if (target instanceof Host && runState.hasRelic(RelicType.IRON_PLATING)) {
-                        power = Math.max(1, power - 1); // Iron Plating: -1 from every hit, at least 1
-                    }
-                    target.takeDamage(power);
-                    totalEnemyDamage += Math.max(0, preHp - target.getCurrentHp());
+            boolean inAttackRange = dist <= enemy.getAttackRange();
+            if (inAttackRange || dist <= detectionRadius(enemy)) {
+                if (inAttackRange) {
+                    boolean useAbility = enemy.canUseAbilityThisTurn();
+                    if (target instanceof Host h && h.hasPhaseCharges()) {
+                        h.consumePhaseCharge();
+                        enemy.setCurrentState(useAbility ? EntityState.ABILITY : EntityState.ATTACK);
+                        if (useAbility) {
+                            enemy.triggerAbilityCooldown();
+                        }
+                    } else {
+                        int preHp = target.getCurrentHp();
+                        int power = enemy.getAttackPower();
+                        if (useAbility) {
+                            enemy.setCurrentState(EntityState.ABILITY);
+                            enemy.triggerAbilityCooldown();
+                            if (enemy instanceof TankEnemy) {
+                                power += TankEnemy.HEAVY_CANNON_BONUS;
+                            } else if (enemy instanceof SpitterEnemy) {
+                                deploySpitterAcid(playerPos);
+                            }
+                        } else {
+                            enemy.setCurrentState(EntityState.ATTACK);
+                        }
+                        if (target instanceof Host && runState.hasRelic(RelicType.IRON_PLATING)) {
+                            power = Math.max(1, power - 1); // Iron Plating: -1 from every hit, at least 1
+                        }
+                        target.takeDamage(power);
+                        int dealt = Math.max(0, preHp - target.getCurrentHp());
+                        totalEnemyDamage += dealt;
+                        if (useAbility && enemy instanceof LeechEnemy && dealt > 0) {
+                            enemy.heal(dealt);
+                        }
 
-                    if (target instanceof Host host && !host.isAlive()) {
-                        parasite.eject();
-                        target = parasite; // Remaining enemies hit parasite directly
+                        if (target instanceof Host host && !host.isAlive()) {
+                            parasite.eject();
+                            target = parasite; // Remaining enemies hit parasite directly
+                        }
                     }
                 } else if (enemy.canActThisTurn(runState.getTurnCount())) {
                     // Step towards player or follow telegraphed move
@@ -444,13 +490,31 @@ public class TurnEngine implements Serializable {
                         Tile tile = board.getCurrentFloor().getTile(nextStep);
                         if (tile != null && tile.getActualType().isPassable()) {
                             enemy.setPosition(nextStep);
+                            enemy.setCurrentState(EntityState.MOVE);
                         }
                     }
                 }
             }
+            enemy.decrementAbilityCooldown();
         }
 
         return totalEnemyDamage;
+    }
+
+    private void deploySpitterAcid(Position center) {
+        Floor floor = board.getCurrentFloor();
+        if (floor == null || center == null) {
+            return;
+        }
+        for (Direction dir : Direction.values()) {
+            if (dir == Direction.NONE) continue;
+            Position p = center.add(dir);
+            if (!floor.inBounds(p)) continue;
+            Tile t = floor.getTile(p);
+            if (t != null && t.getActualType() == TileType.FLOOR && !board.isOccupied(p)) {
+                board.addEntity(new PoisonGasVentHazard("acid_" + p.getX() + "_" + p.getY(), p));
+            }
+        }
     }
 
     /**
@@ -485,8 +549,9 @@ public class TurnEngine implements Serializable {
             }
 
             int dist = enemy.getPosition().manhattanDistance(playerPos);
-            if (dist <= detectionRadius(enemy)) {
-                if (dist == 1) {
+            boolean inAttackRange = dist <= enemy.getAttackRange();
+            if (inAttackRange || dist <= detectionRadius(enemy)) {
+                if (inAttackRange) {
                     enemy.setTelegraphedAttackTile(playerPos);
                     enemy.setTelegraphedMove(null);
                 } else if (enemy.canActThisTurn(nextTurn)) {

@@ -20,6 +20,7 @@ public class Floor implements Serializable {
     private Position startPosition;
     private Position exitPosition;
     private int parTurns;
+    private String theme;
 
     public Floor(int floorNumber, int width, int height) {
         if (width <= 0 || height <= 0) {
@@ -31,6 +32,7 @@ public class Floor implements Serializable {
         this.tiles = new Tile[height][width];
         this.sections = new ArrayList<>();
         this.parTurns = 0;
+        this.theme = defaultThemeForFloor(floorNumber);
 
         // Initialize default empty tiles
         for (int y = 0; y < height; y++) {
@@ -86,6 +88,24 @@ public class Floor implements Serializable {
 
     public List<Section> getSections() {
         return Collections.unmodifiableList(sections);
+    }
+
+    public String getTheme() {
+        return theme != null ? theme : defaultThemeForFloor(floorNumber);
+    }
+
+    public void setTheme(String theme) {
+        this.theme = theme;
+    }
+
+    public static String defaultThemeForFloor(int floorNumber) {
+        return switch (floorNumber) {
+            case 1 -> "hospital";
+            case 2 -> "factory";
+            case 3 -> "forest";
+            case 4 -> "monster_home";
+            default -> "boss_floor";
+        };
     }
 
     public Optional<Section> getSectionForPosition(Position pos) {

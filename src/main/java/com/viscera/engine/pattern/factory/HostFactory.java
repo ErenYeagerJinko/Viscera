@@ -1,9 +1,12 @@
 package com.viscera.engine.pattern.factory;
 
 import com.viscera.engine.model.BatHost;
+import com.viscera.engine.model.DiverHost;
+import com.viscera.engine.model.GhostHost;
 import com.viscera.engine.model.GuardHost;
 import com.viscera.engine.model.Host;
 import com.viscera.engine.model.MedicHost;
+import com.viscera.engine.model.MinerHost;
 import com.viscera.engine.model.Position;
 import com.viscera.engine.model.ScoutHost;
 
@@ -24,8 +27,11 @@ public class HostFactory implements Serializable {
     public static final String BAT = "BAT";
     public static final String SCOUT = "SCOUT";
     public static final String MEDIC = "MEDIC";
+    public static final String DIVER = "DIVER";
+    public static final String GHOST = "GHOST";
+    public static final String MINER = "MINER";
 
-    public static final List<String> AVAILABLE_TYPES = List.of(GUARD, BAT, SCOUT, MEDIC);
+    public static final List<String> AVAILABLE_TYPES = List.of(GUARD, BAT, SCOUT, MEDIC, DIVER, GHOST, MINER);
 
     public HostFactory() {
     }
@@ -44,12 +50,15 @@ public class HostFactory implements Serializable {
             throw new IllegalArgumentException("Host type must not be null");
         }
 
-        String normalized = hostType.trim().toUpperCase().replace("HOST", "");
+        String normalized = normalizeHostType(hostType);
         return switch (normalized) {
             case GUARD -> new GuardHost(pos);
             case BAT -> new BatHost(pos);
             case SCOUT -> new ScoutHost(pos);
             case MEDIC -> new MedicHost(pos);
+            case DIVER -> new DiverHost(pos);
+            case GHOST -> new GhostHost(pos);
+            case MINER -> new MinerHost(pos);
             default -> throw new IllegalArgumentException("Unknown host type: " + hostType);
         };
     }
@@ -70,12 +79,15 @@ public class HostFactory implements Serializable {
         }
         String entityId = (id != null) ? id : (hostType.toLowerCase() + "_" + System.identityHashCode(pos));
 
-        String normalized = hostType.trim().toUpperCase().replace("HOST", "");
+        String normalized = normalizeHostType(hostType);
         return switch (normalized) {
             case GUARD -> new GuardHost(entityId, pos, homeSectionIndex);
             case BAT -> new BatHost(entityId, pos, homeSectionIndex);
             case SCOUT -> new ScoutHost(entityId, pos, homeSectionIndex);
             case MEDIC -> new MedicHost(entityId, pos, homeSectionIndex);
+            case DIVER -> new DiverHost(entityId, pos, homeSectionIndex);
+            case GHOST -> new GhostHost(entityId, pos, homeSectionIndex);
+            case MINER -> new MinerHost(entityId, pos, homeSectionIndex);
             default -> throw new IllegalArgumentException("Unknown host type: " + hostType);
         };
     }
@@ -88,7 +100,12 @@ public class HostFactory implements Serializable {
         if (hostType == null) {
             return false;
         }
-        String normalized = hostType.trim().toUpperCase().replace("HOST", "");
+        String normalized = normalizeHostType(hostType);
         return AVAILABLE_TYPES.contains(normalized);
+    }
+
+    private static String normalizeHostType(String hostType) {
+        String clean = hostType.trim().toUpperCase();
+        return clean.equals(GHOST) ? GHOST : clean.replace("HOST", "").trim();
     }
 }
