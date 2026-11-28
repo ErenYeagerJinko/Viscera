@@ -33,7 +33,8 @@ public final class ClientSettings {
     private static final String KEY_PREFIX = "key.";
     private static final ClientSettings SHARED = new ClientSettings();
 
-    public static final List<String> BUTTON_THEMES = List.of("base", "amber", "crimson", "cyan", "magenta", "slate");
+    public static final List<String> BUTTON_THEMES = List.of(
+            "default", "base", "amber", "crimson", "cyan", "magenta", "slate");
     public static final List<String> MENU_BACKGROUNDS = List.of(
             "main_menu_tree_purple.png",
             "main_menu_tree_purples.png",
@@ -50,7 +51,7 @@ public final class ClientSettings {
     private boolean highContrast;
     private boolean isometricView;
     private boolean showTutorialTips = true;
-    private String buttonTheme = "base";
+    private String buttonTheme = "default";
     private String menuBackground = "main_menu_tree_purple.png";
     private boolean menuBackgroundLocked;
     private final KeyBindingConfig keys = KeyBindingConfig.defaults();
@@ -69,6 +70,36 @@ public final class ClientSettings {
      */
     public static ClientSettings shared() {
         return SHARED;
+    }
+
+    private static java.nio.file.Path defaultFile() {
+        return java.nio.file.Path.of(System.getProperty("user.home"), ".viscera", "settings.properties");
+    }
+
+    /** Loads persisted settings from {@code ~/.viscera/settings.properties} if present. */
+    public static void loadShared() {
+        java.nio.file.Path path = defaultFile();
+        if (!java.nio.file.Files.isRegularFile(path)) {
+            return;
+        }
+        try (Reader in = java.nio.file.Files.newBufferedReader(path, java.nio.charset.StandardCharsets.UTF_8)) {
+            SHARED.copyFrom(importFrom(in).settings());
+        } catch (IOException ignored) {
+            // Keep defaults if settings file is unreadable
+        }
+    }
+
+    /** Saves shared settings to {@code ~/.viscera/settings.properties}. */
+    public static void saveShared() {
+        java.nio.file.Path path = defaultFile();
+        try {
+            java.nio.file.Files.createDirectories(path.getParent());
+            try (Writer out = java.nio.file.Files.newBufferedWriter(path, java.nio.charset.StandardCharsets.UTF_8)) {
+                SHARED.export(out);
+            }
+        } catch (IOException ignored) {
+            // Ignore write errors on read-only environments
+        }
     }
 
     /**
@@ -226,7 +257,7 @@ public final class ClientSettings {
         highContrast = false;
         isometricView = false;
         showTutorialTips = true;
-        buttonTheme = "base";
+        buttonTheme = "default";
         menuBackground = "main_menu_tree_purple.png";
         menuBackgroundLocked = false;
         keys.resetToDefaults();

@@ -11,6 +11,7 @@ import com.viscera.client.ui.Theme;
 import com.viscera.client.ui.screen.MainMenuScreen;
 import com.viscera.client.ui.screen.Screen;
 import com.viscera.client.ui.screen.ScreenManager;
+import com.viscera.client.ui.state.ClientSettings;
 
 /**
  * Desktop client. Starts the local game server in the background as soon as
@@ -25,12 +26,15 @@ public class VisceraApplication extends Application {
     /** Opens the main menu. */
     @Override
     public void start(Stage primaryStage) {
+        ClientSettings.loadShared();
         ServerConnection.startInBackground(Platform::runLater);
         Rectangle2D bounds = javafx.stage.Screen.getPrimary().getVisualBounds();
         double width = Math.min(1280, bounds.getWidth() * 0.92);
         double height = Math.min(720, bounds.getHeight() * 0.88);
         Scene scene = new Scene(new StackPane(), width, height);
         scene.getStylesheets().add(Theme.stylesheet());
+        Theme.applyHighContrast(scene, ClientSettings.shared().highContrast());
+        Theme.applyButtonTheme(scene, ClientSettings.shared().buttonTheme());
         screens = ScreenManager.forStage(primaryStage, scene);
         primaryStage.setScene(scene);
         primaryStage.setMinWidth(960);
@@ -42,6 +46,7 @@ public class VisceraApplication extends Application {
 
     /** Releases the current screen's animation and stops the game server when the window closes. */
     @Override public void stop() {
+        ClientSettings.saveShared();
         if (screens != null) screens.current().ifPresent(Screen::onHide);
         ServerConnection.stop();
     }

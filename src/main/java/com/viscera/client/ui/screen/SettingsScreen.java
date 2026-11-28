@@ -111,6 +111,7 @@ public final class SettingsScreen implements Screen {
             String chosen = buttonTheme.getValue();
             if (chosen != null) {
                 settings.setButtonTheme(chosen);
+                ClientSettings.saveShared();
                 if (root.getScene() != null) {
                     Theme.applyButtonTheme(root.getScene(), chosen);
                 }

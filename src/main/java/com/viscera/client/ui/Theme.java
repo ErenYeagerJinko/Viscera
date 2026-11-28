@@ -658,7 +658,10 @@ public final class Theme {
             return;
         }
         scene.getStylesheets().removeIf(s -> s.contains("viscera-btn-theme"));
-        String safe = (theme == null || theme.isBlank()) ? "base" : theme;
+        if (theme == null || theme.isBlank() || "default".equalsIgnoreCase(theme)) {
+            return;
+        }
+        String safe = theme;
         java.net.URL idle = Theme.class.getResource("/ui/" + safe + "/idle_01.png");
         java.net.URL hover = Theme.class.getResource("/ui/" + safe + "/hover_01.png");
         java.net.URL pressed = Theme.class.getResource("/ui/" + safe + "/pressed_01.png");

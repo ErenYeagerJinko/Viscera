@@ -98,6 +98,7 @@ public class MainMenuScreen implements Screen {
         decorateMenuButton(exit, "Exit");
         exit.setOnAction(e -> onExit.run());
         wireButtonMotion(exit);
+        wireFocusHighlight(exit);
         menuButtons.add(exit);
 
         VBox navList = new VBox(9, quickPlay, profiles, leaderboard, info, tutorial, settings, exit);
@@ -157,6 +158,7 @@ public class MainMenuScreen implements Screen {
             int idx = bgs.indexOf(cfg.menuBackground());
             String next = bgs.get((idx + 1) % bgs.size());
             cfg.setMenuBackground(next);
+            ClientSettings.saveShared();
             applyBackground(art, next);
         });
         Button lockBg = new Button(cfg.isMenuBackgroundLocked() ? "Unlock" : "Lock");
@@ -164,6 +166,7 @@ public class MainMenuScreen implements Screen {
         lockBg.setOnAction(e -> {
             boolean nextLock = !cfg.isMenuBackgroundLocked();
             cfg.setMenuBackgroundLocked(nextLock);
+            ClientSettings.saveShared();
             lockBg.setText(nextLock ? "Unlock" : "Lock");
             switchBg.setDisable(nextLock);
         });
@@ -315,8 +318,22 @@ public class MainMenuScreen implements Screen {
         decorateMenuButton(button, text);
         button.setOnAction(e -> screens.show(target.get()));
         wireButtonMotion(button);
+        wireFocusHighlight(button);
         menuButtons.add(button);
         return button;
+    }
+
+    private void wireFocusHighlight(Button button) {
+        button.focusedProperty().addListener((obs, wasFocused, isFocused) -> {
+            if (isFocused) {
+                for (Button b : menuButtons) {
+                    b.getStyleClass().remove(Theme.PRIMARY_CLASS);
+                }
+                if (!button.getStyleClass().contains(Theme.PRIMARY_CLASS)) {
+                    button.getStyleClass().add(Theme.PRIMARY_CLASS);
+                }
+            }
+        });
     }
 
     private void decorateMenuButton(Button button, String text) {
