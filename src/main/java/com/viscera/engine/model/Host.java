@@ -23,6 +23,11 @@ public abstract class Host extends Entity {
     protected int attackAbilityCooldownRemaining;
     /** Turns left of Brace's damage reduction (GDD: -50 % for 2 turns). */
     protected int braceTurnsRemaining;
+    /** Number of moves per 1 HP drain (0 = use turn-based lifeDrainPerTurn instead). */
+    protected int movesPerLifeDrain;
+    protected int movesSinceDrain;
+    /** Remaining Ghost Phase charges (walls, hazards, or attacks). */
+    protected int phaseCharges;
 
     public Host(String id, String name, Position position, int maxHp,
                 int lifeDrainPerTurn, int abilityCooldown, float beliefAccuracy,
@@ -146,6 +151,48 @@ public abstract class Host extends Entity {
 
     public int getAttackAbilityCooldown() {
         return attackAbilityCooldown;
+    }
+
+    public int getMovesPerLifeDrain() {
+        return movesPerLifeDrain;
+    }
+
+    /**
+     * Called when the player moves while possessing this host.
+     * Hosts with move-based drain (Bat: every 2 moves, Scout: every 3 moves) lose 1 HP.
+     */
+    public void onHostMove() {
+        if (movesPerLifeDrain > 0 && isAlive()) {
+            movesSinceDrain++;
+            if (movesSinceDrain >= movesPerLifeDrain) {
+                movesSinceDrain = 0;
+                takeDamage(1);
+            }
+        }
+    }
+
+    public boolean isWaterwalk() {
+        return false;
+    }
+
+    public int getPhaseCharges() {
+        return phaseCharges;
+    }
+
+    public void setPhaseCharges(int phaseCharges) {
+        this.phaseCharges = Math.max(0, phaseCharges);
+    }
+
+    public boolean hasPhaseCharges() {
+        return phaseCharges > 0;
+    }
+
+    public boolean consumePhaseCharge() {
+        if (phaseCharges > 0) {
+            phaseCharges--;
+            return true;
+        }
+        return false;
     }
 
     public int getAttackAbilityCooldownRemaining() {

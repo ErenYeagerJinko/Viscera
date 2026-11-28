@@ -44,6 +44,9 @@ public class DeepWaterHazard extends Hazard {
         this.hiddenUntilVerified = false;
 
         int damage = damageOnContact;
+        if (entity instanceof Host host && host.isWaterwalk()) {
+            return;
+        }
         if (entity instanceof BatHost batHost) {
             batHost.takeHazardDamage(damage);
         } else {
