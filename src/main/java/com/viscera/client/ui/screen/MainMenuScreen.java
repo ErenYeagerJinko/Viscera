@@ -67,8 +67,8 @@ public class MainMenuScreen implements Screen {
         this.screens = screens;
 
         Region art = new Region();
+        art.setOpacity(1.0);
         applyBackground(art, ClientSettings.shared().menuBackground());
-        art.setEffect(new GaussianBlur(1.2));
         bgBreath = new ScaleTransition(Duration.seconds(16), art);
         bgBreath.setFromX(1.02);
         bgBreath.setFromY(1.02);
@@ -78,9 +78,8 @@ public class MainMenuScreen implements Screen {
         bgBreath.setCycleCount(Animation.INDEFINITE);
 
         Region shade = new Region();
-        shade.setStyle("-fx-background-color: radial-gradient(center 50% 42%, radius 68%, "
-                + "rgba(11,10,15,0.28) 0%, rgba(11,10,15,0.92) 100%), "
-                + "linear-gradient(to bottom, rgba(11,10,15,0.18) 0%, rgba(11,10,15,0.88) 100%);");
+        shade.setMouseTransparent(true);
+        shade.setStyle("-fx-background-color: transparent;");
 
         spores.setMouseTransparent(true);
         spores.widthProperty().bind(root.widthProperty());
