@@ -61,11 +61,11 @@ class CharacterFramesTest {
 
     @Test
     void everyCharacterHasItsPackFolders() {
-        assertEquals("hosts/guard/move", CharacterFrames.folder(GameArt.GUARD, Action.MOVE, 1, 0));
-        assertEquals("enemies/crawler/move_attack", CharacterFrames.folder(GameArt.CRAWLER, Action.MOVE, 0, 1));
-        assertEquals("enemies/warden/telegraph", CharacterFrames.folder(GameArt.WARDEN, Action.TELEGRAPH, 0, 0));
-        assertNull(CharacterFrames.folder(GameArt.WARDEN, Action.MOVE, 1, 0), "the Warden keeps its idle");
-        assertNull(CharacterFrames.folder(GameArt.SCOUT, Action.TELEGRAPH, 0, 0), "hosts don't telegraph");
+        assertEquals("hosts/guard/move_right", CharacterFrames.folder(GameArt.GUARD, Action.MOVE, 1, 0));
+        assertEquals("enemies/crawler/move_down", CharacterFrames.folder(GameArt.CRAWLER, Action.MOVE, 0, 1));
+        assertEquals("enemies/boss_warden/attack", CharacterFrames.folder(GameArt.WARDEN, Action.TELEGRAPH, 0, 0));
+        assertEquals("enemies/boss_warden/move_right", CharacterFrames.folder(GameArt.WARDEN, Action.MOVE, 1, 0));
+        assertEquals("hosts/scout/attack", CharacterFrames.folder(GameArt.SCOUT, Action.TELEGRAPH, 0, 0));
         assertNull(CharacterFrames.folder(GameArt.FLOOR, Action.IDLE, 0, 0));
     }
 
@@ -79,15 +79,20 @@ class CharacterFramesTest {
 
     @Test
     void everyFolderNamedExistsInThePack() {
-        // the art pack is shared outside git; this check runs where it is installed
-        assumeTrue(getClass().getResource("/characters/hosts/guard/idle/idle_00.png") != null, "art pack not installed");
+        assumeTrue(getClass().getResource("/character/hosts/guard/idle/idle_01.png") != null, "art pack not installed");
         for (GameArt art : List.of(GameArt.PARASITE, GameArt.GUARD, GameArt.BAT, GameArt.SCOUT, GameArt.MEDIC,
-                GameArt.CRAWLER, GameArt.SENTRY, GameArt.BOMBER, GameArt.HUNTER, GameArt.WARDEN)) {
+                GameArt.DIVER, GameArt.GHOST, GameArt.MINER,
+                GameArt.CRAWLER, GameArt.SENTRY, GameArt.BOMBER, GameArt.HUNTER,
+                GameArt.LEECH, GameArt.SPITTER, GameArt.TANK, GameArt.WARDEN)) {
             for (Action action : Action.values()) {
                 String folder = CharacterFrames.folder(art, action, 1, 0);
                 if (folder != null) {
                     String name = folder.substring(folder.lastIndexOf('/') + 1);
-                    assertNotNull(getClass().getResource("/characters/" + folder + "/" + name + "_00.png"), folder);
+                    java.net.URL res = getClass().getResource("/character/" + folder + "/" + name + "_01.png");
+                    if (res == null && "move_right".equals(name)) {
+                        res = getClass().getResource("/character/" + folder + "/move_left_01.png");
+                    }
+                    assertNotNull(res, folder);
                 }
             }
         }

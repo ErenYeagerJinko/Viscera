@@ -94,13 +94,13 @@ class TurnEngineTest {
     @Test
     @DisplayName("Should attack enemy when moving into its occupied tile")
     void testAttackEnemy() {
-        CrawlerEnemy crawler = new CrawlerEnemy(new Position(2, 1)); // 10 HP
+        CrawlerEnemy crawler = new CrawlerEnemy(new Position(2, 1)); // 20 HP
         board.addEntity(crawler);
 
         TurnResult result = engine.executeMove(Direction.RIGHT);
 
         assertTrue(result.isTurnSuccessful());
-        assertTrue(crawler.getCurrentHp() < 10);
+        assertTrue(crawler.getCurrentHp() < CrawlerEnemy.BASE_HP);
         // Parasite does not displace into enemy tile during combat strike
         assertEquals(new Position(1, 1), parasite.getPosition());
     }

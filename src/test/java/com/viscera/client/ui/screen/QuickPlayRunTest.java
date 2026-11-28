@@ -68,12 +68,12 @@ class QuickPlayRunTest {
         assertEquals(2, run.recalls());
         assertTrue(run.par() > 0);
 
-        // Possess Guard on adjacent tile (30 HP minus 1 turn drain = 29)
+        // Possess Guard on adjacent tile (60 HP minus 1 turn drain = 59)
         QuickPlayRun.Outcome outcome = run.apply(RIGHT);
         assertTrue(outcome.turnTaken());
         assertEquals("Guard", run.hostName());
         assertFalse(run.hostless());
-        assertEquals(29, run.life());
+        assertEquals(59, run.life());
     }
 
     @Test
@@ -132,7 +132,7 @@ class QuickPlayRunTest {
         run.apply(LEFT);
 
         assertEquals(1, run.turn());
-        assertEquals(29, run.life());
+        assertEquals(59, run.life());
     }
 
     @Test
@@ -144,7 +144,7 @@ class QuickPlayRunTest {
 
         assertTrue(outcome.playerHit());
         assertTrue(outcome.terrainChanged());
-        assertEquals(30 - 3 - 1, run.life());
+        assertEquals(60 - 3 - 1, run.life());
         assertEquals(Terrain.SPIKES, cellAt(run.beliefCells(), 21, 12).terrain());
     }
 
@@ -233,7 +233,7 @@ class QuickPlayRunTest {
         QuickPlayRun.Outcome outcome = run.apply(SKIP);
 
         assertTrue(outcome.playerHit());
-        assertEquals(30 - 1 - 2, run.life());
+        assertEquals(60 - 1 - 2, run.life());
     }
 
     @Test
@@ -244,7 +244,7 @@ class QuickPlayRunTest {
         QuickPlayRun.Outcome outcome = run.apply(UP);
 
         assertFalse(outcome.playerHit());
-        assertEquals(29, run.life());
+        assertEquals(59, run.life());
     }
 
     @Test
@@ -254,6 +254,8 @@ class QuickPlayRunTest {
         PlayerIntent attack = PlayerIntent.attack(QuickPlayFixture.CRAWLER_X, QuickPlayFixture.CRAWLER_Y);
 
         assertTrue(run.apply(attack).crawlerHit());
+        run.apply(attack);
+        run.apply(attack);
         run.apply(attack);
 
         assertEquals(0, run.crawlerHp());
