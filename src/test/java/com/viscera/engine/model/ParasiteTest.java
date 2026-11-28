@@ -31,7 +31,7 @@ class ParasiteTest {
         assertFalse(parasite.isHostless());
         assertEquals(host1, parasite.getCurrentHost());
         assertEquals(host1.getPosition(), parasite.getPosition());
-        assertEquals(29, host1.getCurrentHp()); // 30 - 1
+        assertEquals(59, host1.getCurrentHp()); // 60 - 1
         assertEquals(1, parasite.getPossessionStrain());
         assertEquals(1, parasite.getSwapsThisFloor());
 
@@ -43,7 +43,7 @@ class ParasiteTest {
 
         // Second possession: cost = 1 + 1 = 2 HP
         parasite.possess(host2);
-        assertEquals(28, host2.getCurrentHp()); // 30 - 2
+        assertEquals(58, host2.getCurrentHp()); // 60 - 2
         assertEquals(3, parasite.getPossessionStrain()); // 1 + 2
         assertEquals(2, parasite.getSwapsThisFloor());
 
