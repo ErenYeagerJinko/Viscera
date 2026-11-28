@@ -139,7 +139,8 @@ public class RunServiceImpl implements RunService {
         if (guest) {
             floor.setTheme("ruins");
         } else if (req.isSeedRun()) {
-            floor.setTheme("monster_home");
+            String chosen = req.getSeedTheme();
+            floor.setTheme(chosen != null && !chosen.isBlank() ? chosen : "monster_home");
         }
 
         Position startPos = (floor.getStartPosition() != null)

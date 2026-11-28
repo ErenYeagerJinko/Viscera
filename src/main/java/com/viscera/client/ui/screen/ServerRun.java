@@ -76,6 +76,11 @@ final class ServerRun implements RunView {
 
     static CompletableFuture<ServerRun> start(ApiClient api, long seed, String hostType, String playerId,
                                               boolean seedRun) {
+        return start(api, seed, hostType, playerId, seedRun, null);
+    }
+
+    static CompletableFuture<ServerRun> start(ApiClient api, long seed, String hostType, String playerId,
+                                              boolean seedRun, String seedTheme) {
         CreateRunRequest req = new CreateRunRequest();
         req.setSeed(seed);
         req.setSelectedHostType(hostType);
@@ -83,6 +88,7 @@ final class ServerRun implements RunView {
         req.setGuest(guest);
         req.setPlayerId(guest ? null : playerId);
         req.setSeedRun(seedRun);
+        req.setSeedTheme(seedTheme);
         return api.startRun(req).thenApply(first -> new ServerRun(api, first));
     }
 

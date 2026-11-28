@@ -79,8 +79,8 @@ public final class GamePlayScreen implements Screen {
     public static final int RECALL_SECONDS = 2;
     /** Pause between the end of a floor and the relic choice, so the last move can be seen. */
     public static final Duration END_DELAY = Duration.millis(900);
-    /** Floor of the Warden; clearing it wins the run (GDD). */
-    public static final int LAST_FLOOR = 6;
+    /** Floor of the Warden; clearing it wins the run. */
+    public static final int LAST_FLOOR = 5;
     /** How long to wait for the game server before using the practice floor. */
     public static final long SERVER_WAIT_SECONDS = 15;
 
@@ -193,12 +193,17 @@ public final class GamePlayScreen implements Screen {
      */
     public GamePlayScreen(ScreenManager screens, String runLabel, String player, long seed, String hostType,
                           String playerId) {
-        this(screens, runLabel, player, seed, hostType, playerId, null, false);
+        this(screens, runLabel, player, seed, hostType, playerId, null, false, null);
     }
 
     public GamePlayScreen(ScreenManager screens, String runLabel, String player, long seed, String hostType,
                           String playerId, boolean seedRun) {
-        this(screens, runLabel, player, seed, hostType, playerId, null, seedRun);
+        this(screens, runLabel, player, seed, hostType, playerId, null, seedRun, null);
+    }
+
+    public GamePlayScreen(ScreenManager screens, String runLabel, String player, long seed, String hostType,
+                          String playerId, boolean seedRun, String seedTheme) {
+        this(screens, runLabel, player, seed, hostType, playerId, null, seedRun, seedTheme);
     }
 
     /**
@@ -212,11 +217,11 @@ public final class GamePlayScreen implements Screen {
      * @return the screen
      */
     public static GamePlayScreen resumed(ScreenManager screens, String runLabel, String player, String playerId) {
-        return new GamePlayScreen(screens, runLabel, player, 0L, null, playerId, playerId, false);
+        return new GamePlayScreen(screens, runLabel, player, 0L, null, playerId, playerId, false, null);
     }
 
     private GamePlayScreen(ScreenManager screens, String runLabel, String player, long seed, String hostType,
-                           String playerId, String resumeFor, boolean seedRun) {
+                           String playerId, String resumeFor, boolean seedRun, String seedTheme) {
         this.playerId = playerId;
         this.screens = screens;
         this.player = player;
@@ -245,7 +250,7 @@ public final class GamePlayScreen implements Screen {
         root.setCenter(starting);
         ServerConnection.whenReady()
                 .thenCompose(api -> resuming ? ServerRun.resume(api, resumeFor)
-                        : ServerRun.start(api, seed, this.hostType, this.playerId, seedRun))
+                        : ServerRun.start(api, seed, this.hostType, this.playerId, seedRun, seedTheme))
                 .orTimeout(SERVER_WAIT_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
                 .whenComplete((serverRun, error) -> onFx(() -> {
                     if (error == null) {

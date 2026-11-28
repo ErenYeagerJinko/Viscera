@@ -56,8 +56,10 @@ public final class ProfileSelectScreen implements Screen {
     private String selectedHost = HOSTS.get(0);
     private final Button rename = new Button("Rename");
     private final Button delete = new Button("Delete");
-    private final Button play = Page.primary("Play");
+    private final Button play = Page.primary("Play Campaign");
+    private final Button playSeed = new Button("Play Seed Run");
     private final Button resume = new Button("Resume saved run");
+    private final javafx.scene.control.ComboBox<String> seedThemeBox = new javafx.scene.control.ComboBox<>();
 
     /**
      * Creates the screen. Profiles come from the game server when it is
@@ -169,25 +171,34 @@ public final class ProfileSelectScreen implements Screen {
         seedField.textProperty().addListener((obs, old, text) -> message.setText(""));
         HBox.setHgrow(seedField, Priority.ALWAYS);
         Button randomise = new Button("Randomise");
+        javafx.scene.control.Tooltip seedTip = new javafx.scene.control.Tooltip(
+                "Random seeds are for custom fun runs! Campaign mode is the main game.");
+        seedTip.setShowDelay(javafx.util.Duration.millis(40));
+        randomise.setTooltip(seedTip);
         randomise.setOnAction(e -> seedField.setText(SeedParser.format(SeedParser.random())));
-        HBox seedRow = new HBox(10, seedField, randomise);
+        seedThemeBox.getItems().addAll("monster_home", "hospital", "factory", "forest", "boss_floor", "ruins");
+        seedThemeBox.setValue("monster_home");
+        seedThemeBox.setAccessibleText("Custom seed floor type");
+        HBox seedRow = new HBox(10, seedField, randomise, seedThemeBox);
         seedRow.setAlignment(Pos.CENTER_LEFT);
 
         play.setDefaultButton(true);
-        play.setOnAction(e -> playSelected());
+        play.setOnAction(e -> playSelected(false));
         play.setPrefHeight(46);
-        play.setMinWidth(180);
-        play.setStyle("-fx-font-size: 16.5px;");
+        play.setMinWidth(160);
+        play.setStyle("-fx-font-size: 15.5px;");
+        playSeed.setOnAction(e -> playSelected(true));
+        playSeed.setPrefHeight(46);
         resume.setOnAction(e -> resumeSelected());
         resume.setPrefHeight(46);
-        HBox actions = new HBox(10, play, resume);
+        HBox actions = new HBox(10, play, playSeed, resume);
         actions.setAlignment(Pos.CENTER_LEFT);
 
         message.setWrapText(true);
         message.getStyleClass().add(Theme.ERROR_CLASS);
         VBox run = Page.card(12, Page.section("Starting host"), Page.rule(), hosts, hostBrief,
-                Page.section("Seed"), Page.rule(), seedRow,
-                Page.hint("The same seed always builds the same floors, so a run can be replayed or shared."),
+                Page.section("Seed & Mode"), Page.rule(), seedRow,
+                Page.hint("Campaign mode is the main game (Floors 1–5). Random seeds are for custom fun runs — pick a floor type above."),
                 spacer(), actions, message);
         HBox.setHgrow(run, Priority.ALWAYS);
 
@@ -327,6 +338,9 @@ public final class ProfileSelectScreen implements Screen {
             Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
                     "Delete " + p.name() + " and all its runs? This can't be undone.",
                     ButtonType.CANCEL, ButtonType.OK);
+            if (root.getScene() != null && root.getScene().getWindow() != null) {
+                confirm.initOwner(root.getScene().getWindow());
+            }
             confirm.setTitle("Delete profile");
             confirm.setHeaderText(null);
             confirm.getDialogPane().getStylesheets().add(Theme.stylesheet());
@@ -343,23 +357,30 @@ public final class ProfileSelectScreen implements Screen {
         });
     }
 
-    private void playSelected() {
+    private void playSelected(boolean customSeed) {
         Optional<Profile> profile = selected();
         if (profile.isEmpty()) {
             showError("Pick or create a profile first.");
             return;
         }
-        SeedParser.Result seed = SeedParser.parse(seedField.getText());
-        if (!seed.valid()) {
-            showError(seed.error());
-            seedField.requestFocus();
-            return;
+        long runSeed;
+        String seedTheme = null;
+        if (customSeed) {
+            SeedParser.Result parsed = SeedParser.parse(seedField.getText());
+            if (!parsed.valid()) {
+                showError(parsed.error());
+                seedField.requestFocus();
+                return;
+            }
+            runSeed = parsed.seed();
+            seedTheme = seedThemeBox.getValue();
+        } else {
+            runSeed = SeedParser.random();
         }
-        boolean customSeed = seedField.getText() != null && !seedField.getText().trim().isEmpty();
         screens.show(new GamePlayScreen(screens, profile.get().name() + "  ·  "
-                + selectedHost + "  ·  seed " + SeedParser.format(seed.seed()),
-                profile.get().name(), seed.seed(), selectedHost,
-                gateway.isServer() ? profile.get().id() : null, customSeed));
+                + selectedHost + (customSeed ? "  ·  seed " + SeedParser.format(runSeed) : "  ·  Campaign"),
+                profile.get().name(), runSeed, selectedHost,
+                gateway.isServer() ? profile.get().id() : null, customSeed, seedTheme));
     }
 
     private void resumeSelected() {
@@ -407,8 +428,9 @@ public final class ProfileSelectScreen implements Screen {
         rename.setDisable(none || !gateway.canRename());
         delete.setDisable(none);
         play.setDisable(none);
+        playSeed.setDisable(none);
         resume.setDisable(none || !p.hasSavedRun());
-        play.setText(none ? "Play" : "Play as " + p.name());
+        play.setText(none ? "Play Campaign" : "Campaign as " + p.name());
         if (none) {
             details.setText("No profile selected. Create one to start.");
         } else if (gateway.isServer()) {
@@ -424,6 +446,9 @@ public final class ProfileSelectScreen implements Screen {
 
     private Optional<String> prompt(String title, String text, String initial) {
         TextInputDialog dialog = new TextInputDialog(initial);
+        if (root.getScene() != null && root.getScene().getWindow() != null) {
+            dialog.initOwner(root.getScene().getWindow());
+        }
         dialog.setTitle(title);
         dialog.setHeaderText(null);
         dialog.setContentText(text);
