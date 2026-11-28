@@ -85,7 +85,7 @@ class HostFactoryTest {
     @DisplayName("Should return immutable available types list")
     void testGetAvailableTypes() {
         List<String> types = HostFactory.getAvailableTypes();
-        assertTrue(types.containsAll(List.of("GUARD", "BAT", "SCOUT", "MEDIC")));
-        assertEquals(4, types.size());
+        assertTrue(types.containsAll(List.of("GUARD", "BAT", "SCOUT", "MEDIC", "DIVER", "GHOST", "MINER")));
+        assertEquals(7, types.size());
     }
 }

@@ -30,17 +30,17 @@ class PoisonGasVentHazardTest {
         assertTrue(vent.isTriggered());
         assertTrue(vent.isCloudActive());
         assertEquals(2, vent.getCloudTurnsRemaining());
-        assertEquals(8, crawler.getCurrentHp()); // 10 - 2
+        assertEquals(18, crawler.getCurrentHp()); // 20 - 2
     }
 
     @Test
     @DisplayName("Should inflict doubled damage to BatHost on contact")
     void testStepBatHost() {
         PoisonGasVentHazard vent = new PoisonGasVentHazard(new Position(1, 1));
-        BatHost bat = new BatHost(new Position(1, 1)); // 18 HP
+        BatHost bat = new BatHost(new Position(1, 1)); // 36 HP
 
         vent.onEntityStep(bat);
-        assertEquals(14, bat.getCurrentHp()); // 18 - (2 * 2) = 14
+        assertEquals(32, bat.getCurrentHp()); // 36 - (2 * 2) = 32
     }
 
     @Test
@@ -49,22 +49,22 @@ class PoisonGasVentHazardTest {
         PoisonGasVentHazard vent = new PoisonGasVentHazard(new Position(1, 1));
         CrawlerEnemy crawler = new CrawlerEnemy(new Position(1, 1));
 
-        vent.onEntityStep(crawler); // 8 HP left, 2 turns remaining
+        vent.onEntityStep(crawler); // 18 HP left, 2 turns remaining
 
         // Tick 1
         vent.onTurnTick(crawler);
-        assertEquals(6, crawler.getCurrentHp()); // 8 - 2
+        assertEquals(16, crawler.getCurrentHp()); // 18 - 2
         assertEquals(1, vent.getCloudTurnsRemaining());
         assertTrue(vent.isCloudActive());
 
         // Tick 2
         vent.onTurnTick(crawler);
-        assertEquals(4, crawler.getCurrentHp()); // 6 - 2
+        assertEquals(14, crawler.getCurrentHp()); // 16 - 2
         assertEquals(0, vent.getCloudTurnsRemaining());
         assertFalse(vent.isCloudActive());
 
         // Tick 3: Cloud expired, no extra damage
         vent.onTurnTick(crawler);
-        assertEquals(4, crawler.getCurrentHp());
+        assertEquals(14, crawler.getCurrentHp());
     }
 }

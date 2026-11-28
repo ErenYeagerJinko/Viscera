@@ -28,17 +28,17 @@ class DeepWaterHazardTest {
         water.onEntityStep(crawler);
 
         assertTrue(water.isTriggered());
-        assertEquals(9, crawler.getCurrentHp()); // 10 - 1
+        assertEquals(19, crawler.getCurrentHp()); // 20 - 1
     }
 
     @Test
     @DisplayName("Should apply 2 contact damage to BatHost due to vulnerability")
     void testStepBatHost() {
         DeepWaterHazard water = new DeepWaterHazard(new Position(1, 1));
-        BatHost bat = new BatHost(new Position(1, 1)); // 18 HP
+        BatHost bat = new BatHost(new Position(1, 1)); // 36 HP
 
         water.onEntityStep(bat);
-        assertEquals(16, bat.getCurrentHp()); // 18 - 2
+        assertEquals(34, bat.getCurrentHp()); // 36 - 2
     }
 
     @Test

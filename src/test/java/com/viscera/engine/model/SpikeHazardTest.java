@@ -29,19 +29,19 @@ class SpikeHazardTest {
 
         assertTrue(spikes.isTriggered());
         assertFalse(spikes.isHiddenUntilVerified());
-        assertEquals(5, crawler.getCurrentHp());
+        assertEquals(15, crawler.getCurrentHp());
     }
 
     @Test
     @DisplayName("Should double damage when stepped on by BatHost")
     void testStepBatHostDoubleDamage() {
         SpikeHazard spikes = new SpikeHazard(new Position(1, 1));
-        BatHost bat = new BatHost(new Position(1, 1)); // 18 HP
+        BatHost bat = new BatHost(new Position(1, 1)); // 36 HP
 
         spikes.onEntityStep(bat);
 
         assertTrue(spikes.isTriggered());
-        assertEquals(8, bat.getCurrentHp()); // 18 - (5 * 2) = 8
+        assertEquals(26, bat.getCurrentHp()); // 36 - (5 * 2) = 26
     }
 
     @Test

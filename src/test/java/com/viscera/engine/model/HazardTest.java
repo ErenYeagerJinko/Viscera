@@ -57,6 +57,6 @@ class HazardTest {
 
         hazard.onEntityStep(dummy);
         assertTrue(hazard.isTriggered());
-        assertEquals(6, dummy.getCurrentHp()); // 10 - 4
+        assertEquals(16, dummy.getCurrentHp()); // 20 - 4
     }
 }

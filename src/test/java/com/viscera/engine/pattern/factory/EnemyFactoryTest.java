@@ -89,7 +89,7 @@ class EnemyFactoryTest {
     @DisplayName("Should return immutable available enemy types list")
     void testGetAvailableTypes() {
         List<String> types = EnemyFactory.getAvailableTypes();
-        assertTrue(types.containsAll(List.of("CRAWLER", "SENTRY", "BOMBER", "HUNTER", "WARDEN")));
-        assertEquals(5, types.size());
+        assertTrue(types.containsAll(List.of("CRAWLER", "SENTRY", "BOMBER", "HUNTER", "LEECH", "SPITTER", "TANK", "WARDEN")));
+        assertEquals(8, types.size());
     }
 }
