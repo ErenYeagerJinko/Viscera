@@ -33,15 +33,15 @@ class DamageTakenEventTest {
     @DisplayName("Should initialize cleanly from an Entity instance")
     void testEntityConstructor() {
         CrawlerEnemy crawler = new CrawlerEnemy(new Position(1, 2));
-        crawler.takeDamage(12);
+        crawler.takeDamage(20);
 
-        DamageTakenEvent event = new DamageTakenEvent(crawler, 12, crawler.getPosition(), "COMBAT");
+        DamageTakenEvent event = new DamageTakenEvent(crawler, 20, crawler.getPosition(), "COMBAT");
 
         assertEquals(crawler.getId(), event.getTargetEntityId());
         assertEquals(crawler.getName(), event.getTargetEntityName());
-        assertEquals(12, event.getDamageAmount());
+        assertEquals(20, event.getDamageAmount());
         assertEquals(crawler.getCurrentHp(), event.getRemainingHp());
-        assertTrue(event.isFatal()); // Crawler has 12 HP, so 0 HP remaining
+        assertTrue(event.isFatal()); // Crawler has 20 HP, so 0 HP remaining
     }
 
     @Test
