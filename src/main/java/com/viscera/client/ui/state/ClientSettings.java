@@ -26,6 +26,7 @@ public final class ClientSettings {
     private static final String REDUCED_MOTION = "access.reducedMotion";
     private static final String HIGH_CONTRAST = "access.highContrast";
     private static final String ISOMETRIC = "view.isometric";
+    private static final String TUTORIAL_TIPS = "view.tutorialTips";
     private static final String KEY_PREFIX = "key.";
     private static final ClientSettings SHARED = new ClientSettings();
 
@@ -34,6 +35,7 @@ public final class ClientSettings {
     private boolean reducedMotion;
     private boolean highContrast;
     private boolean isometricView;
+    private boolean showTutorialTips = true;
     private final KeyBindingConfig keys = KeyBindingConfig.defaults();
 
     /**
@@ -143,6 +145,24 @@ public final class ClientSettings {
     }
 
     /**
+     * Whether progressive in-game tutorial tips are shown during runs.
+     *
+     * @return true when tips are enabled
+     */
+    public boolean showTutorialTips() {
+        return showTutorialTips;
+    }
+
+    /**
+     * Turns progressive in-game tutorial tips on or off.
+     *
+     * @param on true to show tips
+     */
+    public void setShowTutorialTips(boolean on) {
+        showTutorialTips = on;
+    }
+
+    /**
      * The key bindings. Changes to the returned object take effect straight away.
      *
      * @return the bindings
@@ -160,6 +180,7 @@ public final class ClientSettings {
         reducedMotion = false;
         highContrast = false;
         isometricView = false;
+        showTutorialTips = true;
         keys.resetToDefaults();
     }
 
@@ -174,6 +195,7 @@ public final class ClientSettings {
         reducedMotion = other.reducedMotion;
         highContrast = other.highContrast;
         isometricView = other.isometricView;
+        showTutorialTips = other.showTutorialTips;
         // copy into the existing object so the game's input mapper keeps working with it
         keys.copyFrom(other.keys);
     }
@@ -191,6 +213,7 @@ public final class ClientSettings {
         p.setProperty(REDUCED_MOTION, String.valueOf(reducedMotion));
         p.setProperty(HIGH_CONTRAST, String.valueOf(highContrast));
         p.setProperty(ISOMETRIC, String.valueOf(isometricView));
+        p.setProperty(TUTORIAL_TIPS, String.valueOf(showTutorialTips));
         keys.toMap().forEach((action, keyNames) -> p.setProperty(KEY_PREFIX + action, keyNames));
         p.store(out, "Viscera settings");
     }
@@ -229,9 +252,10 @@ public final class ClientSettings {
         ClientSettings s = new ClientSettings();
         s.masterVolume = readVolume(p, MASTER, "Master volume", warnings);
         s.sfxVolume = readVolume(p, SFX, "Effects volume", warnings);
-        s.reducedMotion = readFlag(p, REDUCED_MOTION, "Reduced motion", warnings);
-        s.highContrast = readFlag(p, HIGH_CONTRAST, "High contrast", warnings);
-        s.isometricView = readFlag(p, ISOMETRIC, "Isometric view", warnings);
+        s.reducedMotion = readFlag(p, REDUCED_MOTION, "Reduced motion", warnings, false);
+        s.highContrast = readFlag(p, HIGH_CONTRAST, "High contrast", warnings, false);
+        s.isometricView = readFlag(p, ISOMETRIC, "Isometric view", warnings, false);
+        s.showTutorialTips = readFlag(p, TUTORIAL_TIPS, "In-game guide", warnings, true);
         Map<String, String> keyMap = new LinkedHashMap<>();
         for (String name : p.stringPropertyNames()) {
             if (name.startsWith(KEY_PREFIX)) {
@@ -269,15 +293,15 @@ public final class ClientSettings {
         }
     }
 
-    private static boolean readFlag(Properties p, String key, String label, List<String> warnings) {
+    private static boolean readFlag(Properties p, String key, String label, List<String> warnings, boolean fallback) {
         String raw = p.getProperty(key);
         if (raw == null) {
-            return false;
+            return fallback;
         }
         String v = raw.trim();
         if (!v.equalsIgnoreCase("true") && !v.equalsIgnoreCase("false")) {
-            warnings.add(label + " should be true or false, so it is turned off.");
-            return false;
+            warnings.add(label + " should be true or false, so the default is used.");
+            return fallback;
         }
         return Boolean.parseBoolean(v);
     }
