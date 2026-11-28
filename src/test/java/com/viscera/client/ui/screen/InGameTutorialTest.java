@@ -12,7 +12,7 @@ class InGameTutorialTest {
     private static InGameTutorial.Context ctx(boolean preview, boolean hostless, int life, boolean eject,
                                               boolean lie, boolean enemy, String ability, boolean ready) {
         return new InGameTutorial.Context(preview, hostless, life, eject, lie, enemy, ability, ready,
-                "F", "Q", "R", "E");
+                "F", "E", "R", "Q"); // the default keys: attack, ability, recall, eject
     }
 
     @Test
@@ -29,7 +29,7 @@ class InGameTutorialTest {
         assertEquals(2, t2.number());
         assertEquals(InGameTutorial.Step.LIE_CAUGHT, t2.step());
         assertTrue(t2.keyHint().contains("R"));
-        assertTrue(t2.keyHint().contains("E"));
+        assertTrue(t2.keyHint().contains("Q · Eject"), t2.keyHint());
 
         InGameTutorial.Tip t3 = tut.update(ctx(false, false, 28, false, false, true, "Brace", true));
         assertNotNull(t3);
@@ -68,6 +68,9 @@ class InGameTutorialTest {
         InGameTutorial.Tip swapTip = tut.update(ctx(false, false, 6, false, false, false, "Brace", true));
         assertNotNull(swapTip);
         assertEquals(InGameTutorial.Step.SWAP_HOST, swapTip.step());
+        // swapping is done by walking into a host, and only a new host restores Trust
+        assertTrue(swapTip.keyHint().contains("Walk into a host"), swapTip.keyHint());
+        assertTrue(swapTip.body().contains("never used"), swapTip.body());
 
         tut.disableForRun();
         assertTrue(tut.isDisabled());
