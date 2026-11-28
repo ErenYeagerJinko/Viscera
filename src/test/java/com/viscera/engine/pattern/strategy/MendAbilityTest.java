@@ -17,7 +17,7 @@ class MendAbilityTest {
 
         assertEquals("Mend", mend.getAbilityName());
         assertEquals(6, mend.getCooldownTurns());
-        assertEquals(5, mend.getHealAmount());
+        assertEquals(10, mend.getHealAmount());
 
         // Wound host from 40 HP down to 30 HP
         host.takeDamage(10);
@@ -25,7 +25,7 @@ class MendAbilityTest {
 
         mend.execute(null, null, host);
 
-        assertEquals(35, host.getCurrentHp()); // 30 + 5
+        assertEquals(40, host.getCurrentHp()); // 30 + 10
         assertFalse(host.isAbilityReady());   // On cooldown
     }
 

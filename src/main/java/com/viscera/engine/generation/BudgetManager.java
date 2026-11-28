@@ -14,7 +14,7 @@ public class BudgetManager implements Serializable {
     private static final long serialVersionUID = 1L;
 
     public static final int THREAT_MULTIPLIER = 100;
-    public static final int HAZARD_MULTIPLIER = 50;
+    public static final int HAZARD_MULTIPLIER = 100;
 
     private final int floorNumber;
     private final int initialThreatBudget;

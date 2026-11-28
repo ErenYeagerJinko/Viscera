@@ -20,7 +20,11 @@ import com.viscera.engine.generation.FloorGenerator;
 import com.viscera.engine.generation.SeededRandom;
 import com.viscera.engine.model.BatHost;
 import com.viscera.engine.model.Direction;
+import com.viscera.engine.model.DiverHost;
 import com.viscera.engine.model.Enemy;
+import com.viscera.engine.model.EntityState;
+import com.viscera.engine.model.GhostHost;
+import com.viscera.engine.model.MinerHost;
 import com.viscera.engine.model.Section;
 import com.viscera.engine.model.Tile;
 import com.viscera.engine.model.TileType;
@@ -277,6 +281,7 @@ public class RunServiceImpl implements RunService {
         Position at = host.getPosition();
         Floor floor = engine.getBoard().getCurrentFloor();
         ability.execute(engine.getBoard(), parasite, engine.getRunState());
+        host.setCurrentState(EntityState.ABILITY);
         // Echo and Flare verify what they reveal, so lies among those tiles are caught (GDD D.6)
         String said;
         if (host instanceof BatHost) {
@@ -288,7 +293,13 @@ public class RunServiceImpl implements RunService {
         } else if (host instanceof GuardHost) {
             said = "Brace: you take half damage for 2 turns.";
         } else if (host instanceof MedicHost) {
-            said = "Mend: your host recovers some life.";
+            said = "Mend: your host recovers 10 life.";
+        } else if (host instanceof DiverHost) {
+            said = "Hydro Blast: pressurized wave hits enemies within 3 tiles.";
+        } else if (host instanceof GhostHost) {
+            said = "Phase: 3 charges to pass through walls, hazards, or attacks.";
+        } else if (host instanceof MinerHost) {
+            said = "Seismic Slam: 3x3 shockwave damages nearby enemies.";
         } else {
             said = "Your host used its ability.";
         }
@@ -644,7 +655,7 @@ public class RunServiceImpl implements RunService {
                     // every unverified tile shimmers the same way, so the view never tells a true memory
                     // from a false one; it also keeps previewed tiles (not shimmering) apart from
                     // memories; a believed hazard is never sent as a hazard (GDD FR-S1, D-13)
-                    String shown = !verified && believed.isHazard() ? TileType.FLOOR.name() : believed.name();
+                    String shown = !verified && believed.isHazard() ? "CAUTION" : believed.name();
                     tileDtos.add(new TileDto(x, y, shown, !verified, verified));
                 }
                 // tiles the host knows nothing about are not sent at all, so they stay dark

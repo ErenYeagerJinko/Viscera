@@ -41,7 +41,7 @@ class MedicHostTest {
         assertEquals(30, medic.getCurrentHp());
 
         medic.mend();
-        assertEquals(35, medic.getCurrentHp());
+        assertEquals(40, medic.getCurrentHp());
 
         medic.mend();
         assertEquals(40, medic.getCurrentHp());

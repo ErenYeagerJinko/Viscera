@@ -12,7 +12,7 @@ public class MedicHost extends Host {
     public static final float BASE_ACCURACY = 0.75f;
     public static final int BASIC_ATTACK_DAMAGE = 2;
     public static final int BASIC_ATTACK_RANGE = 1;
-    public static final int MEND_HEAL_AMOUNT = 5;
+    public static final int MEND_HEAL_AMOUNT = 10;
     public static final String DRAWBACK = "Sluggish pace: cooldown 6 turns";
 
     public static final String SIGNATURE_ABILITY = "Mend";

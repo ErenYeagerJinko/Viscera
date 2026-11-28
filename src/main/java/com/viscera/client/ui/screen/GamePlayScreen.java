@@ -294,7 +294,7 @@ public final class GamePlayScreen implements Screen {
                 animation.start();
             }
             root.requestFocus();
-        } catch (IllegalStateException ex) {
+        } catch (RuntimeException ex) {
             Label error = new Label("⚠ " + ex.getMessage());
             error.setWrapText(true);
             error.getStyleClass().add("error");

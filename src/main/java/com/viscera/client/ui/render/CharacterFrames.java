@@ -214,14 +214,20 @@ final class CharacterFrames {
                 return new Rectangle2D(0, 0, still.getWidth(), still.getHeight());
             }
             int w = (int) idle[0].getWidth(), h = (int) idle[0].getHeight();
+            int[] widths = new int[idle.length];
+            int[] heights = new int[idle.length];
             List<PixelReader> readers = new ArrayList<>();
-            for (Image frame : idle) {
-                readers.add(frame.getPixelReader());
+            for (int k = 0; k < idle.length; k++) {
+                widths[k] = (int) idle[k].getWidth();
+                heights[k] = (int) idle[k].getHeight();
+                readers.add(idle[k].getPixelReader());
             }
             int[] box = opaqueBounds(w, h, (x, y) -> {
                 int alpha = 0;
-                for (PixelReader r : readers) {
-                    alpha = Math.max(alpha, r.getArgb(x, y) >>> 24);
+                for (int k = 0; k < readers.size(); k++) {
+                    if (x < widths[k] && y < heights[k]) {
+                        alpha = Math.max(alpha, readers.get(k).getArgb(x, y) >>> 24);
+                    }
                 }
                 return alpha;
             });
