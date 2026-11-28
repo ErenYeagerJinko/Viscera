@@ -136,7 +136,9 @@ public class RunServiceImpl implements RunService {
 
         FloorGenerator floorGenerator = new FloorGenerator(seed);
         Floor floor = floorGenerator.generateFloor(1);
-        if (req.isSeedRun() || (!guest && req.getSeed() != 0L)) {
+        if (guest) {
+            floor.setTheme("ruins");
+        } else if (req.isSeedRun()) {
             floor.setTheme("monster_home");
         }
 

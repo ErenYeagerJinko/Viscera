@@ -40,6 +40,7 @@ public class VisceraApplication extends Application {
         primaryStage.setMinWidth(960);
         primaryStage.setMinHeight(540);
         primaryStage.setResizable(true);
+        primaryStage.setFullScreen(true);
         screens.reset(new MainMenuScreen(screens, Platform::exit));
         primaryStage.show();
     }

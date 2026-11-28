@@ -71,12 +71,18 @@ final class ServerRun implements RunView {
      * @return completes on the JavaFX thread with the run
      */
     static CompletableFuture<ServerRun> start(ApiClient api, long seed, String hostType, String playerId) {
+        return start(api, seed, hostType, playerId, false);
+    }
+
+    static CompletableFuture<ServerRun> start(ApiClient api, long seed, String hostType, String playerId,
+                                              boolean seedRun) {
         CreateRunRequest req = new CreateRunRequest();
         req.setSeed(seed);
         req.setSelectedHostType(hostType);
         boolean guest = playerId == null || playerId.isBlank();
         req.setGuest(guest);
         req.setPlayerId(guest ? null : playerId);
+        req.setSeedRun(seedRun);
         return api.startRun(req).thenApply(first -> new ServerRun(api, first));
     }
 

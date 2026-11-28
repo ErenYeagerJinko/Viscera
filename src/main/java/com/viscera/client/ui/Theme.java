@@ -649,6 +649,8 @@ public final class Theme {
                 .encodeToString(HIGH_CONTRAST_CSS.getBytes(StandardCharsets.UTF_8));
     }
 
+    private static final java.util.Map<javafx.scene.Scene, String> ACTIVE_BUTTON_THEMES = new java.util.WeakHashMap<>();
+
     /**
      * Applies one of the textured button themes from {@code resources/ui/<theme>/}
      * (idle, hover, pressed, disabled) to the given scene.
@@ -657,7 +659,10 @@ public final class Theme {
         if (scene == null) {
             return;
         }
-        scene.getStylesheets().removeIf(s -> s.contains("viscera-btn-theme"));
+        String previous = ACTIVE_BUTTON_THEMES.remove(scene);
+        if (previous != null) {
+            scene.getStylesheets().remove(previous);
+        }
         if (theme == null || theme.isBlank() || "default".equalsIgnoreCase(theme)) {
             return;
         }
@@ -670,7 +675,6 @@ public final class Theme {
             return;
         }
         String css = """
-                /* viscera-btn-theme */
                 .button, .menu-button {
                     -fx-background-image: url('%s');
                     -fx-background-size: 100%% 100%%;
@@ -690,8 +694,10 @@ public final class Theme {
                 }
                 """.formatted(idle.toExternalForm(), hover.toExternalForm(),
                 pressed.toExternalForm(), disabled.toExternalForm());
-        scene.getStylesheets().add("data:text/css;base64," + Base64.getEncoder()
-                .encodeToString(css.getBytes(StandardCharsets.UTF_8)));
+        String dataUrl = "data:text/css;base64," + Base64.getEncoder()
+                .encodeToString(css.getBytes(StandardCharsets.UTF_8));
+        ACTIVE_BUTTON_THEMES.put(scene, dataUrl);
+        scene.getStylesheets().add(dataUrl);
     }
 
     private static final String HIGH_CONTRAST_CSS = """

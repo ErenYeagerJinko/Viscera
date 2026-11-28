@@ -43,14 +43,14 @@ public final class TutorialScreen implements Screen {
 
     /** A picture for each page, in page order, from the art pack. */
     static final List<String> PICTURES = List.of(
-            "/characters/parasite/idle/idle_00.png",
-            "/characters/hosts/guard/idle/idle_00.png",
-            "/effects/echo_pulse/echo_pulse_04.png",
-            "/effects/lie_caught/lie_caught_02.png",
-            "/characters/parasite/possess/possess_06.png",
-            "/characters/enemies/crawler/telegraph/telegraph_05.png",
-            "/hud-and-ui/hud-and-ui_d-pad-4-arrows-skip.png",
-            "/items/relics/relic_4.png");
+            "/character/parasite/idle/idle_01.png",
+            "/character/hosts/guard/idle/idle_01.png",
+            "/effects/echo_pulse/echo_pulse_01.png",
+            "/effects/caught_lies/caught_lies_01.png",
+            "/character/parasite/possess/possess_01.png",
+            "/character/enemies/crawler/attack/attack_04.png",
+            "/character/hosts/miner/ability/ability_05.png",
+            "/character/enemies/boss_warden/idle/idle_01.png");
 
     private final ScreenManager screens;
     private final Page root;

@@ -211,10 +211,10 @@ public final class ProfileSelectScreen implements Screen {
     /** What each host's stats line says, from the GDD. */
     private static String hostStats(String host) {
         return switch (host) {
-            case "Guard" -> "30 life · drain 1";
-            case "Bat" -> "18 life · drain 2";
-            case "Scout" -> "15 life · drain 1";
-            case "Medic" -> "20 life · drain 2";
+            case "Guard" -> "60 life · drain 1";
+            case "Bat" -> "36 life · 1/2 moves";
+            case "Scout" -> "30 life · 1/3 moves";
+            case "Medic" -> "40 life · drain 2";
             default -> "";
         };
     }
@@ -260,8 +260,8 @@ public final class ProfileSelectScreen implements Screen {
     }
 
     private javafx.scene.Node portrait(String host) {
-        var url = getClass().getResource("/characters/hosts/" + host.toLowerCase(java.util.Locale.ROOT)
-                + "/idle/idle_00.png");
+        var url = getClass().getResource("/character/hosts/" + host.toLowerCase(java.util.Locale.ROOT)
+                + "/idle/idle_01.png");
         StackPane pedestal = new StackPane();
         pedestal.setMinSize(84, 84);
         pedestal.setMaxSize(84, 84);
@@ -355,10 +355,11 @@ public final class ProfileSelectScreen implements Screen {
             seedField.requestFocus();
             return;
         }
+        boolean customSeed = seedField.getText() != null && !seedField.getText().trim().isEmpty();
         screens.show(new GamePlayScreen(screens, profile.get().name() + "  ·  "
                 + selectedHost + "  ·  seed " + SeedParser.format(seed.seed()),
                 profile.get().name(), seed.seed(), selectedHost,
-                gateway.isServer() ? profile.get().id() : null));
+                gateway.isServer() ? profile.get().id() : null, customSeed));
     }
 
     private void resumeSelected() {

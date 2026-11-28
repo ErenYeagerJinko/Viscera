@@ -193,7 +193,12 @@ public final class GamePlayScreen implements Screen {
      */
     public GamePlayScreen(ScreenManager screens, String runLabel, String player, long seed, String hostType,
                           String playerId) {
-        this(screens, runLabel, player, seed, hostType, playerId, null);
+        this(screens, runLabel, player, seed, hostType, playerId, null, false);
+    }
+
+    public GamePlayScreen(ScreenManager screens, String runLabel, String player, long seed, String hostType,
+                          String playerId, boolean seedRun) {
+        this(screens, runLabel, player, seed, hostType, playerId, null, seedRun);
     }
 
     /**
@@ -207,11 +212,11 @@ public final class GamePlayScreen implements Screen {
      * @return the screen
      */
     public static GamePlayScreen resumed(ScreenManager screens, String runLabel, String player, String playerId) {
-        return new GamePlayScreen(screens, runLabel, player, 0L, null, playerId, playerId);
+        return new GamePlayScreen(screens, runLabel, player, 0L, null, playerId, playerId, false);
     }
 
     private GamePlayScreen(ScreenManager screens, String runLabel, String player, long seed, String hostType,
-                           String playerId, String resumeFor) {
+                           String playerId, String resumeFor, boolean seedRun) {
         this.playerId = playerId;
         this.screens = screens;
         this.player = player;
@@ -240,7 +245,7 @@ public final class GamePlayScreen implements Screen {
         root.setCenter(starting);
         ServerConnection.whenReady()
                 .thenCompose(api -> resuming ? ServerRun.resume(api, resumeFor)
-                        : ServerRun.start(api, seed, this.hostType, this.playerId))
+                        : ServerRun.start(api, seed, this.hostType, this.playerId, seedRun))
                 .orTimeout(SERVER_WAIT_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
                 .whenComplete((serverRun, error) -> onFx(() -> {
                     if (error == null) {
