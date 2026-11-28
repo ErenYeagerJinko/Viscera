@@ -6,9 +6,10 @@ public class ScoutHost extends Host {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    public static final int BASE_HP = 15;
+    public static final int BASE_HP = 30;
     public static final int LIFE_DRAIN_PER_TURN = 1;
-    public static final int FLARE_COOLDOWN = 3;
+    public static final int MOVES_PER_DRAIN = 3;
+    public static final int FLARE_COOLDOWN = 7;
     public static final float BASE_ACCURACY = 0.90f;
     public static final int BASIC_ATTACK_DAMAGE = 4;
     public static final int BASIC_ATTACK_RANGE = 3;
@@ -33,11 +34,12 @@ public class ScoutHost extends Host {
                 BASE_ACCURACY, BASIC_ATTACK_DAMAGE, BASIC_ATTACK_RANGE,
                 SIGNATURE_ABILITY, DRAWBACK);
         this.homeSectionIndex = homeSectionIndex;
+        this.movesPerLifeDrain = MOVES_PER_DRAIN;
         setAttackAbility(ATTACK_ABILITY, PIERCING_SHOT_COOLDOWN);
     }
 
     @Override
     public void applyTurnDrain() {
-        takeDamage(LIFE_DRAIN_PER_TURN);
+        // Scout drains 1 life every 3 moves via onHostMove()
     }
 }

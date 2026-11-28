@@ -6,7 +6,7 @@ public class GuardHost extends Host {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    public static final int BASE_HP = 30;
+    public static final int BASE_HP = 60;
     public static final int LIFE_DRAIN_PER_TURN = 1;
     public static final int BRACE_COOLDOWN = 5;
     public static final float BASE_ACCURACY = 0.70f;
