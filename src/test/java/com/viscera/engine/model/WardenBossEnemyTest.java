@@ -15,8 +15,8 @@ class WardenBossEnemyTest {
         WardenBossEnemy warden = new WardenBossEnemy(new Position(10, 10));
 
         assertEquals("The Warden", warden.getName());
-        assertEquals(60, warden.getMaxHp());
-        assertEquals(60, warden.getCurrentHp());
+        assertEquals(120, warden.getMaxHp());
+        assertEquals(120, warden.getCurrentHp());
         assertEquals(8, warden.getAttackPower());
         assertEquals(10, warden.getDetectionRadius());
         assertEquals(150, warden.getBudgetCost());
@@ -29,20 +29,20 @@ class WardenBossEnemyTest {
     void testPhaseTransitions() {
         WardenBossEnemy warden = new WardenBossEnemy(new Position(0, 0));
 
-        // Damage to 41 HP -> still Phase 1
-        warden.takeDamage(19);
-        assertEquals(41, warden.getCurrentHp());
+        // Damage to 81 HP -> still Phase 1
+        warden.takeDamage(39);
+        assertEquals(81, warden.getCurrentHp());
         assertEquals(1, warden.getCurrentPhase());
         assertEquals(8, warden.getAttackPower());
 
-        // Damage to 40 HP -> Phase 2
+        // Damage to 80 HP -> Phase 2
         warden.takeDamage(1);
-        assertEquals(40, warden.getCurrentHp());
+        assertEquals(80, warden.getCurrentHp());
         assertEquals(2, warden.getCurrentPhase());
 
-        // Damage to 20 HP -> Phase 3 with frenzy power buff
-        warden.takeDamage(20);
-        assertEquals(20, warden.getCurrentHp());
+        // Damage to 40 HP -> Phase 3 with frenzy power buff
+        warden.takeDamage(40);
+        assertEquals(40, warden.getCurrentHp());
         assertEquals(3, warden.getCurrentPhase());
         assertEquals(12, warden.getAttackPower()); // 8 + 4
     }

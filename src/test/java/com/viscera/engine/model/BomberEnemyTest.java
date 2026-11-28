@@ -16,8 +16,8 @@ class BomberEnemyTest {
         BomberEnemy bomber = new BomberEnemy(pos);
 
         assertEquals("Bomber", bomber.getName());
-        assertEquals(8, bomber.getMaxHp());
-        assertEquals(8, bomber.getCurrentHp());
+        assertEquals(16, bomber.getMaxHp());
+        assertEquals(16, bomber.getCurrentHp());
         assertEquals(10, bomber.getAttackPower());
         assertEquals(4, bomber.getDetectionRadius());
         assertEquals(35, bomber.getBudgetCost());
@@ -56,7 +56,7 @@ class BomberEnemyTest {
     @DisplayName("Should detonate automatically when taking lethal damage")
     void testDetonationOnDeath() {
         BomberEnemy bomber = new BomberEnemy(new Position(2, 2));
-        bomber.takeDamage(8);
+        bomber.takeDamage(16);
 
         assertFalse(bomber.isAlive());
         assertTrue(bomber.isDetonated());
