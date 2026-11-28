@@ -3,51 +3,63 @@ package com.viscera.client.ui.render;
 import java.net.URL;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.image.Image;
+import javafx.scene.image.PixelReader;
 import javafx.scene.image.WritableImage;
 
 /**
- * Static map artwork from the team's resource pack. Character crops trim idle-frame
- * padding so their silhouettes remain legible at the default tile size.
+ * Static map artwork from the team's resource pack.
  */
 public enum GameArt {
     /** The unpossessed parasite. */
-    PARASITE("characters/parasite/idle/idle_00", 31, 87, 62, 37),
+    PARASITE("character/parasite/idle/idle_01"),
     /** Guard host. */
-    GUARD("characters/hosts/guard/idle/idle_00", 6, 4, 91, 111),
+    GUARD("character/hosts/guard/idle/idle_01"),
     /** Bat host. */
-    BAT("characters/hosts/bat/idle/idle_00", 30, 30, 82, 94),
+    BAT("character/hosts/bat/idle/idle_01"),
     /** Scout host. */
-    SCOUT("characters/hosts/scout/idle/idle_00", 30, 27, 49, 97),
+    SCOUT("character/hosts/scout/idle/idle_01"),
     /** Medic host. */
-    MEDIC("characters/hosts/medic/idle/idle_00", 10, 4, 73, 121),
+    MEDIC("character/hosts/medic/idle/idle_01"),
+    /** Diver host. */
+    DIVER("character/hosts/diver/idle/idle_01"),
+    /** Ghost host. */
+    GHOST("character/hosts/ghost/idle/idle_01"),
+    /** Miner host. */
+    MINER("character/hosts/miner/idle/idle_01"),
     /** Crawler at rest. */
-    CRAWLER("characters/enemies/crawler/idle/idle_00", 19, 54, 90, 62),
+    CRAWLER("character/enemies/crawler/idle/idle_01"),
     /** Crawler winding up before an attack. */
-    CRAWLER_TELEGRAPH("characters/enemies/crawler/telegraph/telegraph_05", 19, 30, 90, 94),
+    CRAWLER_TELEGRAPH("character/enemies/crawler/attack/attack_04"),
     /** Sentry at rest. */
-    SENTRY("characters/enemies/sentry/idle/idle_00", 28, 23, 76, 93),
+    SENTRY("character/enemies/sentry/idle/idle_01"),
     /** Bomber at rest. */
-    BOMBER("characters/enemies/bomber/idle/idle_00", 22, 38, 90, 82),
+    BOMBER("character/enemies/bomber/idle/idle_01"),
     /** Hunter at rest. */
-    HUNTER("characters/enemies/hunter/idle/idle_00", 18, 30, 97, 90),
+    HUNTER("character/enemies/hunter/idle/idle_01"),
+    /** Leech at rest. */
+    LEECH("character/enemies/leech/idle/idle_01"),
+    /** Spitter at rest. */
+    SPITTER("character/enemies/spitter/idle/idle_01"),
+    /** Tank at rest. */
+    TANK("character/enemies/tank/idle/idle_01"),
     /** Warden at rest. */
-    WARDEN("characters/enemies/warden/idle/idle_00", 17, 24, 90, 89),
+    WARDEN("character/enemies/boss_warden/idle/idle_01"),
     /** A single damage burst from the team's effects pack. */
-    HIT("effects/damage/damage_01"),
-    /** Verified stone floor. */
-    FLOOR("environment/tiles/floor/floor_01"),
-    /** Brick wall. */
-    WALL("environment/tiles/wall/wall_02"),
-    /** Open exit arch. */
-    EXIT("environment/tiles/entrance_exit/entrance_exit_01"),
-    /** Verified spikes in the extended position. */
+    HIT("effects/take_damage/take_damage_01"),
+    /** Default floor tile. */
+    FLOOR("environment/tiles/hospital/tile_01"),
+    /** Default wall tile. */
+    WALL("environment/tiles/hospital/doors/pillar_01"),
+    /** Default exit arch. */
+    EXIT("environment/tiles/hospital/doors/door_01"),
+    /** Spikes in extended position. */
     SPIKES("environment/hazards/spikes/spikes_08"),
-    /** Verified vent with a visible gas cloud. */
-    POISON_VENT("environment/hazards/gas_vent/gas_vent_05"),
-    /** Verified deep water. */
-    DEEP_WATER("environment/tiles/water/water_tile/water_tile_00"),
-    /** Question-mark diamond from the accessibility icon sheet. */
-    CAUTION("hud-and-ui/hud-and-ui_colourblind-safe-icon-variants", 561, 49, 414, 414);
+    /** Vent with visible gas cloud. */
+    POISON_VENT("environment/hazards/poison_gas_vent/poison_gas_vent_05"),
+    /** Deep water hazard. */
+    DEEP_WATER("environment/hazards/water/hospital/water_hazard_01"),
+    /** Unidentified hazard marker. */
+    CAUTION("effects/caught_lies/caught_lies_01");
 
     private final String resource;
     private final Rectangle2D crop;
@@ -66,7 +78,7 @@ public enum GameArt {
     }
 
     /**
-     * Loads one display frame. Keep the returned image for subsequent draws.
+     * Loads one display frame, trimming transparent padding on character sprites.
      *
      * @return the complete tile or cropped sprite
      * @throws IllegalStateException if the installed pack is missing or incompatible
@@ -81,12 +93,51 @@ public enum GameArt {
         if (image.isError()) {
             throw new IllegalStateException("Could not read " + resource, image.getException());
         }
-        Rectangle2D bounds = sourceBounds(image.getWidth(), image.getHeight());
-        if (crop == null) {
+        if (crop != null) {
+            Rectangle2D bounds = sourceBounds(image.getWidth(), image.getHeight());
+            return new WritableImage(image.getPixelReader(), (int) bounds.getMinX(),
+                    (int) bounds.getMinY(), (int) bounds.getWidth(), (int) bounds.getHeight());
+        }
+        if (resource.startsWith("/character/")) {
+            return trimTransparent(image);
+        }
+        return image;
+    }
+
+    /**
+     * Loads a themed tile or water hazard image for the given floor theme
+     * (hospital, factory, forest, monster_home, boss_floor, ruins).
+     */
+    public static Image loadThemed(String theme, String relativePath) {
+        String safeTheme = (theme == null || theme.isBlank()) ? "hospital" : theme;
+        String path = "/" + relativePath.replace("{theme}", safeTheme) + ".png";
+        URL url = GameArt.class.getResource(path);
+        if (url == null) {
+            url = GameArt.class.getResource("/" + relativePath.replace("{theme}", "hospital") + ".png");
+        }
+        if (url == null) {
+            return FLOOR.load();
+        }
+        Image img = new Image(url.toExternalForm());
+        return img.isError() ? FLOOR.load() : img;
+    }
+
+    private static Image trimTransparent(Image image) {
+        int w = (int) image.getWidth();
+        int h = (int) image.getHeight();
+        PixelReader reader = image.getPixelReader();
+        if (reader == null || w <= 0 || h <= 0) {
             return image;
         }
-        return new WritableImage(image.getPixelReader(), (int) bounds.getMinX(),
-                (int) bounds.getMinY(), (int) bounds.getWidth(), (int) bounds.getHeight());
+        int[] box = CharacterFrames.opaqueBounds(w, h, (x, y) -> reader.getArgb(x, y) >>> 24);
+        if (box == null) {
+            return image;
+        }
+        return new WritableImage(reader, box[0], box[1], box[2], box[3]);
+    }
+
+    String resourcePath() {
+        return resource;
     }
 
     Rectangle2D sourceBounds(double width, double height) {

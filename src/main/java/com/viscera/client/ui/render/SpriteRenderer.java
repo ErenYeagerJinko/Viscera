@@ -138,7 +138,8 @@ public final class SpriteRenderer {
         /** Copies the target list and checks that the artwork represents an actor. */
         public Actor {
             switch (art) {
-                case GUARD, BAT, MEDIC, SCOUT, PARASITE, CRAWLER, SENTRY, HUNTER, BOMBER, WARDEN -> { }
+                case GUARD, BAT, MEDIC, SCOUT, DIVER, GHOST, MINER,
+                     PARASITE, CRAWLER, SENTRY, HUNTER, BOMBER, LEECH, SPITTER, TANK, WARDEN -> { }
                 default -> throw new IllegalArgumentException("Expected character artwork: " + art);
             }
             targets = List.copyOf(targets);
@@ -238,13 +239,17 @@ public final class SpriteRenderer {
             Flourish f = flourishes.get(i);
             double opacity = f.opacity(seconds, reducedMotion);
             if (opacity > 0 && visible(known, f.x(), f.y())) {
-                Image image = f.frame(seconds);
                 Rectangle2D anchor = CharacterFrames.anchor(f.art());
                 double scale = SPRITE_SIZE / Math.max(anchor.getWidth(), anchor.getHeight());
-                double x0 = f.x() * TILE + Math.floor((TILE - scale * anchor.getWidth()) / 2 - scale * anchor.getMinX());
-                double y0 = f.y() * TILE + Math.floor((TILE - scale * anchor.getHeight()) / 2 - scale * anchor.getMinY());
                 gc.setGlobalAlpha(opacity);
-                gc.drawImage(image, x0, y0, scale * image.getWidth(), scale * image.getHeight());
+                if (f.art() == GameArt.SPITTER && "ability".equals(f.strip())) {
+                    drawSpitterAbility(gc, f, anchor, scale, seconds, known);
+                } else {
+                    Image image = f.frame(seconds);
+                    double x0 = f.x() * TILE + Math.floor((TILE - scale * anchor.getWidth()) / 2 - scale * anchor.getMinX());
+                    double y0 = f.y() * TILE + Math.floor((TILE - scale * anchor.getHeight()) / 2 - scale * anchor.getMinY());
+                    gc.drawImage(image, x0, y0, scale * image.getWidth(), scale * image.getHeight());
+                }
                 gc.setGlobalAlpha(1);
             }
         }
@@ -286,6 +291,48 @@ public final class SpriteRenderer {
             if (visible(known, p.x(), p.y())) {
                 EffectLayer.drawPopup(gc, p, p.x() * TILE + TILE / 2.0, p.y() * TILE + 6, TILE, seconds, reducedMotion);
             }
+        }
+    }
+
+    private void drawSpitterAbility(GraphicsContext gc, Flourish f, Rectangle2D anchor, double scale,
+                                    double seconds, boolean[][] known) {
+        Image[] frames = CharacterFrames.strip(GameArt.SPITTER, "ability");
+        if (frames.length == 0) {
+            return;
+        }
+        int idx = CharacterFrames.oneShotIndex(frames.length, seconds - f.started());
+        // Player/host is the first actor; flip horizontally if player is to the left of Spitter
+        boolean flip = !actors.isEmpty() && actors.get(0).x() < f.x();
+        double y0 = f.y() * TILE + Math.floor((TILE - scale * anchor.getHeight()) / 2 - scale * anchor.getMinY());
+
+        if ((idx == 3 || idx == 4) && frames.length >= 5) {
+            // Frame 4 (index 3) on Spitter tile, Frame 5 (index 4) simultaneously on adjacent tile
+            drawFlippedOrNormal(gc, frames[3], f.x(), y0, anchor, scale, flip);
+            int adjX = f.x() + (flip ? -1 : 1);
+            if (visible(known, adjX, f.y())) {
+                drawFlippedOrNormal(gc, frames[4], adjX, y0, anchor, scale, flip);
+            }
+        } else {
+            // Frame 6 (index 5) and earlier frames render only on Spitter tile
+            drawFlippedOrNormal(gc, frames[idx], f.x(), y0, anchor, scale, flip);
+        }
+    }
+
+    private static void drawFlippedOrNormal(GraphicsContext gc, Image img, int tileX, double y0,
+                                            Rectangle2D anchor, double scale, boolean flip) {
+        double w = scale * img.getWidth();
+        double h = scale * img.getHeight();
+        double x0 = tileX * TILE + Math.floor((TILE - scale * anchor.getWidth()) / 2 - scale * anchor.getMinX());
+        if (!flip) {
+            gc.drawImage(img, x0, y0, w, h);
+        } else {
+            double center = tileX * TILE + TILE / 2.0;
+            double flippedX = center + (center - (x0 + w));
+            gc.save();
+            gc.translate(flippedX + w, y0);
+            gc.scale(-1, 1);
+            gc.drawImage(img, 0, 0, w, h);
+            gc.restore();
         }
     }
 

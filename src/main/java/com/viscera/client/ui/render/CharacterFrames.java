@@ -104,16 +104,8 @@ final class CharacterFrames {
         }
         String name = switch (action) {
             case IDLE -> "idle";
-            case TELEGRAPH -> switch (art) {
-                case CRAWLER, SENTRY, BOMBER, HUNTER, WARDEN -> "telegraph";
-                default -> null;
-            };
-            case MOVE -> switch (art) {
-                case PARASITE -> dx > 0 ? "move_right" : dx < 0 ? "move_left" : dy < 0 ? "move_up" : "move_down";
-                case GUARD, BAT, SCOUT, MEDIC -> "move";
-                case WARDEN -> null; // the Warden only stalks; it keeps its idle
-                default -> "move_attack";
-            };
+            case TELEGRAPH -> art == GameArt.PARASITE ? null : "attack";
+            case MOVE -> dx > 0 ? "move_right" : dx < 0 ? "move_left" : dy < 0 ? "move_up" : "move_down";
         };
         return name == null ? null : root + "/" + name;
     }
@@ -121,8 +113,9 @@ final class CharacterFrames {
     private static String root(GameArt art) {
         return switch (art) {
             case PARASITE -> "parasite";
-            case GUARD, BAT, SCOUT, MEDIC -> "hosts/" + art.name().toLowerCase();
-            case CRAWLER, SENTRY, BOMBER, HUNTER, WARDEN -> "enemies/" + art.name().toLowerCase();
+            case GUARD, BAT, SCOUT, MEDIC, DIVER, GHOST, MINER -> "hosts/" + art.name().toLowerCase();
+            case CRAWLER, SENTRY, BOMBER, HUNTER, LEECH, SPITTER, TANK -> "enemies/" + art.name().toLowerCase();
+            case WARDEN -> "enemies/boss_warden";
             default -> null;
         };
     }
@@ -269,9 +262,13 @@ final class CharacterFrames {
         return FRAMES.computeIfAbsent(folder, f -> {
             String name = f.substring(f.lastIndexOf('/') + 1);
             List<Image> list = new ArrayList<>();
-            for (int i = 0; i < MAX_FRAMES; i++) {
+            for (int i = 1; i <= MAX_FRAMES; i++) {
                 URL url = CharacterFrames.class.getResource(
-                        String.format("/characters/%s/%s_%02d.png", f, name, i));
+                        String.format("/character/%s/%s_%02d.png", f, name, i));
+                if (url == null && "move_right".equals(name)) {
+                    url = CharacterFrames.class.getResource(
+                            String.format("/character/%s/move_left_%02d.png", f, i));
+                }
                 if (url == null) {
                     break;
                 }

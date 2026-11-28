@@ -98,9 +98,14 @@ public final class TopDownRenderer implements CanvasRenderer {
      * @param cells visible cells with distinct, in-bounds positions
      */
     public TopDownRenderer(int width, int height, List<Cell> cells) {
+        this(width, height, cells, "hospital");
+    }
+
+    public TopDownRenderer(int width, int height, List<Cell> cells, String theme) {
         if (width < 1 || height < 1) {
             throw new IllegalArgumentException("Floor dimensions must be positive");
         }
+        String safeTheme = (theme == null || theme.isBlank()) ? "hospital" : theme;
         this.cells = List.copyOf(cells);
         this.columns = width;
         this.rows = height;
@@ -117,7 +122,7 @@ public final class TopDownRenderer implements CanvasRenderer {
             }
             occupied[y][x] = true;
             grid[y][x] = cell;
-            out.setPixels(x * px, y * px, px, px, FORMAT, look(cell.terrain(), cell.believed(), x, y), 0, px);
+            out.setPixels(x * px, y * px, px, px, FORMAT, look(safeTheme, cell.terrain(), cell.believed(), x, y), 0, px);
             if (cell.believed()) {
                 beliefs.add(cell);
             }
@@ -137,8 +142,8 @@ public final class TopDownRenderer implements CanvasRenderer {
     private static final WritablePixelFormat<IntBuffer> FORMAT = PixelFormat.getIntArgbPreInstance();
     /** Remembered tiles come in a few grain patterns, picked by position so the grain never crawls. */
     private static final int GRAIN_VARIANTS = 8;
-    /** Each tile's finished look as pixels, baked once: index 0 is sight, then the memory variants. */
-    private static final EnumMap<Terrain, int[][]> LOOKS = new EnumMap<>(Terrain.class);
+    /** Each tile's finished look as pixels, baked once per theme: index 0 is sight, then memory variants. */
+    private static final java.util.Map<String, EnumMap<Terrain, int[][]>> LOOKS = new java.util.HashMap<>();
     private static int[] voidPixels;
 
     private static int[] voidTile() {
@@ -155,8 +160,9 @@ public final class TopDownRenderer implements CanvasRenderer {
                 | (int) Math.round(c.getBlue() * a);
     }
 
-    private static int[] look(Terrain terrain, boolean memory, int x, int y) {
-        int[][] looks = LOOKS.computeIfAbsent(terrain, t -> new int[1 + GRAIN_VARIANTS][]);
+    private static int[] look(String theme, Terrain terrain, boolean memory, int x, int y) {
+        EnumMap<Terrain, int[][]> themeLooks = LOOKS.computeIfAbsent(theme, k -> new EnumMap<>(Terrain.class));
+        int[][] looks = themeLooks.computeIfAbsent(terrain, t -> new int[1 + GRAIN_VARIANTS][]);
         int i = memory ? 1 + Math.floorMod(x * 7 + y * 13, GRAIN_VARIANTS) : 0;
         if (looks[i] == null) {
             int px = TILE_SIZE * ZOOM;
@@ -171,11 +177,25 @@ public final class TopDownRenderer implements CanvasRenderer {
                 // the host's memory: faded, cool and grainy; the same for every believed tile
                 gc.setEffect(MemoryLook.adjust(terrain == Terrain.WALL));
             }
+            Image floorImg = GameArt.loadThemed(theme, "environment/tiles/{theme}/tile_01");
             if (terrain == Terrain.CAUTION) {
-                gc.drawImage(GameArt.FLOOR.load(), 0, 0, TILE_SIZE, TILE_SIZE);
+                gc.drawImage(floorImg, 0, 0, TILE_SIZE, TILE_SIZE);
                 gc.setEffect(null); // the caution marker stays readable
                 gc.drawImage(GameArt.CAUTION.load(), 5, 5, TILE_SIZE - 10, TILE_SIZE - 10);
+            } else if (terrain == Terrain.DEEP_WATER) {
+                gc.drawImage(floorImg, 0, 0, TILE_SIZE, TILE_SIZE);
+                gc.drawImage(GameArt.loadThemed(theme, "environment/hazards/water/{theme}/water_hazard_01"),
+                        0, 0, TILE_SIZE, TILE_SIZE);
+            } else if (terrain == Terrain.FLOOR) {
+                gc.drawImage(floorImg, 0, 0, TILE_SIZE, TILE_SIZE);
+            } else if (terrain == Terrain.WALL) {
+                gc.drawImage(GameArt.loadThemed(theme, "environment/tiles/{theme}/doors/pillar_01"),
+                        0, 0, TILE_SIZE, TILE_SIZE);
+            } else if (terrain == Terrain.EXIT) {
+                gc.drawImage(GameArt.loadThemed(theme, "environment/tiles/{theme}/doors/door_01"),
+                        0, 0, TILE_SIZE, TILE_SIZE);
             } else {
+                gc.drawImage(floorImg, 0, 0, TILE_SIZE, TILE_SIZE);
                 gc.drawImage(terrain.art.load(), 0, 0, TILE_SIZE, TILE_SIZE);
             }
             gc.restore();
