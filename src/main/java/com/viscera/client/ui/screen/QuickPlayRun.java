@@ -82,6 +82,7 @@ final class QuickPlayRun implements RunView {
     private Host host = null;
     private int hostHp = 0;
     private int lies;
+    private int floorLies;
     private int trust = MAX_TRUST;
     private int hostlessTurns = HOSTLESS_TURNS;
     private int cooldown;
@@ -371,6 +372,7 @@ final class QuickPlayRun implements RunView {
         terrainChanged = true;
         lieCaught = true;
         lies++;
+        floorLies++;
         trust = Math.max(0, trust - TRUST_PER_LIE);
         messages.add("Your host lied! That was a wall. (lies " + lies + "/" + LIES_TO_EJECT + ")");
         if (trust == 0 && host != null) {
@@ -462,7 +464,7 @@ final class QuickPlayRun implements RunView {
     }
 
     private int floorScore() {
-        return ScoreFormula.floorScore(host == null ? 0 : hostHp, par, turn, lieTotal());
+        return ScoreFormula.floorScore(host == null ? 0 : hostHp, par, turn, floorLies());
     }
 
     private int lieTotal() {
@@ -658,7 +660,7 @@ final class QuickPlayRun implements RunView {
     /** Lies caught on this floor, across all hosts. */
     @Override
     public int floorLies() {
-        return lieTotal();
+        return Math.max(floorLies, lieTotal());
     }
 
     /** Hosts possessed so far, in order. */

@@ -565,12 +565,13 @@ public final class GamePlayScreen implements Screen {
                 tutorialToast.hideTip();
             }
             boolean practice = run instanceof QuickPlayRun;
-            boolean won = run.floorComplete() && (practice || run.floorNumber() >= LAST_FLOOR);
+            boolean floorWasComplete = run.floorComplete();
+            boolean won = floorWasComplete && (practice || run.floorNumber() >= LAST_FLOOR);
             overlay.showSticky(run.gameOver() ? "⚠ Run over." : "Floor " + run.floorNumber() + " cleared!");
             int floor = run.floorNumber();
             PauseTransition beat = new PauseTransition(END_DELAY);
             beat.setOnFinished(e -> {
-                if (run.floorComplete()) {
+                if (floorWasComplete) {
                     offerRelic(floor, won);
                 } else {
                     showSummary();
@@ -691,14 +692,21 @@ public final class GamePlayScreen implements Screen {
     }
 
     private void showSummary() {
-        boolean victory = run.floorComplete() && run.floorNumber() >= LAST_FLOOR;
+        boolean practice = run instanceof QuickPlayRun;
+        boolean victory = run.floorComplete() && (practice || run.floorNumber() >= LAST_FLOOR);
         if (run instanceof ServerRun serverRun) {
             ServerConnection.client().ifPresent(api -> api.endRun(serverRun.runId(), victory));
         }
         LogText.Ending ending = run.gameOver() && !victory ? run.ending() : null;
+        int clearedLies = clearedFloors.stream().mapToInt(FloorResult::liesCaught).sum();
+        int totalRunLies = Math.max(clearedLies, clearedLies + run.floorLies());
+        long clearedScore = clearedFloors.stream().mapToLong(FloorResult::score).sum();
+        int currentTurns = Math.max(0, run.turn() - floorStartTurn);
+        long partialScore = run.floorComplete() ? 0 : (currentTurns * 5L + run.floorLies() * 15L);
+        long totalRunScore = clearedScore + partialScore;
         screens.replace(new RunSummaryScreen(screens, new RunSummary(runSeed(), player, clearedFloors,
                 run.hostsUsed(), victory, ending == null ? null : ending.cause(), ending == null ? null : ending.tip(),
-                run.floorNumber())));
+                run.floorNumber(), totalRunLies, totalRunScore)));
     }
 
     // -------------------------------------------------------------- view

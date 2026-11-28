@@ -50,6 +50,7 @@ final class ServerRun implements RunView {
     private int logSeen;
     private int lies;
     private int floorLies;
+    private int totalLies;
     private final Set<String> hostsUsed = new LinkedHashSet<>();
 
     private ServerRun(ApiClient api, RunResponse first) {
@@ -159,8 +160,13 @@ final class ServerRun implements RunView {
         int newLies = Math.max(0, next.getLiesCaught() - previous.getLiesCaught());
         boolean lieCaught = newLies > 0 || next.getTrustScore() < previous.getTrustScore();
         if (lieCaught) {
-            lies += Math.max(1, newLies);
-            floorLies += Math.max(1, newLies);
+            int added = Math.max(1, newLies);
+            lies += added;
+            floorLies += added;
+            totalLies += added;
+        }
+        if (next.isFloorComplete()) {
+            floorLies = Math.max(floorLies, Math.max(previous.getLiesCaught(), next.getLiesCaught()));
         }
         EntityDto before = playerEntity(previous);
         EntityDto after = playerEntity(next);
@@ -172,7 +178,7 @@ final class ServerRun implements RunView {
         boolean playerHit = !hostChanged && after != null && before.getHp() - after.getHp() > drain;
         boolean enemyHit = enemyLostHp(previous, next);
         boolean terrainChanged = !sameTiles(previous, next);
-        if (next.getFloorNumber() != previous.getFloorNumber()) {
+        if (next.getFloorNumber() != previous.getFloorNumber() && !next.isFloorComplete()) {
             floorLies = 0;
         }
         rememberHost();
