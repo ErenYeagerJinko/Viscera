@@ -6,7 +6,7 @@ public class SentryEnemy extends Enemy {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    public static final int BASE_HP = 14;
+    public static final int BASE_HP = 28;
     public static final int BASE_POWER = 6;
     public static final int BASE_DETECTION_RADIUS = 5;
     public static final int BUDGET_COST = 40;

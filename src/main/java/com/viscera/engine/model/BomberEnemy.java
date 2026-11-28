@@ -14,7 +14,7 @@ public class BomberEnemy extends Enemy {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    public static final int BASE_HP = 8;
+    public static final int BASE_HP = 16;
     public static final int BASE_POWER = 10;
     public static final int BASE_DETECTION_RADIUS = 4;
     public static final int BUDGET_COST = 35;

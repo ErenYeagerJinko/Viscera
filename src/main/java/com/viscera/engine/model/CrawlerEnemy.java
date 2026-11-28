@@ -6,7 +6,7 @@ public class CrawlerEnemy extends Enemy {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    public static final int BASE_HP = 10;
+    public static final int BASE_HP = 20;
     public static final int BASE_POWER = 3;
     public static final int BASE_DETECTION_RADIUS = 3;
     public static final int BUDGET_COST = 25;
