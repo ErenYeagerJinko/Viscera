@@ -6,6 +6,7 @@ import com.viscera.api.dto.ProfileDto;
 import com.viscera.client.api.ApiClient;
 import com.viscera.client.api.ApiExceptionHandler;
 import com.viscera.client.ui.Theme;
+import com.viscera.client.ui.component.Page;
 import com.viscera.client.ui.input.SeedParser;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
@@ -24,7 +25,7 @@ import javafx.scene.control.TextField;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
-import javafx.scene.layout.StackPane;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 import java.util.List;
@@ -42,7 +43,7 @@ final class ServerAdminPanel {
 
     private final ApiClient api;
     private final Runnable onLeave;
-    private final VBox root = new VBox(14);
+    private final VBox root = new VBox(18);
     private final GridPane contentGrid = new GridPane();
     private final Label contentMessage = new Label();
     private final ListView<ProfileDto> profileList = new ListView<>();
@@ -59,22 +60,34 @@ final class ServerAdminPanel {
     ServerAdminPanel(ApiClient api, Runnable onLeave, Runnable onBack) {
         this.api = api;
         this.onLeave = onLeave;
-        Label heading = new Label("Admin");
-        heading.getStyleClass().add(Theme.SUBTITLE_CLASS);
+        Label eyebrow = new Label("OPERATOR");
+        eyebrow.getStyleClass().add(Theme.EYEBROW_CLASS);
+        Label heading = new Label("Admin console");
+        heading.getStyleClass().add(Theme.SCREEN_TITLE_CLASS);
+        VBox titles = new VBox(2, eyebrow, heading);
+
         Button logout = new Button("Log out");
         logout.setOnAction(e -> leave(onLeave));
-        Button back = new Button("Back");
+        Button back = new Button("←  Back to menu");
+        back.getStyleClass().add(Theme.GHOST_CLASS);
         back.setOnAction(e -> leave(onBack));
-        StackPane gap = new StackPane();
+        Region gap = new Region();
         HBox.setHgrow(gap, Priority.ALWAYS);
-        HBox top = new HBox(10, heading, gap, logout, back);
+        HBox top = new HBox(10, titles, gap, logout, back);
         top.setAlignment(Pos.CENTER_LEFT);
 
         TabPane tabs = new TabPane(new Tab("Balance values", contentTab()), new Tab("Profiles", profilesTab()),
                 new Tab("Run records", runsTab()));
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         VBox.setVgrow(tabs, Priority.ALWAYS);
-        root.getChildren().addAll(top, tabs);
+
+        VBox card = Page.card(8, tabs);
+        card.setPadding(new Insets(14, 18, 18, 18));
+        VBox.setVgrow(card, Priority.ALWAYS);
+
+        root.setMaxWidth(Page.CONTENT_WIDTH);
+        root.setPadding(new Insets(28, 40, 28, 40));
+        root.getChildren().addAll(top, Page.rule(), card);
         loadContent();
         loadRecords(null);
     }
@@ -93,15 +106,18 @@ final class ServerAdminPanel {
         contentGrid.setHgap(10);
         contentGrid.setVgap(6);
         contentMessage.setWrapText(true);
+        contentMessage.getStyleClass().add(Theme.DIM_CLASS);
         Label help = new Label("Change a row and press Save. Life and cost are whole numbers from 0 to " + MAX_VALUE
                 + ", cooldown 0 to 99, accuracy 0 to 1.");
         help.setWrapText(true);
         help.getStyleClass().add(Theme.HINT_CLASS);
-        VBox box = new VBox(12, help, contentGrid, contentMessage);
-        box.setPadding(new Insets(12, 0, 0, 0));
+        VBox box = new VBox(12, contentGrid);
+        box.setPadding(new Insets(12, 4, 8, 4));
         ScrollPane scroll = new ScrollPane(box);
         scroll.setFitToWidth(true);
-        return scroll;
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        VBox.setVgrow(scroll, Priority.ALWAYS);
+        return new VBox(10, help, scroll, Page.rule(), contentMessage);
     }
 
     private void loadContent() {
@@ -201,7 +217,8 @@ final class ServerAdminPanel {
     private Parent profilesTab() {
         profileList.setCellFactory(cells(p -> p.getUsername()));
         profileList.setAccessibleText("Profiles");
-        Button delete = new Button("Delete profile");
+        profileList.setPlaceholder(Page.emptyState("No profiles yet.", "Registered profiles appear here."));
+        Button delete = Page.danger("Delete profile");
         delete.setOnAction(e -> {
             ProfileDto p = profileList.getSelectionModel().getSelectedItem();
             if (p != null && confirm("Delete " + p.getUsername() + " and all its runs? This can't be undone.")) {
@@ -209,7 +226,7 @@ final class ServerAdminPanel {
                         loadRecords(err == null ? p.getUsername() + " was deleted." : "⚠ " + friendly(err))));
             }
         });
-        VBox box = new VBox(10, profileList, delete);
+        VBox box = new VBox(12, profileList, delete);
         VBox.setVgrow(profileList, Priority.ALWAYS);
         box.setPadding(new Insets(12, 0, 0, 0));
         return box;
@@ -220,8 +237,8 @@ final class ServerAdminPanel {
                 + r.getTotalScore() + " points   ·   floors " + r.getFloorsCleared() + "   ·   seed "
                 + SeedParser.format(r.getSeed())));
         runList.setAccessibleText("Run records");
-        runList.setPlaceholder(new Label("No finished runs yet."));
-        Button delete = new Button("Delete run");
+        runList.setPlaceholder(Page.emptyState("No finished runs yet.", "Completed runs appear here."));
+        Button delete = Page.danger("Delete run");
         delete.setOnAction(e -> {
             LeaderboardEntryDto r = runList.getSelectionModel().getSelectedItem();
             if (r != null && confirm("Remove this run (" + r.getTotalScore() + " points) from the records?")) {
@@ -230,7 +247,8 @@ final class ServerAdminPanel {
             }
         });
         recordMessage.setWrapText(true);
-        VBox box = new VBox(10, runList, delete, recordMessage);
+        recordMessage.getStyleClass().add(Theme.DIM_CLASS);
+        VBox box = new VBox(12, runList, delete, recordMessage);
         VBox.setVgrow(runList, Priority.ALWAYS);
         box.setPadding(new Insets(12, 0, 0, 0));
         return box;

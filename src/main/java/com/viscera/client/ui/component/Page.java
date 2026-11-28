@@ -6,6 +6,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.effect.GaussianBlur;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -21,10 +22,10 @@ import javafx.scene.layout.VBox;
 public final class Page extends BorderPane {
 
     /** Widest the content column gets. */
-    public static final double CONTENT_WIDTH = 1080;
+    public static final double CONTENT_WIDTH = 1100;
 
     private final Button back = new Button("←  Back");
-    private final VBox column = new VBox(20);
+    private final VBox column = new VBox(16);
     private final HBox footer = new HBox(10);
 
     /**
@@ -36,7 +37,7 @@ public final class Page extends BorderPane {
      * @param onBack   what the back button does
      */
     public Page(String eyebrow, String title, String subtitle, Runnable onBack) {
-        back.getStyleClass().add(Theme.GHOST_CLASS);
+        back.setStyle("-fx-padding: 7px 16px; -fx-font-size: 13.5px;");
         back.setOnAction(e -> onBack.run());
         back.setAccessibleText("Back");
 
@@ -51,16 +52,61 @@ public final class Page extends BorderPane {
             line.setWrapText(true);
             titles.getChildren().add(line);
         }
-        VBox header = new VBox(14, back, titles);
-        VBox.setMargin(back, new Insets(0, 0, 0, -12)); // line the arrow up with the title
+        Region headerGap = new Region();
+        HBox.setHgrow(headerGap, Priority.ALWAYS);
+        HBox header = new HBox(16, titles, headerGap, back);
+        header.setAlignment(Pos.TOP_LEFT);
+
+        Region headerRule = rule();
 
         footer.setAlignment(Pos.CENTER_LEFT);
-        column.getChildren().addAll(header);
+        footer.setPadding(new Insets(10, 0, 0, 0));
+        footer.setStyle("-fx-border-color: rgba(255, 255, 255, 0.06) transparent transparent transparent;"
+                + " -fx-border-width: 1px 0 0 0;");
+        column.getChildren().addAll(header, headerRule);
         column.setMaxWidth(CONTENT_WIDTH);
-        column.setPadding(new Insets(28, 40, 28, 40));
-        StackPane centred = new StackPane(column);
-        centred.setAlignment(Pos.TOP_CENTER);
-        setCenter(centred);
+        column.setPadding(new Insets(24, 40, 20, 40));
+
+        StackPane backdrop = backdrop(column);
+        StackPane.setAlignment(column, Pos.TOP_CENTER);
+        setCenter(backdrop);
+    }
+
+    /**
+     * Wraps page content over the darkened, blurred cavern backdrop shared across menu screens.
+     *
+     * @param content foreground layout node
+     * @return layered backdrop container
+     */
+    public static StackPane backdrop(Node content) {
+        StackPane backdrop = new StackPane();
+        java.net.URL bg = Page.class.getResource("/backgrounds/main_menu_tree_purple.png");
+        if (bg != null) {
+            Region art = new Region();
+            art.setStyle("-fx-background-image: url('" + bg.toExternalForm()
+                    + "'); -fx-background-position: center; -fx-background-size: cover;");
+            art.setEffect(new GaussianBlur(4.5));
+            backdrop.getChildren().add(art);
+        }
+        Region shade = new Region();
+        shade.setStyle("-fx-background-color: radial-gradient(center 50% 42%, radius 78%,"
+                + " rgba(11, 10, 15, 0.54) 0%, rgba(11, 10, 15, 0.90) 100%);");
+        backdrop.getChildren().addAll(shade, content);
+        return backdrop;
+    }
+
+    /**
+     * A 1px tapered teal-to-transparent hairline divider for headers and card sections.
+     *
+     * @return the divider node
+     */
+    public static Region rule() {
+        Region divider = new Region();
+        divider.setPrefHeight(1);
+        divider.setMaxWidth(Double.MAX_VALUE);
+        divider.setStyle("-fx-background-color: linear-gradient(to right, rgba(125, 227, 209, 0.40),"
+                + " rgba(255, 255, 255, 0.08) 55%, transparent);");
+        return divider;
     }
 
     /**
@@ -166,5 +212,34 @@ public final class Page extends BorderPane {
         l.getStyleClass().add(Theme.HINT_CLASS);
         l.setWrapText(true);
         return l;
+    }
+
+    /**
+     * Centered empty-state message for tables and lists with no items yet.
+     *
+     * @param heading short primary statement
+     * @param detail  helpful explanation shown underneath
+     * @return centered vertical box
+     */
+    public static VBox emptyState(String heading, String detail) {
+        Label first = new Label(heading);
+        first.setStyle("-fx-font-size: 17px; -fx-font-weight: bold; -fx-text-fill: #F2ECE8;");
+        first.setWrapText(true);
+        first.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
+        first.setAlignment(Pos.CENTER);
+        first.setMaxWidth(Double.MAX_VALUE);
+
+        Label second = new Label(detail);
+        second.getStyleClass().add(Theme.DIM_CLASS);
+        second.setWrapText(true);
+        second.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
+        second.setAlignment(Pos.CENTER);
+        second.setMaxWidth(Double.MAX_VALUE);
+
+        VBox box = new VBox(8, first, second);
+        box.setAlignment(Pos.CENTER);
+        box.setPadding(new Insets(24));
+        box.setMaxWidth(440);
+        return box;
     }
 }

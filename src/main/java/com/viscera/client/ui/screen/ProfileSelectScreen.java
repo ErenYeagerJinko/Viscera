@@ -9,6 +9,7 @@ import com.viscera.client.api.ServerConnection;
 import com.viscera.client.ui.state.ProfileGateway;
 import com.viscera.client.ui.state.ProfileStore.Profile;
 import javafx.application.Platform;
+import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.control.Alert;
@@ -21,11 +22,15 @@ import javafx.scene.control.TextField;
 import javafx.scene.control.TextInputDialog;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.effect.DropShadow;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
 
 import java.util.List;
 import java.util.Optional;
@@ -87,12 +92,20 @@ public final class ProfileSelectScreen implements Screen {
                     return;
                 }
                 Label name = new Label(p.name());
-                name.setStyle("-fx-font-size: 16px; -fx-font-weight: bold;");
-                HBox line = new HBox(10, name);
+                name.setStyle("-fx-font-size: 15.5px; -fx-font-weight: bold; -fx-text-fill: #F2ECE8;");
+                Region gap = new Region();
+                HBox.setHgrow(gap, Priority.ALWAYS);
+                HBox line = new HBox(10, name, gap);
                 line.setAlignment(Pos.CENTER_LEFT);
+                if (!gateway.isServer()) {
+                    Label best = new Label("Best " + String.format("%,d", p.bestScore()));
+                    best.getStyleClass().add(Theme.HINT_CLASS);
+                    line.getChildren().add(best);
+                }
                 if (p.hasSavedRun()) {
-                    Label saved = new Label("Saved run");
+                    Label saved = new Label("SAVED");
                     saved.getStyleClass().add(Theme.CHIP_CLASS);
+                    saved.setStyle("-fx-text-fill: " + Theme.SHIMMER + ";");
                     line.getChildren().add(saved);
                 }
                 setText(null);
@@ -100,10 +113,7 @@ public final class ProfileSelectScreen implements Screen {
                 setAccessibleText(p.name() + (p.hasSavedRun() ? ", has a saved run" : ""));
             }
         });
-        Label empty = new Label("No profiles yet.\nCreate one to keep your scores.");
-        empty.getStyleClass().add(Theme.DIM_CLASS);
-        empty.setStyle("-fx-text-alignment: center;");
-        list.setPlaceholder(empty);
+        list.setPlaceholder(Page.emptyState("No profiles yet.", "Create one to keep your scores."));
         list.setAccessibleText("Profiles");
         list.getSelectionModel().selectedItemProperty().addListener((obs, old, p) -> showDetails(p));
         VBox.setVgrow(list, Priority.ALWAYS);
@@ -115,14 +125,28 @@ public final class ProfileSelectScreen implements Screen {
         delete.setOnAction(e -> deleteSelected());
         HBox manage = new HBox(8, create, rename, delete);
         // never shorten a button's label: thicker high-contrast outlines must not squeeze it to "Rena..."
-        manage.getChildren().forEach(b -> ((Button) b).setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE));
-        details.getStyleClass().add(Theme.DIM_CLASS);
+        manage.getChildren().forEach(n -> {
+            Button b = (Button) n;
+            b.setMinWidth(Region.USE_PREF_SIZE);
+            b.setMaxWidth(Double.MAX_VALUE);
+            HBox.setHgrow(b, Priority.ALWAYS);
+        });
+        details.getStyleClass().add(Theme.HINT_CLASS);
         details.setWrapText(true);
-        VBox profiles = Page.card(12, Page.section("Profiles"), list, details, manage);
-        profiles.setPrefWidth(400);
-        profiles.setMinWidth(360);
+        VBox profiles = Page.card(10, Page.section("Profiles"), Page.rule(), list, details, manage);
+        profiles.setPrefWidth(390);
+        profiles.setMinWidth(350);
 
         // starting host: a card for each, with its portrait and what makes it different
+        Label hostBrief = new Label();
+        hostBrief.setWrapText(true);
+        hostBrief.setMinHeight(Region.USE_PREF_SIZE);
+        hostBrief.setPrefWidth(100);
+        hostBrief.getStyleClass().add(Theme.DIM_CLASS);
+        hostBrief.setMaxWidth(Double.MAX_VALUE);
+        hostBrief.setStyle("-fx-background-color: rgba(10, 8, 15, 0.72); -fx-border-color: rgba(255, 255, 255, 0.06);"
+                + " -fx-border-radius: 4px; -fx-background-radius: 4px; -fx-padding: 10px 14px; -fx-font-size: 13.5px;");
+
         HBox hosts = new HBox(10);
         for (String host : HOSTS) {
             ToggleButton card = hostCard(host);
@@ -134,9 +158,11 @@ public final class ProfileSelectScreen implements Screen {
                 old.setSelected(true); // one host is always chosen
             } else {
                 selectedHost = (String) now.getUserData();
+                hostBrief.setText(hostDescription(selectedHost));
             }
         });
         ((ToggleButton) hosts.getChildren().get(0)).setSelected(true);
+        hostBrief.setText(hostDescription(selectedHost));
 
         seedField.setPromptText("e.g. 12345 or 0x5EED");
         seedField.setAccessibleText("Seed");
@@ -151,15 +177,16 @@ public final class ProfileSelectScreen implements Screen {
         play.setOnAction(e -> playSelected());
         play.setPrefHeight(46);
         play.setMinWidth(180);
-        play.setStyle("-fx-font-size: 17px;");
+        play.setStyle("-fx-font-size: 16.5px;");
         resume.setOnAction(e -> resumeSelected());
+        resume.setPrefHeight(46);
         HBox actions = new HBox(10, play, resume);
         actions.setAlignment(Pos.CENTER_LEFT);
 
         message.setWrapText(true);
         message.getStyleClass().add(Theme.ERROR_CLASS);
-        VBox run = Page.card(12, Page.section("Starting host"), hosts,
-                Page.section("Seed"), seedRow,
+        VBox run = Page.card(12, Page.section("Starting host"), Page.rule(), hosts, hostBrief,
+                Page.section("Seed"), Page.rule(), seedRow,
                 Page.hint("The same seed always builds the same floors, so a run can be replayed or shared."),
                 spacer(), actions, message);
         HBox.setHgrow(run, Priority.ALWAYS);
@@ -181,44 +208,75 @@ public final class ProfileSelectScreen implements Screen {
         return r;
     }
 
-    /** What each host is like, from the GDD, for its card. */
-    private static String hostTraits(String host) {
+    /** What each host's stats line says, from the GDD. */
+    private static String hostStats(String host) {
         return switch (host) {
-            case "Guard" -> "30 life · drain 1\nBrace";
-            case "Bat" -> "18 life · drain 2\nEcho";
-            case "Scout" -> "15 life · drain 1\nFlare, ranged";
-            case "Medic" -> "20 life · drain 2\nMend";
+            case "Guard" -> "30 life · drain 1";
+            case "Bat" -> "18 life · drain 2";
+            case "Scout" -> "15 life · drain 1";
+            case "Medic" -> "20 life · drain 2";
+            default -> "";
+        };
+    }
+
+    /** Signature ability label for the host badge. */
+    private static String hostAbility(String host) {
+        return switch (host) {
+            case "Guard" -> "Brace";
+            case "Bat" -> "Echo";
+            case "Scout" -> "Flare · Ranged";
+            case "Medic" -> "Mend";
             default -> "";
         };
     }
 
     private ToggleButton hostCard(String host) {
         Label name = new Label(host);
-        name.setStyle("-fx-font-size: 16px; -fx-font-weight: bold;");
-        Label traits = new Label(hostTraits(host));
-        traits.getStyleClass().add(Theme.HINT_CLASS);
-        traits.setStyle("-fx-text-alignment: center;");
-        VBox face = new VBox(6, portrait(host), name, traits);
+        name.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #F2ECE8;");
+        Label stats = new Label(hostStats(host));
+        stats.getStyleClass().add(Theme.HINT_CLASS);
+        Label ability = new Label(hostAbility(host).toUpperCase(java.util.Locale.ROOT));
+        ability.getStyleClass().add(Theme.CHIP_CLASS);
+        ability.setStyle("-fx-font-size: 10.5px; -fx-text-fill: " + Theme.SHIMMER + ";");
+        VBox face = new VBox(7, portrait(host), name, stats, ability);
         face.setAlignment(Pos.CENTER);
         ToggleButton card = new ToggleButton(null, face);
         card.setToggleGroup(hostGroup);
         card.setUserData(host);
         card.setMaxWidth(Double.MAX_VALUE);
-        card.setAccessibleText(host + ": " + hostTraits(host).replace("\n", ", "));
+        card.setAccessibleText(host + ": " + hostStats(host) + ", " + hostAbility(host));
         return card;
+    }
+
+    /** Tactical summary shown below the host plaques when selected. */
+    private static String hostDescription(String host) {
+        return switch (host) {
+            case "Guard" -> "Guard — High vitality frontline vessel. Brace absorbs incoming damage while you map the floor.";
+            case "Bat" -> "Bat — Agile nocturnal scout. Echo pings nearby rooms and corridors through fog and lies.";
+            case "Scout" -> "Scout — Fragile ranged recon. Flare reveals hidden threats from a safe distance.";
+            case "Medic" -> "Medic — Field surgeon host. Mend restores lost vitality when the parasite drains it thin.";
+            default -> "";
+        };
     }
 
     private javafx.scene.Node portrait(String host) {
         var url = getClass().getResource("/characters/hosts/" + host.toLowerCase(java.util.Locale.ROOT)
                 + "/idle/idle_00.png");
-        if (url == null) {
-            return new javafx.scene.layout.Region();
+        StackPane pedestal = new StackPane();
+        pedestal.setMinSize(84, 84);
+        pedestal.setMaxSize(84, 84);
+        pedestal.setStyle("-fx-background-color: radial-gradient(center 50% 50%, radius 65%, rgba(125, 227, 209, 0.24),"
+                + " rgba(12, 9, 18, 0.90)); -fx-background-radius: 6px;"
+                + " -fx-border-color: rgba(255, 255, 255, 0.10); -fx-border-radius: 6px;");
+        if (url != null) {
+            ImageView view = new ImageView(new Image(url.toExternalForm()));
+            view.setFitHeight(70);
+            view.setPreserveRatio(true);
+            view.setSmooth(true);
+            view.setEffect(new DropShadow(12, Color.rgb(125, 227, 209, 0.28)));
+            pedestal.getChildren().add(view);
         }
-        ImageView view = new ImageView(new Image(url.toExternalForm()));
-        view.setFitHeight(78);
-        view.setPreserveRatio(true);
-        view.setSmooth(true);
-        return view;
+        return pedestal;
     }
 
     // -------------------------------------------------------------- actions

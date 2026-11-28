@@ -5,6 +5,7 @@ import com.viscera.client.api.ApiExceptionHandler;
 import com.viscera.client.api.ServerConnection;
 import javafx.application.Platform;
 import com.viscera.client.ui.Theme;
+import com.viscera.client.ui.component.Page;
 import com.viscera.client.ui.input.SeedParser;
 import com.viscera.client.ui.state.AdminSession;
 import com.viscera.client.ui.state.ContentValues;
@@ -14,6 +15,7 @@ import com.viscera.client.ui.state.RunRecords;
 import com.viscera.client.ui.state.RunRecords.RunRecord;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
@@ -26,6 +28,7 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -49,7 +52,8 @@ public final class AdminScreen implements Screen {
     private final AdminSession session = new AdminSession();
     private final ContentValues content = ContentValues.shared();
     private final ProfileStore profiles = ProfileStore.shared();
-    private final StackPane root = new StackPane();
+    private final StackPane contentHost = new StackPane();
+    private final StackPane root;
     private final TextField username = new TextField();
     private final PasswordField password = new PasswordField();
     private final Label loginMessage = new Label();
@@ -67,7 +71,7 @@ public final class AdminScreen implements Screen {
      */
     public AdminScreen(ScreenManager screens) {
         this.screens = screens;
-        root.setPadding(new Insets(32));
+        root = Page.backdrop(contentHost);
         showLogin();
     }
 
@@ -86,10 +90,10 @@ public final class AdminScreen implements Screen {
         password.setPromptText("Password");
         password.setAccessibleText("Admin password");
         password.setOnAction(e -> tryLogin());
-        Button login = new Button("Log in");
-        login.getStyleClass().add(Theme.PRIMARY_CLASS);
+        Button login = Page.primary("Log in");
         login.setDefaultButton(true);
         login.setMaxWidth(Double.MAX_VALUE);
+        login.setPrefHeight(42);
         login.setOnAction(e -> tryLogin());
         Button back = new Button("←  Back to menu");
         back.getStyleClass().add(Theme.GHOST_CLASS);
@@ -101,18 +105,23 @@ public final class AdminScreen implements Screen {
                 : "The game server isn't running. Offline practice login: admin / admin");
         note.getStyleClass().add(Theme.HINT_CLASS);
         note.setWrapText(true);
-        VBox fields = new VBox(6, fieldLabel("Username"), username, fieldLabel("Password"), password);
-        VBox.setMargin(fields.getChildren().get(2), new Insets(8, 0, 0, 0));
-        VBox form = new VBox(14, small, heading, what, fields, login, loginMessage, note);
+        VBox loginFields = new VBox(6, fieldLabel("Username"), username, fieldLabel("Password"), password);
+        VBox.setMargin(loginFields.getChildren().get(2), new Insets(8, 0, 0, 0));
+        VBox form = new VBox(14, small, heading, what, Page.rule(), loginFields, login, loginMessage, note);
         VBox.setMargin(small, new Insets(0, 0, -10, 0));
         form.getStyleClass().add(Theme.CARD_CLASS);
         form.setPadding(new Insets(32));
-        form.setMaxWidth(420);
+        form.setMaxWidth(440);
         form.setMaxHeight(Region.USE_PREF_SIZE);
         VBox page = new VBox(16, form, back);
+        page.setPadding(new Insets(32));
         page.setAlignment(Pos.CENTER);
-        root.getChildren().setAll(page);
+        setContent(page);
         username.requestFocus();
+    }
+
+    private void setContent(Node node) {
+        contentHost.getChildren().setAll(node);
     }
 
     private static Label fieldLabel(String text) {
@@ -132,7 +141,7 @@ public final class AdminScreen implements Screen {
                     loginMessage.setText("⚠ " + ApiExceptionHandler.friendlyMessage(error));
                 } else {
                     loginMessage.setText("");
-                    root.getChildren().setAll(new ServerAdminPanel(api, this::showLogin, screens::back).root());
+                    setContent(new ServerAdminPanel(api, this::showLogin, screens::back).root());
                 }
             }));
             return;
@@ -150,47 +159,78 @@ public final class AdminScreen implements Screen {
     // -------------------------------------------------------------- tools
 
     private void showTools() {
-        Label heading = new Label("Admin");
-        heading.getStyleClass().add(Theme.SUBTITLE_CLASS);
+        Label eyebrow = new Label("OPERATOR");
+        eyebrow.getStyleClass().add(Theme.EYEBROW_CLASS);
+        Label heading = new Label("Admin console");
+        heading.getStyleClass().add(Theme.SCREEN_TITLE_CLASS);
+        VBox titles = new VBox(2, eyebrow, heading);
+
         Button logout = new Button("Log out");
         logout.setOnAction(e -> {
             session.logout();
             showLogin();
         });
-        Button back = new Button("Back");
+        Button back = new Button("←  Back to menu");
+        back.getStyleClass().add(Theme.GHOST_CLASS);
         back.setOnAction(e -> {
             session.logout();
             screens.back();
         });
-        HBox top = new HBox(10, heading, new StackPane(), logout, back);
-        HBox.setHgrow(top.getChildren().get(1), Priority.ALWAYS);
+        Region gap = new Region();
+        HBox.setHgrow(gap, Priority.ALWAYS);
+        HBox top = new HBox(10, titles, gap, logout, back);
         top.setAlignment(Pos.CENTER_LEFT);
 
         TabPane tabs = new TabPane(new Tab("Balance values", contentTab()), new Tab("Profiles", profilesTab()),
                 new Tab("Run records", runsTab()));
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         VBox.setVgrow(tabs, Priority.ALWAYS);
-        root.getChildren().setAll(new VBox(14, top, tabs));
+
+        VBox card = Page.card(8, tabs);
+        card.setPadding(new Insets(14, 18, 18, 18));
+        VBox.setVgrow(card, Priority.ALWAYS);
+
+        VBox column = new VBox(18, top, Page.rule(), card);
+        column.setMaxWidth(Page.CONTENT_WIDTH);
+        column.setPadding(new Insets(28, 40, 28, 40));
+        setContent(column);
     }
 
     private Parent contentTab() {
-        GridPane grid = new GridPane();
-        grid.setHgap(12);
-        grid.setVgap(6);
-        int row = 0;
-        for (ContentValues.Entry entry : ContentValues.entries()) {
+        var entries = ContentValues.entries();
+        int split = (entries.size() + 1) / 2;
+        GridPane leftGrid = balanceGrid();
+        GridPane rightGrid = balanceGrid();
+        for (int i = 0; i < entries.size(); i++) {
+            ContentValues.Entry entry = entries.get(i);
+            Label label = new Label(entry.label());
+            label.setStyle("-fx-font-weight: bold; -fx-font-size: 13.5px;");
             TextField field = new TextField(String.valueOf(content.get(entry.key())));
-            field.setPrefColumnCount(6);
+            field.setPrefColumnCount(5);
             field.setAccessibleText(entry.label());
-            Label range = new Label(entry.min() + " to " + entry.max() + "  (default " + entry.defaultValue() + ")");
+            Label range = new Label(entry.min() + "–" + entry.max() + " (def " + entry.defaultValue() + ")");
             range.getStyleClass().add(Theme.HINT_CLASS);
             Label error = new Label();
             error.getStyleClass().add(Theme.ERROR_CLASS);
             fields.put(entry.key(), field);
             fieldErrors.put(entry.key(), error);
-            grid.addRow(row++, new Label(entry.label()), field, range, error);
+
+            VBox meta = new VBox(2, field, error);
+            GridPane target = i < split ? leftGrid : rightGrid;
+            int row = i < split ? i : i - split;
+            target.addRow(row, label, meta, range);
         }
-        Button save = new Button("Save values");
+        HBox columns = new HBox(28, leftGrid, rightGrid);
+        HBox.setHgrow(leftGrid, Priority.ALWAYS);
+        HBox.setHgrow(rightGrid, Priority.ALWAYS);
+        columns.setPadding(new Insets(12, 6, 8, 4));
+
+        ScrollPane scroll = new ScrollPane(columns);
+        scroll.setFitToWidth(true);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        VBox.setVgrow(scroll, Priority.ALWAYS);
+
+        Button save = Page.primary("Save values");
         save.setOnAction(e -> saveContent());
         Button reset = new Button("Reset to GDD defaults");
         reset.setOnAction(e -> {
@@ -199,12 +239,21 @@ public final class AdminScreen implements Screen {
             contentMessage.setText("Values reset to the GDD defaults.");
         });
         contentMessage.setWrapText(true);
-        VBox box = new VBox(12, grid, new HBox(10, save, reset), contentMessage);
-        box.setPadding(new Insets(12, 0, 0, 0));
-        ScrollPane scroll = new ScrollPane(box);
-        scroll.setFitToWidth(true);
-        scroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
-        return scroll;
+        contentMessage.getStyleClass().add(Theme.DIM_CLASS);
+        HBox bar = new HBox(12, save, reset, contentMessage);
+        bar.setAlignment(Pos.CENTER_LEFT);
+        bar.setPadding(new Insets(10, 4, 0, 4));
+
+        return new VBox(8, scroll, Page.rule(), bar);
+    }
+
+    private static GridPane balanceGrid() {
+        GridPane grid = new GridPane();
+        grid.setHgap(12);
+        grid.setVgap(8);
+        grid.getColumnConstraints().addAll(new ColumnConstraints(185), new ColumnConstraints(82),
+                new ColumnConstraints(140));
+        return grid;
     }
 
     private void saveContent() {
@@ -226,11 +275,25 @@ public final class AdminScreen implements Screen {
             @Override
             protected void updateItem(Profile p, boolean empty) {
                 super.updateItem(p, empty);
-                setText(empty || p == null ? null
-                        : p.name() + "   ·   runs " + p.runsPlayed() + "   ·   best " + p.bestScore());
+                if (empty || p == null) {
+                    setText(null);
+                    setGraphic(null);
+                    return;
+                }
+                Label name = new Label(p.name());
+                name.setStyle("-fx-font-weight: bold; -fx-text-fill: #F2ECE8;");
+                Label meta = new Label("Runs " + p.runsPlayed() + "  ·  Best " + p.bestScore());
+                meta.getStyleClass().add(Theme.HINT_CLASS);
+                Region gap = new Region();
+                HBox.setHgrow(gap, Priority.ALWAYS);
+                HBox row = new HBox(12, name, gap, meta);
+                row.setAlignment(Pos.CENTER_LEFT);
+                setText(null);
+                setGraphic(row);
             }
         });
         profileList.setAccessibleText("Profiles");
+        profileList.setPlaceholder(Page.emptyState("No profiles yet.", "Created profiles appear here."));
         Button reset = new Button("Reset records");
         reset.setOnAction(e -> withSelected(profileList, p -> confirm("Reset " + p.name()
                 + "'s runs and scores? The profile itself is kept.", "Reset", () -> {
@@ -238,14 +301,14 @@ public final class AdminScreen implements Screen {
                     RunRecords.deleteRunsOf(p.name());
                     reloadRecords("Records of " + p.name() + " were reset.");
                 })));
-        Button delete = new Button("Delete profile");
+        Button delete = Page.danger("Delete profile");
         delete.setOnAction(e -> withSelected(profileList, p -> confirm("Delete " + p.name()
                 + " and all its runs? This can't be undone.", "Delete", () -> {
                     profiles.delete(p.id());
                     RunRecords.deleteRunsOf(p.name());
                     reloadRecords(p.name() + " was deleted.");
                 })));
-        VBox box = new VBox(10, profileList, new HBox(10, reset, delete));
+        VBox box = new VBox(12, profileList, new HBox(10, reset, delete));
         box.setPadding(new Insets(12, 0, 0, 0));
         VBox.setVgrow(profileList, Priority.ALWAYS);
         reloadRecords(null);
@@ -257,21 +320,37 @@ public final class AdminScreen implements Screen {
             @Override
             protected void updateItem(RunRecord r, boolean empty) {
                 super.updateItem(r, empty);
-                setText(empty || r == null ? null
-                        : r.profileName() + "   ·   " + r.score() + " points   ·   floors "
-                        + r.floorsCleared() + (r.victory() ? " (won)" : "") + "   ·   seed "
-                        + SeedParser.format(r.seed()));
+                if (empty || r == null) {
+                    setText(null);
+                    setGraphic(null);
+                    return;
+                }
+                Label who = new Label(r.profileName());
+                who.setStyle("-fx-font-weight: bold; -fx-text-fill: #F2ECE8;");
+                Label score = new Label(r.score() + " pts");
+                score.setStyle("-fx-font-weight: bold; -fx-text-fill: " + Theme.SHIMMER + ";");
+                Label detail = new Label("Floors " + r.floorsCleared() + (r.victory() ? " (won)" : "")
+                        + "  ·  Seed " + SeedParser.format(r.seed()));
+                detail.getStyleClass().add(Theme.HINT_CLASS);
+                Region gap = new Region();
+                HBox.setHgrow(gap, Priority.ALWAYS);
+                HBox row = new HBox(14, who, score, gap, detail);
+                row.setAlignment(Pos.CENTER_LEFT);
+                setText(null);
+                setGraphic(row);
             }
         });
         runList.setAccessibleText("Run records");
-        Button delete = new Button("Delete run");
+        runList.setPlaceholder(Page.emptyState("No finished runs yet.", "Completed runs appear here."));
+        Button delete = Page.danger("Delete run");
         delete.setOnAction(e -> withSelected(runList, r -> confirm("Delete this run by " + r.profileName()
                 + " (" + r.score() + " points)?", "Delete", () -> {
                     RunRecords.deleteRun(r);
                     reloadRecords("The run was deleted.");
                 })));
         recordMessage.setWrapText(true);
-        VBox box = new VBox(10, runList, delete, recordMessage);
+        recordMessage.getStyleClass().add(Theme.DIM_CLASS);
+        VBox box = new VBox(12, runList, delete, recordMessage);
         box.setPadding(new Insets(12, 0, 0, 0));
         VBox.setVgrow(runList, Priority.ALWAYS);
         return box;

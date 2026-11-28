@@ -6,6 +6,7 @@ import com.viscera.client.ui.input.GameAction;
 import com.viscera.client.ui.input.KeyBindingConfig;
 import com.viscera.client.ui.state.ClientSettings;
 import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
@@ -29,6 +30,7 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -49,7 +51,9 @@ public final class SettingsScreen implements Screen {
     private final CheckBox highContrast = new CheckBox("High contrast");
     private final CheckBox isometric = new CheckBox("Isometric map");
     private final CheckBox tutorialTips = new CheckBox("In-game guide");
-    private final Map<GameAction, Label> keyLabels = new EnumMap<>(GameAction.class);
+    private final Map<GameAction, Label> primaryCaps = new EnumMap<>(GameAction.class);
+    private final Map<GameAction, Label> secondaryCaps = new EnumMap<>(GameAction.class);
+    private final Label controlsPrompt = Page.hint("Click Change or Second key, then press any key.");
     private final Label status = new Label();
     private GameAction listeningFor;
     private int listeningSlot;
@@ -75,10 +79,17 @@ public final class SettingsScreen implements Screen {
             settings.setSfxVolume(v.doubleValue() / 100);
             effectsValue.setText(percent(v.doubleValue()));
         });
+        masterValue.setStyle("-fx-font-weight: bold; -fx-text-fill: " + Theme.SHIMMER + ";");
+        masterValue.setAlignment(Pos.CENTER_RIGHT);
+        masterValue.setMinWidth(44);
+        effectsValue.setStyle("-fx-font-weight: bold; -fx-text-fill: " + Theme.SHIMMER + ";");
+        effectsValue.setAlignment(Pos.CENTER_RIGHT);
+        effectsValue.setMinWidth(44);
+
         GridPane audio = new GridPane();
-        audio.setHgap(16);
-        audio.setVgap(12);
-        audio.getColumnConstraints().addAll(new ColumnConstraints(110), grow(), new ColumnConstraints(44));
+        audio.setHgap(14);
+        audio.setVgap(14);
+        audio.getColumnConstraints().addAll(new ColumnConstraints(104), grow(), new ColumnConstraints(48));
         audio.setMaxWidth(Double.MAX_VALUE);
         master.setMaxWidth(Double.MAX_VALUE);
         effects.setMaxWidth(Double.MAX_VALUE);
@@ -100,24 +111,48 @@ public final class SettingsScreen implements Screen {
             }
         });
 
-        GridPane controls = new GridPane();
-        controls.setHgap(12);
-        controls.setVgap(6);
-        // keys sit next to the buttons that change them
-        controls.getColumnConstraints().addAll(new ColumnConstraints(170), new ColumnConstraints(170));
-        int row = 0;
-        for (GameAction action : GameAction.values()) {
-            Label keys = new Label();
-            keys.getStyleClass().add(Theme.CHIP_CLASS);
-            keyLabels.put(action, keys);
+        VBox controlsList = new VBox(3);
+        GameAction[] actions = GameAction.values();
+        for (int i = 0; i < actions.length; i++) {
+            GameAction action = actions[i];
+            Label actionName = new Label(action.label());
+            actionName.setStyle("-fx-font-weight: bold; -fx-font-size: 14px;");
+            actionName.setMinWidth(140);
+
+            Label primary = new Label();
+            primary.getStyleClass().add(Theme.KEYCAP_CLASS);
+            primary.setMinWidth(74);
+            primary.setAlignment(Pos.CENTER);
+            primaryCaps.put(action, primary);
+
+            Label secondary = new Label();
+            secondary.getStyleClass().add(Theme.CHIP_CLASS);
+            secondary.setMinWidth(74);
+            secondary.setAlignment(Pos.CENTER);
+            secondaryCaps.put(action, secondary);
+
+            HBox keyGroup = new HBox(8, primary, secondary);
+            keyGroup.setAlignment(Pos.CENTER_LEFT);
+            Region rowGap = new Region();
+            HBox.setHgrow(rowGap, Priority.ALWAYS);
+
             Button change = new Button("Change");
+            change.setStyle("-fx-padding: 4px 12px; -fx-font-size: 12.5px;");
             change.setAccessibleText("Change key for " + action.label());
             change.setOnAction(e -> listen(action, 0));
+
             Button second = new Button("Second key");
             second.getStyleClass().add(Theme.GHOST_CLASS);
+            second.setStyle("-fx-padding: 4px 9px; -fx-font-size: 12.5px;");
             second.setAccessibleText("Change second key for " + action.label());
             second.setOnAction(e -> listen(action, 1));
-            controls.addRow(row++, new Label(action.label()), keys, change, second);
+
+            HBox row = new HBox(10, actionName, keyGroup, rowGap, change, second);
+            row.setAlignment(Pos.CENTER_LEFT);
+            row.setPadding(new Insets(5, 10, 5, 10));
+            String rowBg = i % 2 == 0 ? "rgba(255, 255, 255, 0.025)" : "transparent";
+            row.setStyle("-fx-background-color: " + rowBg + "; -fx-background-radius: 3px;");
+            controlsList.getChildren().add(row);
         }
 
         Button reset = new Button("Reset to defaults");
@@ -131,26 +166,37 @@ public final class SettingsScreen implements Screen {
         Button importButton = new Button("Import...");
         importButton.setOnAction(e -> importFile());
 
-        VBox display = Page.card(14, Page.section("Display"),
+        VBox sound = Page.card(10, Page.section("Audio"), Page.rule(), audio,
+                Page.hint("Release a slider to preview volume level."));
+        VBox displayAccess = Page.card(10, Page.section("Display & Accessibility"), Page.rule(),
                 toggle(isometric, "Top-down is the default. Applies from the next run."),
-                toggle(tutorialTips, "Show contextual tips while you play."));
-        VBox access = Page.card(14, Page.section("Accessibility"),
+                toggle(tutorialTips, "Show contextual tips while you play."),
+                Page.rule(),
                 toggle(reducedMotion, "No shimmer pulse, sliding, shaking, flashes or bursts."),
                 toggle(highContrast, "White and yellow outlines on black."));
-        VBox sound = Page.card(14, Page.section("Audio"), audio);
-        HBox top = new HBox(16, display, access, sound);
-        for (javafx.scene.Node card : top.getChildren()) {
-            HBox.setHgrow(card, Priority.ALWAYS);
-            ((Region) card).setMaxWidth(Double.MAX_VALUE);
-            ((Region) card).setPrefWidth(320);
-        }
-        VBox keysCard = Page.card(14, Page.section("Controls"), controls,
+
+        VBox leftColumn = new VBox(14, sound, displayAccess);
+        leftColumn.setPrefWidth(390);
+        leftColumn.setMinWidth(350);
+        leftColumn.setMaxWidth(410);
+
+        Region controlsGap = new Region();
+        HBox.setHgrow(controlsGap, Priority.ALWAYS);
+        HBox controlsHeader = new HBox(12, Page.section("Controls"), controlsGap, controlsPrompt);
+        controlsHeader.setAlignment(Pos.CENTER_LEFT);
+
+        VBox keysCard = Page.card(10, controlsHeader, Page.rule(), controlsList,
                 Page.hint("Esc (pause and back) and Tab (move between buttons) can't be changed."));
+        HBox.setHgrow(keysCard, Priority.ALWAYS);
+        keysCard.setMaxWidth(Double.MAX_VALUE);
+
+        HBox split = new HBox(16, leftColumn, keysCard);
+        split.setAlignment(Pos.TOP_LEFT);
 
         status.setWrapText(true);
         status.getStyleClass().add(Theme.DIM_CLASS);
-        content.getChildren().addAll(top, keysCard);
-        content.setPadding(new Insets(0, 14, 8, 0));
+        content.getChildren().add(split);
+        content.setPadding(new Insets(0, 4, 4, 0));
         ScrollPane scroll = new ScrollPane(content);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
@@ -184,7 +230,18 @@ public final class SettingsScreen implements Screen {
     private void listen(GameAction action, int slot) {
         listeningFor = action;
         listeningSlot = slot;
-        say("Press a key for " + action.label() + (slot == 1 ? " (second key)" : "") + ". Esc cancels.");
+        refreshKeycaps();
+        Label target = (slot == 0 ? primaryCaps : secondaryCaps).get(action);
+        if (target != null) {
+            target.setText("...");
+            target.setOpacity(1.0);
+            target.setStyle("-fx-border-color: " + Theme.PARASITE + "; -fx-border-width: 1.5px;"
+                    + " -fx-border-radius: 3px; -fx-text-fill: " + Theme.PARASITE + ";");
+        }
+        String prompt = "Press a key for " + action.label() + (slot == 1 ? " (second key)" : "") + ". Esc cancels.";
+        controlsPrompt.setText(prompt);
+        controlsPrompt.setStyle("-fx-text-fill: " + Theme.PARASITE + "; -fx-font-weight: bold;");
+        say(prompt);
     }
 
     private void onKey(KeyEvent event) {
@@ -194,12 +251,15 @@ public final class SettingsScreen implements Screen {
         event.consume();
         GameAction action = listeningFor;
         listeningFor = null;
+        resetPrompt();
         KeyCode key = event.getCode();
         if (key == KeyCode.ESCAPE) {
+            refreshKeycaps();
             say("Key change cancelled.");
             return;
         }
         if (KeyBindingConfig.RESERVED.contains(key)) {
+            refreshKeycaps();
             say("⚠ " + key.getName() + " can't be used. Pick another key.");
             return;
         }
@@ -207,6 +267,11 @@ public final class SettingsScreen implements Screen {
         refresh();
         say(action.label() + " is now " + settings.keys().describe(action) + "."
                 + moved.map(other -> " " + other.label() + " got the old key.").orElse(""));
+    }
+
+    private void resetPrompt() {
+        controlsPrompt.setText("Click Change or Second key, then press any key.");
+        controlsPrompt.setStyle("");
     }
 
     // -------------------------------------------------------------- files
@@ -267,7 +332,26 @@ public final class SettingsScreen implements Screen {
         highContrast.setSelected(settings.highContrast());
         isometric.setSelected(settings.isometricView());
         tutorialTips.setSelected(settings.showTutorialTips());
-        keyLabels.forEach((action, label) -> label.setText(settings.keys().describe(action)));
+        refreshKeycaps();
+    }
+
+    private void refreshKeycaps() {
+        for (GameAction action : GameAction.values()) {
+            List<KeyCode> keys = settings.keys().keysFor(action);
+            Label p = primaryCaps.get(action);
+            if (p != null) {
+                p.setStyle("");
+                p.setText(keys.isEmpty() ? "—" : keys.get(0).getName());
+                p.setOpacity(keys.isEmpty() ? 0.45 : 1.0);
+            }
+            Label s = secondaryCaps.get(action);
+            if (s != null) {
+                s.setStyle("");
+                boolean hasSecond = keys.size() > 1;
+                s.setText(hasSecond ? keys.get(1).getName() : "—");
+                s.setOpacity(hasSecond ? 1.0 : 0.40);
+            }
+        }
     }
 
     private void say(String text) {
@@ -292,11 +376,12 @@ public final class SettingsScreen implements Screen {
     @Override
     public void onShow() {
         refresh();
-        root.backButton().requestFocus();
+        isometric.requestFocus();
     }
 
     @Override
     public void onHide() {
         listeningFor = null;
+        resetPrompt();
     }
 }

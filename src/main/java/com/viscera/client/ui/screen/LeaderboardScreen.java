@@ -95,7 +95,7 @@ public final class LeaderboardScreen implements Screen {
         status.getStyleClass().add(Theme.HINT_CLASS);
 
         VBox card = Page.card(8, tabs);
-        card.setPadding(new Insets(12, 16, 16, 16));
+        card.setPadding(new Insets(12, 18, 18, 18));
         root.body(card).footer(status);
 
         ServerConnection.client().ifPresentOrElse(this::loadFromServer, this::loadSamples);
@@ -224,11 +224,54 @@ public final class LeaderboardScreen implements Screen {
             table.getColumns().add(column("Profile", RunRecord::profileName));
         }
         TableColumn<RunRecord, Long> score = column("Score", RunRecord::score);
-        score.setStyle("-fx-font-weight: bold;");
+        score.setMaxWidth(170);
+        score.setMinWidth(110);
+        score.setCellFactory(c -> new javafx.scene.control.TableCell<>() {
+            @Override
+            protected void updateItem(Long val, boolean empty) {
+                super.updateItem(val, empty);
+                if (empty || val == null) {
+                    setText(null);
+                    setStyle("");
+                } else {
+                    setText(String.format("%,d", val));
+                    setStyle("-fx-font-weight: bold; -fx-text-fill: #F2ECE8;");
+                }
+            }
+        });
         table.getColumns().add(score);
-        table.getColumns().add(column("Floors", r -> r.victory() ? r.floorsCleared() + " (won)"
-                : String.valueOf(r.floorsCleared())));
-        table.getColumns().add(column("Seed", r -> SeedParser.format(r.seed())));
+        TableColumn<RunRecord, RunRecord> floors = column("Floors", r -> r);
+        floors.setMaxWidth(190);
+        floors.setMinWidth(130);
+        floors.setCellFactory(c -> new javafx.scene.control.TableCell<>() {
+            @Override
+            protected void updateItem(RunRecord r, boolean empty) {
+                super.updateItem(r, empty);
+                if (empty || r == null) {
+                    setText(null);
+                    setStyle("");
+                } else if (r.victory()) {
+                    setText(r.floorsCleared() + " · Victory");
+                    setStyle("-fx-font-weight: bold; -fx-text-fill: " + Theme.SHIMMER + ";");
+                } else {
+                    setText(r.floorsCleared() + (r.floorsCleared() == 1 ? " floor" : " floors"));
+                    setStyle("-fx-text-fill: " + Theme.TEXT_DIM + ";");
+                }
+            }
+        });
+        table.getColumns().add(floors);
+        TableColumn<RunRecord, String> seedCol = column("Seed", r -> SeedParser.format(r.seed()));
+        seedCol.setMaxWidth(170);
+        seedCol.setMinWidth(120);
+        seedCol.setCellFactory(c -> new javafx.scene.control.TableCell<>() {
+            @Override
+            protected void updateItem(String val, boolean empty) {
+                super.updateItem(val, empty);
+                setText(empty || val == null ? null : val);
+                setStyle(empty || val == null ? "" : "-fx-text-fill: " + Theme.TEXT_MUTED + ";");
+            }
+        });
+        table.getColumns().add(seedCol);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
         table.setAccessibleText(withRank ? "Top runs" : "Run history");
         return table;
@@ -246,15 +289,7 @@ public final class LeaderboardScreen implements Screen {
 
     /** What an empty table says: what is missing, and how to fill it. */
     private static VBox empty(String what, String how) {
-        Label first = new Label(what);
-        first.setStyle("-fx-font-size: 17px; -fx-font-weight: bold;");
-        Label second = new Label(how);
-        second.getStyleClass().add(Theme.DIM_CLASS);
-        second.setWrapText(true);
-        VBox box = new VBox(6, first, second);
-        box.setAlignment(Pos.CENTER);
-        box.setMaxWidth(420);
-        return box;
+        return Page.emptyState(what, how);
     }
 
     private static <S, T> TableColumn<S, T> column(String name, Function<S, T> value) {
