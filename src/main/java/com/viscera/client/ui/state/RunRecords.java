@@ -84,7 +84,42 @@ public final class RunRecords {
      * @param endFloor  the floor the run ended on, or 0 when not known
      */
     public record RunSummary(long seed, String label, List<FloorResult> floors, List<String> hostsUsed,
-                             boolean victory, String cause, String tip, int endFloor) {
+                             boolean victory, String cause, String tip, int endFloor, int runLies, long runScore) {
+
+        /**
+         * A summary with explicit endFloor and default lies/score calculated from floors.
+         *
+         * @param seed      run seed
+         * @param label     who played
+         * @param floors    cleared floors
+         * @param hostsUsed hosts possessed
+         * @param victory   whether the run was won
+         * @param cause     what ended the run, or null
+         * @param tip       one thing to try next time, or null
+         * @param endFloor  the floor the run ended on, or 0 when not known
+         */
+        public RunSummary(long seed, String label, List<FloorResult> floors, List<String> hostsUsed,
+                          boolean victory, String cause, String tip, int endFloor) {
+            this(seed, label, floors, hostsUsed, victory, cause, tip, endFloor, -1, -1);
+        }
+
+        /**
+         * A summary with explicit total lies and default score calculated from floors.
+         *
+         * @param seed      run seed
+         * @param label     who played
+         * @param floors    cleared floors
+         * @param hostsUsed hosts possessed
+         * @param victory   whether the run was won
+         * @param cause     what ended the run, or null
+         * @param tip       one thing to try next time, or null
+         * @param endFloor  the floor the run ended on, or 0 when not known
+         * @param runLies   total lies caught across the run, or -1 to sum cleared floors
+         */
+        public RunSummary(long seed, String label, List<FloorResult> floors, List<String> hostsUsed,
+                          boolean victory, String cause, String tip, int endFloor, int runLies) {
+            this(seed, label, floors, hostsUsed, victory, cause, tip, endFloor, runLies, -1);
+        }
 
         /**
          * A summary that doesn't say which floor the run ended on.
@@ -99,7 +134,7 @@ public final class RunRecords {
          */
         public RunSummary(long seed, String label, List<FloorResult> floors, List<String> hostsUsed,
                           boolean victory, String cause, String tip) {
-            this(seed, label, floors, hostsUsed, victory, cause, tip, 0);
+            this(seed, label, floors, hostsUsed, victory, cause, tip, 0, -1, -1);
         }
 
         /**
@@ -113,7 +148,7 @@ public final class RunRecords {
          */
         public RunSummary(long seed, String label, List<FloorResult> floors, List<String> hostsUsed,
                           boolean victory) {
-            this(seed, label, floors, hostsUsed, victory, null, null);
+            this(seed, label, floors, hostsUsed, victory, null, null, 0, -1, -1);
         }
 
         /**
@@ -127,6 +162,8 @@ public final class RunRecords {
          * @param cause     what ended the run, or null
          * @param tip       one thing to try next time, or null
          * @param endFloor  the floor the run ended on, or 0 when not known
+         * @param runLies   total lies caught across the run, or -1 to sum cleared floors
+         * @param runScore  total score across the run, or -1 to sum cleared floors
          */
         public RunSummary {
             floors = List.copyOf(floors);
@@ -134,12 +171,13 @@ public final class RunRecords {
         }
 
         /**
-         * Sum of the floor scores.
+         * Sum of the floor scores, or explicit run score if higher.
          *
          * @return the total score
          */
         public long total() {
-            return floors.stream().mapToLong(FloorResult::score).sum();
+            long floorSum = floors.stream().mapToLong(FloorResult::score).sum();
+            return runScore >= 0 ? Math.max(runScore, floorSum) : floorSum;
         }
 
         /**
@@ -148,7 +186,8 @@ public final class RunRecords {
          * @return the number of lies
          */
         public int totalLies() {
-            return floors.stream().mapToInt(FloorResult::liesCaught).sum();
+            int floorSum = floors.stream().mapToInt(FloorResult::liesCaught).sum();
+            return runLies >= 0 ? Math.max(runLies, floorSum) : floorSum;
         }
     }
 

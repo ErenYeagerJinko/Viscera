@@ -207,4 +207,33 @@ class RunServiceTest {
                 runService.processCommand(runId, new CommandRequest("WAIT")));
         assertTrue(ex.getMessage().contains("Run has already ended"));
     }
+
+    @Test
+    @DisplayName("Hostless parasite DTO reports remaining turns (5 down to 1) each turn")
+    void testHostlessTurnsCountdownInResponse() throws Exception {
+        CreateRunRequest createReq = new CreateRunRequest(12345L, playerId, "GUARD", false);
+        RunResponse initial = runService.startNewRun(createReq);
+        String runId = initial.getRunId();
+
+        int initialHp = initial.getVisibleEntities().stream()
+                .filter(e -> e.getId().startsWith("parasite_"))
+                .findFirst()
+                .orElseThrow()
+                .getHp();
+        assertEquals(5, initialHp);
+
+        for (int expected = 4; expected >= 1; expected--) {
+            RunResponse resp = runService.processCommand(runId, new CommandRequest("WAIT"));
+            assertFalse(resp.isGameOver());
+            int hp = resp.getVisibleEntities().stream()
+                    .filter(e -> e.getId().startsWith("parasite_"))
+                    .findFirst()
+                    .orElseThrow()
+                    .getHp();
+            assertEquals(expected, hp, "Hostless turns remaining should update each turn");
+        }
+
+        RunResponse expired = runService.processCommand(runId, new CommandRequest("WAIT"));
+        assertTrue(expired.isGameOver());
+    }
 }

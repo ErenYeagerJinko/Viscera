@@ -38,4 +38,12 @@ class RunSummaryHeadingTest {
     void nothingClearedIsOver() {
         assertEquals("Run over", RunSummaryScreen.heading(new RunSummary(1L, "Guest", List.of(), List.of(), false)));
     }
+
+    @Test
+    void totalLiesAndScorePreservedEvenIfNoFloorCleared() {
+        RunSummary summary = new RunSummary(1L, "Guest", List.of(), List.of("Guard", "Medic"), false,
+                "Parasite expired without a host.", "Find a new host quickly.", 1, 3, 95L);
+        assertEquals(3, summary.totalLies());
+        assertEquals(95L, summary.total());
+    }
 }

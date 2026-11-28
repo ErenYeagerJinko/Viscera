@@ -264,4 +264,21 @@ class ServerRunTest {
         assertTrue(ServerRun.enemyLostHp(before, view("host_me", me, host, entity("enemy_1", "Crawler", 2, 1, 4, 10))));
         assertTrue(ServerRun.enemyLostHp(before, view("host_me", me, host)), "killed, so it is gone");
     }
+
+    @Test
+    void floorLiesPreservedWhenFloorCompleted() {
+        EntityDto[] cast = {entity("parasite_r1", "Parasite", 1, 1, 5, 5), entity("host_r1", "Guard", 1, 1, 30, 30)};
+        ServerRun run = ServerRun.ofResponse(response(0, 100, List.of(), cast));
+        RunResponse turn1 = response(1, 100, List.of(), cast);
+        turn1.setLiesCaught(2);
+        run.accept(turn1);
+        assertEquals(2, run.floorLies());
+
+        // Exit step: server signals floorComplete = true
+        RunResponse exitTurn = response(2, 100, List.of(), cast);
+        exitTurn.setFloorComplete(true);
+        exitTurn.setLiesCaught(2);
+        run.accept(exitTurn);
+        assertEquals(2, run.floorLies(), "floorLies must be preserved on floor complete");
+    }
 }

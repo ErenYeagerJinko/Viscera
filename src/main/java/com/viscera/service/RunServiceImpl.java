@@ -394,7 +394,8 @@ public class RunServiceImpl implements RunService {
         );
 
         RunState runState = session.getTurnEngine().getRunState();
-        int finalScore = runState.getTotalScore();
+        int partialScore = completed ? 0 : (runState.getFloorTurnCount() * 5 + runState.getFloorLiesCaught() * 15);
+        int finalScore = runState.getTotalScore() + partialScore;
         int floorsCleared = Math.max(0, session.getFloorNumber() - (completed ? 0 : 1));
         int liesCaught = runState.getTotalLiesCaught();
 
@@ -533,14 +534,25 @@ public class RunServiceImpl implements RunService {
         PlayerEntity playerEntity = new PlayerEntity(session.getPlayerId(), session.getUsername(), session.getStartTime().toString());
         GameRunEntity runEntity = new GameRunEntity(session.getRunId(), playerEntity, session.getSeed(), session.getStartTime().toString());
 
+        Parasite activeParasite = session.getTurnEngine().getActiveParasite();
+        int hostLifeLeft = (activeParasite != null && !activeParasite.isHostless() && activeParasite.getCurrentHost() != null)
+                ? activeParasite.getCurrentHost().getCurrentHp() : 0;
+        int floorLies = state.getFloorLiesCaught();
+        int floorTurns = state.getFloorTurnCount();
+        int parTurns = currentFloor.getParTurns();
+        int floorScore = Math.max(0, 500 + 2 * Math.max(0, hostLifeLeft)
+                + 3 * Math.max(0, parTurns - floorTurns) - 15 * Math.max(0, floorLies));
+        state.addScore(floorScore);
+        session.setLastCompletedFloorLies(floorLies);
+
         FloorStatEntity stat = new FloorStatEntity(
                 UUID.randomUUID().toString(),
                 runEntity,
                 session.getFloorNumber(),
-                state.getFloorTurnCount(),
-                currentFloor.getParTurns(),
-                state.getFloorLiesCaught(),
-                state.getTotalScore()
+                floorTurns,
+                parTurns,
+                floorLies,
+                floorScore
         );
         session.getFloorStats().add(stat);
 
@@ -652,8 +664,10 @@ public class RunServiceImpl implements RunService {
             if (!self && !announced && !EntityVision.canSee(floor, eye, e.getPosition())) {
                 continue;
             }
+            int hp = (e instanceof Parasite p) ? p.getHostlessTurnsRemaining() : e.getCurrentHp();
+            int maxHp = (e instanceof Parasite) ? Parasite.DEFAULT_HOSTLESS_TURNS : e.getMaxHp();
             EntityDto dto = new EntityDto(e.getId(), e.getName(), e.getPosition().getX(), e.getPosition().getY(),
-                    e.getCurrentHp(), e.getMaxHp(), announced, attack != null ? "ATTACK" : next != null ? "MOVE" : null);
+                    hp, maxHp, announced, attack != null ? "ATTACK" : next != null ? "MOVE" : null);
             if (attack != null) {
                 dto.setAttackX(attack.getX());
                 dto.setAttackY(attack.getY());
@@ -687,7 +701,10 @@ public class RunServiceImpl implements RunService {
         );
         response.setParTurns(floor.getParTurns());
         response.setRecallsRemaining(runState.getRecallsRemaining());
-        response.setLiesCaught(runState.getFloorLiesCaught());
+        int liesCaught = (turnResult != null && turnResult.isFloorCompleted())
+                ? session.getLastCompletedFloorLies()
+                : runState.getFloorLiesCaught();
+        response.setLiesCaught(liesCaught);
         response.setSeed(session.getSeed());
         Parasite parasite = engine.getActiveParasite();
         if (parasite != null && !parasite.isHostless() && parasite.getCurrentHost() != null) {
@@ -758,6 +775,7 @@ public class RunServiceImpl implements RunService {
         private final Set<Integer> previewedSections = new HashSet<>();
         private int previewedFloor = -1;
         private float pendingPreview;
+        private int lastCompletedFloorLies = 0;
 
         public boolean isGuest() { return guest; }
         public void setGuest(boolean guest) { this.guest = guest; }
@@ -765,6 +783,8 @@ public class RunServiceImpl implements RunService {
         public int getPreviewedFloor() { return previewedFloor; }
         public void setPreviewedFloor(int floor) { this.previewedFloor = floor; }
         public void setPendingPreview(float seconds) { this.pendingPreview = seconds; }
+        public int getLastCompletedFloorLies() { return lastCompletedFloorLies; }
+        public void setLastCompletedFloorLies(int lies) { this.lastCompletedFloorLies = lies; }
 
         /** Returns the preview time waiting to be sent and clears it, so it is sent once. */
         public float takePendingPreview() {
