@@ -751,6 +751,9 @@ public class RunServiceImpl implements RunService {
             case "SCOUT" -> new ScoutHost(id, pos);
             case "BAT" -> new BatHost(id, pos);
             case "MEDIC" -> new MedicHost(id, pos);
+            case "DIVER" -> new DiverHost(id, pos);
+            case "GHOST" -> new GhostHost(id, pos);
+            case "MINER" -> new MinerHost(id, pos);
             default -> new GuardHost(id, pos);
         };
     }

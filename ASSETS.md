@@ -1,12 +1,8 @@
 # Hollow Hosts artwork
 
-Abdul Ahad Shams designed the artwork for Team Yeagerists++. The team distributes it in a separate ZIP for use in this project. The pack contains 2,409 PNGs and a manifest. It includes no separate public licence. [Team asset pack](https://drive.google.com/file/d/1U09mkOLSNE4HzfgZOAB-xaffeJI0qS_C/view?usp=sharing)
+Abdul Ahad Shams designed the artwork for Team Yeagerists++. The team distributes it in a separate ZIP for use in this project. The pack contains 2,409 PNGs and a manifest. It includes no separate public licence. [Team asset pack](https://drive.google.com/file/d/1t99QvQA2KHmSFF6YM-iQZRezZAVpQ1IG/view?usp=sharing)
 
 Extract the ZIP's `resources/` folder under `src/main/`. The manifest should land at `src/main/resources/manifest.json`. All paths below are relative to that resource directory. The artwork stays outside Git.
-
-On Windows, double-click `review-art.cmd` in the project root. It uses JDK 21 and the project's JavaFX dependencies in the local Maven repository. From an IDE, run `com.viscera.client.ui.render.AssetPreview` with the test classpath.
-
-Select a sprite from the dungeon or browse **Hosts**, **Enemies**, and **Terrain**. The inspector shows the selection enlarged and at 32 px. Switch between **Idle**, **Wind-up**, and **Impact** to compare a mocked enemy attack one pose at a time. **Play idle** loops a character's idle frames. **32 px tiles** sets the map to gameplay size, and **High contrast** displays the shape-coded view.
 
 ## Characters
 

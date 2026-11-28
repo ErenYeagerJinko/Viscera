@@ -4,12 +4,14 @@ import com.viscera.engine.model.Direction;
 import com.viscera.engine.model.Enemy;
 import com.viscera.engine.model.Floor;
 import com.viscera.engine.model.GameBoard;
+import com.viscera.engine.model.Hazard;
 import com.viscera.engine.model.Host;
 import com.viscera.engine.model.Position;
 import com.viscera.engine.model.Section;
 import com.viscera.engine.model.Tile;
 import com.viscera.engine.model.TileType;
 import com.viscera.engine.pattern.factory.EnemyFactory;
+import com.viscera.engine.pattern.factory.HazardFactory;
 import com.viscera.engine.pattern.factory.HostFactory;
 
 import java.io.Serial;
@@ -43,8 +45,10 @@ public class FloorGenerator implements Serializable {
     private final SectionGenerator sectionGenerator;
     private final HostFactory hostFactory;
     private final EnemyFactory enemyFactory;
+    private final HazardFactory hazardFactory;
     private final List<Host> generatedHosts;
     private final List<Enemy> generatedEnemies;
+    private final List<Hazard> generatedHazards;
     private BudgetManager budgetManager;
 
     public FloorGenerator(long seed) {
@@ -52,8 +56,10 @@ public class FloorGenerator implements Serializable {
         this.sectionGenerator = new SectionGenerator(this.random);
         this.hostFactory = new HostFactory();
         this.enemyFactory = new EnemyFactory();
+        this.hazardFactory = new HazardFactory();
         this.generatedHosts = new ArrayList<>();
         this.generatedEnemies = new ArrayList<>();
+        this.generatedHazards = new ArrayList<>();
     }
 
     public SeededRandom getRandom() {
@@ -78,6 +84,7 @@ public class FloorGenerator implements Serializable {
         this.budgetManager = new BudgetManager(floorNumber);
         this.generatedHosts.clear();
         this.generatedEnemies.clear();
+        this.generatedHazards.clear();
 
         // 1. Calculate floor dimensions scaling with floor depth
         int width = Math.min(MAX_WIDTH, MIN_WIDTH + (floorNumber - 1) * 3);
@@ -298,6 +305,8 @@ public class FloorGenerator implements Serializable {
                     if (placed < 8 && budgetManager.canAffordHazard(costPerHazard) && random.nextFloat() < 0.09f) {
                         TileType chosenHazard = hazardTypes[random.nextInt(hazardTypes.length)];
                         floor.setTile(pos, new Tile(pos, chosenHazard));
+                        generatedHazards.add(hazardFactory.createHazard(chosenHazard.name(),
+                                "hazard_f" + floor.getFloorNumber() + "_" + pos.getX() + "_" + pos.getY(), pos));
                         budgetManager.spendHazardBudget(costPerHazard);
                         placed++;
                     }
@@ -311,6 +320,8 @@ public class FloorGenerator implements Serializable {
             if (tile != null && tile.getActualType() == TileType.FLOOR) {
                 TileType chosenHazard = hazardTypes[random.nextInt(hazardTypes.length)];
                 floor.setTile(pos, new Tile(pos, chosenHazard));
+                generatedHazards.add(hazardFactory.createHazard(chosenHazard.name(),
+                        "hazard_f" + floor.getFloorNumber() + "_" + pos.getX() + "_" + pos.getY(), pos));
                 budgetManager.spendHazardBudget(costPerHazard);
                 placed++;
             }
@@ -584,6 +595,10 @@ public class FloorGenerator implements Serializable {
         return Collections.unmodifiableList(generatedEnemies);
     }
 
+    public List<Hazard> getGeneratedHazards() {
+        return Collections.unmodifiableList(generatedHazards);
+    }
+
     public void populateEntities(GameBoard board) {
         if (board == null) return;
         for (Host host : generatedHosts) {
@@ -591,6 +606,9 @@ public class FloorGenerator implements Serializable {
         }
         for (Enemy enemy : generatedEnemies) {
             board.addEntity(enemy);
+        }
+        for (Hazard hazard : generatedHazards) {
+            board.addEntity(hazard);
         }
     }
 }

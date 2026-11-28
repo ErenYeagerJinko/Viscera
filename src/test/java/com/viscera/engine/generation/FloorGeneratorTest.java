@@ -96,7 +96,7 @@ class FloorGeneratorTest {
 
             GameBoard board = new GameBoard(floor);
             gen.populateEntities(board);
-            assertEquals(hosts.size() + enemies.size(), board.getEntities().size());
+            assertEquals(hosts.size() + enemies.size() + gen.getGeneratedHazards().size(), board.getEntities().size());
         }
     }
 

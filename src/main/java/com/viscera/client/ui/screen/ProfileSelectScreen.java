@@ -43,7 +43,7 @@ import java.util.Optional;
 public final class ProfileSelectScreen implements Screen {
 
     /** Hosts a run can start in; the GDD default is the Guard. */
-    public static final List<String> HOSTS = List.of("Guard", "Bat", "Scout", "Medic");
+    public static final List<String> HOSTS = List.of("Guard", "Medic", "Bat", "Miner", "Diver", "Scout", "Ghost");
 
     private final ScreenManager screens;
     private final ProfileGateway gateway;
@@ -53,6 +53,7 @@ public final class ProfileSelectScreen implements Screen {
     private final Label message = new Label();
     private final TextField seedField = new TextField();
     private final ToggleGroup hostGroup = new ToggleGroup();
+    private final HBox hosts = new HBox(10);
     private String selectedHost = HOSTS.get(0);
     private final Button rename = new Button("Rename");
     private final Button delete = new Button("Delete");
@@ -149,15 +150,22 @@ public final class ProfileSelectScreen implements Screen {
         hostBrief.setStyle("-fx-background-color: rgba(10, 8, 15, 0.72); -fx-border-color: rgba(255, 255, 255, 0.06);"
                 + " -fx-border-radius: 4px; -fx-background-radius: 4px; -fx-padding: 10px 14px; -fx-font-size: 13.5px;");
 
-        HBox hosts = new HBox(10);
         for (String host : HOSTS) {
             ToggleButton card = hostCard(host);
             hosts.getChildren().add(card);
-            HBox.setHgrow(card, Priority.ALWAYS);
         }
+        javafx.scene.control.ScrollPane hostScroll = new javafx.scene.control.ScrollPane(hosts);
+        hostScroll.setHbarPolicy(javafx.scene.control.ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        hostScroll.setVbarPolicy(javafx.scene.control.ScrollPane.ScrollBarPolicy.NEVER);
+        hostScroll.setFitToHeight(true);
+        hostScroll.setPannable(true);
+        hostScroll.setMinHeight(190);
+        hostScroll.setStyle("-fx-background-color: transparent; -fx-background: transparent; -fx-border-color: transparent;");
         hostGroup.selectedToggleProperty().addListener((obs, old, now) -> {
             if (now == null) {
-                old.setSelected(true); // one host is always chosen
+                if (old != null) {
+                    old.setSelected(true); // one host is always chosen
+                }
             } else {
                 selectedHost = (String) now.getUserData();
                 hostBrief.setText(hostDescription(selectedHost));
@@ -196,7 +204,7 @@ public final class ProfileSelectScreen implements Screen {
 
         message.setWrapText(true);
         message.getStyleClass().add(Theme.ERROR_CLASS);
-        VBox run = Page.card(12, Page.section("Starting host"), Page.rule(), hosts, hostBrief,
+        VBox run = Page.card(12, Page.section("Starting host"), Page.rule(), hostScroll, hostBrief,
                 Page.section("Seed & Mode"), Page.rule(), seedRow,
                 Page.hint("Campaign mode is the main game (Floors 1–5). Random seeds are for custom fun runs — pick a floor type above."),
                 spacer(), actions, message);
@@ -219,13 +227,26 @@ public final class ProfileSelectScreen implements Screen {
         return r;
     }
 
+    /** Minimum floor reached required to unlock a host as a starting choice. */
+    private static int requiredFloor(String host) {
+        return switch (host) {
+            case "Bat", "Miner" -> 2;
+            case "Diver", "Scout" -> 3;
+            case "Ghost" -> 4;
+            default -> 1;
+        };
+    }
+
     /** What each host's stats line says, from the GDD. */
     private static String hostStats(String host) {
         return switch (host) {
             case "Guard" -> "60 life · drain 1";
-            case "Bat" -> "36 life · 1/2 moves";
-            case "Scout" -> "30 life · 1/3 moves";
             case "Medic" -> "40 life · drain 2";
+            case "Bat" -> "36 life · 1/2 moves";
+            case "Miner" -> "52 life · drain 1";
+            case "Diver" -> "56 life · drain 1";
+            case "Scout" -> "30 life · 1/3 moves";
+            case "Ghost" -> "32 life · drain 1";
             default -> "";
         };
     }
@@ -234,9 +255,12 @@ public final class ProfileSelectScreen implements Screen {
     private static String hostAbility(String host) {
         return switch (host) {
             case "Guard" -> "Brace";
-            case "Bat" -> "Echo";
-            case "Scout" -> "Flare · Ranged";
             case "Medic" -> "Mend";
+            case "Bat" -> "Echo";
+            case "Miner" -> "Seismic Slam";
+            case "Diver" -> "Hydro Blast";
+            case "Scout" -> "Flare · Ranged";
+            case "Ghost" -> "Phase";
             default -> "";
         };
     }
@@ -249,12 +273,17 @@ public final class ProfileSelectScreen implements Screen {
         Label ability = new Label(hostAbility(host).toUpperCase(java.util.Locale.ROOT));
         ability.getStyleClass().add(Theme.CHIP_CLASS);
         ability.setStyle("-fx-font-size: 10.5px; -fx-text-fill: " + Theme.SHIMMER + ";");
-        VBox face = new VBox(7, portrait(host), name, stats, ability);
+        int req = requiredFloor(host);
+        Label lock = new Label(req > 1 ? "Unlock: Floor " + req : "Starter");
+        lock.getStyleClass().add(Theme.HINT_CLASS);
+        lock.setStyle("-fx-font-size: 10.5px;");
+        VBox face = new VBox(6, portrait(host), name, stats, ability, lock);
         face.setAlignment(Pos.CENTER);
         ToggleButton card = new ToggleButton(null, face);
         card.setToggleGroup(hostGroup);
         card.setUserData(host);
-        card.setMaxWidth(Double.MAX_VALUE);
+        card.setMinWidth(138);
+        card.setPrefWidth(148);
         card.setAccessibleText(host + ": " + hostStats(host) + ", " + hostAbility(host));
         return card;
     }
@@ -263,9 +292,12 @@ public final class ProfileSelectScreen implements Screen {
     private static String hostDescription(String host) {
         return switch (host) {
             case "Guard" -> "Guard — High vitality frontline vessel. Brace absorbs incoming damage while you map the floor.";
+            case "Medic" -> "Medic — Field surgeon host. Mend restores 10 lost vitality when the parasite drains it thin.";
             case "Bat" -> "Bat — Agile nocturnal scout. Echo pings nearby rooms and corridors through fog and lies.";
+            case "Miner" -> "Miner — Armored drill operator. Seismic Slam unleashes a 3×3 shockwave around you.";
+            case "Diver" -> "Diver — Heavy aquatic suit. Waterwalk ignores deep water; Hydro Blast strikes up to 3 tiles away.";
             case "Scout" -> "Scout — Fragile ranged recon. Flare reveals hidden threats from a safe distance.";
-            case "Medic" -> "Medic — Field surgeon host. Mend restores lost vitality when the parasite drains it thin.";
+            case "Ghost" -> "Ghost — Spectral host. Phase grants 3 charges to slip through walls, hazards, or attacks.";
             default -> "";
         };
     }
@@ -431,6 +463,17 @@ public final class ProfileSelectScreen implements Screen {
         playSeed.setDisable(none);
         resume.setDisable(none || !p.hasSavedRun());
         play.setText(none ? "Play Campaign" : "Campaign as " + p.name());
+        int unlockedFloor = none ? 1 : Math.max(1, p.highestFloor());
+        for (javafx.scene.Node node : hosts.getChildren()) {
+            if (node instanceof ToggleButton card && card.getUserData() instanceof String host) {
+                boolean locked = unlockedFloor < requiredFloor(host);
+                card.setDisable(locked);
+                card.setOpacity(locked ? 0.85 : 1.0);
+                if (locked && card.isSelected()) {
+                    ((ToggleButton) hosts.getChildren().get(0)).setSelected(true);
+                }
+            }
+        }
         if (none) {
             details.setText("No profile selected. Create one to start.");
         } else if (gateway.isServer()) {

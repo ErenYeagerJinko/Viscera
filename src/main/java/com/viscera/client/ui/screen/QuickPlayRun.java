@@ -155,7 +155,24 @@ final class QuickPlayRun implements RunView {
         boolean recall = false;
         boolean turnTaken = switch (intent.commandType()) {
             case "MOVE" -> move(intent.direction());
-            case "SKIP" -> true;
+            case "SKIP" -> {
+                Terrain standing = truth(px, py);
+                int damage = switch (standing) {
+                    case SPIKES -> SPIKE_DAMAGE;
+                    case POISON_VENT -> VENT_DAMAGE;
+                    case DEEP_WATER -> WATER_DAMAGE;
+                    default -> 0;
+                };
+                if (damage > 0) {
+                    messages.add(switch (standing) {
+                        case SPIKES -> "Spikes! You take " + damage + " damage.";
+                        case POISON_VENT -> "Poison gas! You take " + damage + " damage.";
+                        default -> "Deep water drags at you. You take " + damage + " damage.";
+                    });
+                    damagePlayer(damage);
+                }
+                yield true;
+            }
             case "ATTACK" -> attack(intent.targetX(), intent.targetY());
             case "ABILITY" -> ability();
             case "EJECT" -> eject();

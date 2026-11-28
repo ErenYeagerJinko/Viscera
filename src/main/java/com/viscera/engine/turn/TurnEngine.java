@@ -293,18 +293,8 @@ public class TurnEngine implements Serializable {
         }
 
         // Step on hazard
-        for (Hazard hazard : board.getEntitiesOfType(Hazard.class)) {
-            if (hazard.isAlive() && targetPos.equals(hazard.getPosition())) {
-                if (activePlayerEntity instanceof Host h && h.hasPhaseCharges()) {
-                    h.consumePhaseCharge();
-                    continue;
-                }
-                int preHp = activePlayerEntity.getCurrentHp();
-                hazard.onEntityStep(activePlayerEntity);
-                int postHp = activePlayerEntity.getCurrentHp();
-                damageDealtToPlayer += Math.max(0, preHp - postHp);
-            }
-        }
+        StringBuilder hazardMsg = new StringBuilder();
+        damageDealtToPlayer += applyHazardAt(targetPos, activePlayerEntity, hazardMsg);
 
         // Check Exit Door
         if (targetTile.getActualType() == TileType.EXIT_DOOR) {
@@ -314,7 +304,8 @@ public class TurnEngine implements Serializable {
         // Verify adjacent tiles and catch lies
         lieCaughtThisTurn = verifySurroundings(targetPos, floor, parasite.getCurrentHost());
 
-        return finalizeTurn(damageDealtToPlayer, lieCaughtThisTurn, floorCompleted, "Moved to " + targetPos + ".");
+        String moveMsg = "Moved to " + targetPos + "." + hazardMsg;
+        return finalizeTurn(damageDealtToPlayer, lieCaughtThisTurn, floorCompleted, moveMsg);
     }
 
     /**
@@ -331,9 +322,34 @@ public class TurnEngine implements Serializable {
 
         Position currentPos = parasite.getPosition();
         Floor floor = board.getCurrentFloor();
+        Entity activePlayerEntity = (parasite.getCurrentHost() != null) ? parasite.getCurrentHost() : parasite;
+        StringBuilder hazardMsg = new StringBuilder();
+        int hazardDamage = applyHazardAt(currentPos, activePlayerEntity, hazardMsg);
         boolean lieCaught = verifySurroundings(currentPos, floor, parasite.getCurrentHost());
 
-        return finalizeTurn(0, lieCaught, false, "Player waited a turn.");
+        String waitMsg = hazardDamage > 0 ? hazardMsg.toString().trim() : "Player waited a turn.";
+        return finalizeTurn(hazardDamage, lieCaught, false, waitMsg);
+    }
+
+    private int applyHazardAt(Position pos, Entity activePlayerEntity, StringBuilder messageOut) {
+        int damage = 0;
+        for (Hazard hazard : board.getEntitiesOfType(Hazard.class)) {
+            if (hazard.isAlive() && pos.equals(hazard.getPosition())) {
+                if (activePlayerEntity instanceof Host h && h.hasPhaseCharges()) {
+                    h.consumePhaseCharge();
+                    continue;
+                }
+                int preHp = activePlayerEntity.getCurrentHp();
+                hazard.onEntityStep(activePlayerEntity);
+                int postHp = activePlayerEntity.getCurrentHp();
+                int hit = Math.max(0, preHp - postHp);
+                damage += hit;
+                if (hit > 0 && messageOut != null) {
+                    messageOut.append(" ").append(hazard.getName()).append(" deals ").append(hit).append(" damage!");
+                }
+            }
+        }
+        return damage;
     }
 
     /**

@@ -15,7 +15,9 @@ import com.viscera.client.ui.state.RunRecords;
 import com.viscera.client.ui.state.RunRecords.FloorResult;
 import com.viscera.client.ui.state.RunRecords.Relic;
 import com.viscera.client.ui.state.RunRecords.RunSummary;
+import javafx.animation.KeyFrame;
 import javafx.animation.PauseTransition;
+import javafx.animation.Timeline;
 import javafx.util.Duration;
 import com.viscera.client.ui.component.VirtualDpad;
 import com.viscera.client.ui.input.GameAction;
@@ -104,6 +106,7 @@ public final class GamePlayScreen implements Screen {
 
     private VBox pauseCard;
     private AnimationTimer animation;
+    private Timeline hazardFlowTimer;
     private boolean paused;
 
     private RunView run;
@@ -292,6 +295,7 @@ public final class GamePlayScreen implements Screen {
             }
             if (animation != null && root.getScene() != null) {
                 animation.start();
+                startHazardFlow();
             }
             root.requestFocus();
         } catch (RuntimeException ex) {
@@ -1066,6 +1070,7 @@ public final class GamePlayScreen implements Screen {
             if (animation != null) {
                 animation.stop();
             }
+            stopHazardFlow();
             screens.back();
         }));
     }
@@ -1083,6 +1088,7 @@ public final class GamePlayScreen implements Screen {
         if (animation != null) {
             animation.stop();
         }
+        stopHazardFlow();
         resumeButton.requestFocus();
     }
 
@@ -1099,6 +1105,42 @@ public final class GamePlayScreen implements Screen {
         if (animation != null) {
             animation.start();
         }
+        startHazardFlow();
+    }
+
+    private void startHazardFlow() {
+        if (hazardFlowTimer == null) {
+            hazardFlowTimer = new Timeline(new KeyFrame(Duration.seconds(2), e -> {
+                if (!paused && !showingTrueMap && !runEnding && !waiting && run != null && isOnHazard()) {
+                    play(PlayerIntent.of(GameAction.SKIP));
+                }
+            }));
+            hazardFlowTimer.setCycleCount(Timeline.INDEFINITE);
+        }
+        hazardFlowTimer.play();
+    }
+
+    private void stopHazardFlow() {
+        if (hazardFlowTimer != null) {
+            hazardFlowTimer.stop();
+        }
+    }
+
+    private boolean isOnHazard() {
+        if (run == null) {
+            return false;
+        }
+        int px = run.playerX();
+        int py = run.playerY();
+        for (Cell cell : run.beliefCells()) {
+            if (cell.x() == px && cell.y() == py) {
+                return switch (cell.terrain()) {
+                    case SPIKES, POISON_VENT, DEEP_WATER -> true;
+                    default -> false;
+                };
+            }
+        }
+        return false;
     }
 
     @Override
@@ -1117,6 +1159,7 @@ public final class GamePlayScreen implements Screen {
         root.requestFocus();
         if (!paused && animation != null) {
             animation.start();
+            startHazardFlow();
         }
     }
 
@@ -1125,6 +1168,7 @@ public final class GamePlayScreen implements Screen {
         if (animation != null) {
             animation.stop();
         }
+        stopHazardFlow();
         if (overlay != null) {
             overlay.hide();
         }
