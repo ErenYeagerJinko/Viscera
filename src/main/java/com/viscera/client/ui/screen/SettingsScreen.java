@@ -10,6 +10,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Slider;
@@ -51,6 +52,7 @@ public final class SettingsScreen implements Screen {
     private final CheckBox highContrast = new CheckBox("High contrast");
     private final CheckBox isometric = new CheckBox("Isometric map");
     private final CheckBox tutorialTips = new CheckBox("In-game guide");
+    private final ComboBox<String> buttonTheme = new ComboBox<>();
     private final Map<GameAction, Label> primaryCaps = new EnumMap<>(GameAction.class);
     private final Map<GameAction, Label> secondaryCaps = new EnumMap<>(GameAction.class);
     private final Label controlsPrompt = Page.hint("Click Change or Second key, then press any key.");
@@ -104,6 +106,16 @@ public final class SettingsScreen implements Screen {
         reducedMotion.setOnAction(e -> settings.setReducedMotion(reducedMotion.isSelected()));
         isometric.setOnAction(e -> settings.setIsometricView(isometric.isSelected()));
         tutorialTips.setOnAction(e -> settings.setShowTutorialTips(tutorialTips.isSelected()));
+        buttonTheme.getItems().addAll(ClientSettings.BUTTON_THEMES);
+        buttonTheme.setOnAction(e -> {
+            String chosen = buttonTheme.getValue();
+            if (chosen != null) {
+                settings.setButtonTheme(chosen);
+                if (root.getScene() != null) {
+                    Theme.applyButtonTheme(root.getScene(), chosen);
+                }
+            }
+        });
         highContrast.setOnAction(e -> {
             settings.setHighContrast(highContrast.isSelected());
             if (root.getScene() != null) {
@@ -168,9 +180,12 @@ public final class SettingsScreen implements Screen {
 
         VBox sound = Page.card(10, Page.section("Audio"), Page.rule(), audio,
                 Page.hint("Release a slider to preview volume level."));
+        HBox themeRow = new HBox(10, dim("Button theme"), buttonTheme);
+        themeRow.setAlignment(Pos.CENTER_LEFT);
         VBox displayAccess = Page.card(10, Page.section("Display & Accessibility"), Page.rule(),
                 toggle(isometric, "Top-down is the default. Applies from the next run."),
                 toggle(tutorialTips, "Show contextual tips while you play."),
+                themeRow,
                 Page.rule(),
                 toggle(reducedMotion, "No shimmer pulse, sliding, shaking, flashes or bursts."),
                 toggle(highContrast, "White and yellow outlines on black."));
@@ -332,6 +347,10 @@ public final class SettingsScreen implements Screen {
         highContrast.setSelected(settings.highContrast());
         isometric.setSelected(settings.isometricView());
         tutorialTips.setSelected(settings.showTutorialTips());
+        buttonTheme.setValue(settings.buttonTheme());
+        if (root.getScene() != null) {
+            Theme.applyButtonTheme(root.getScene(), settings.buttonTheme());
+        }
         refreshKeycaps();
     }
 

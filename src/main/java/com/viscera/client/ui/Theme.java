@@ -649,6 +649,48 @@ public final class Theme {
                 .encodeToString(HIGH_CONTRAST_CSS.getBytes(StandardCharsets.UTF_8));
     }
 
+    /**
+     * Applies one of the textured button themes from {@code resources/ui/<theme>/}
+     * (idle, hover, pressed, disabled) to the given scene.
+     */
+    public static void applyButtonTheme(javafx.scene.Scene scene, String theme) {
+        if (scene == null) {
+            return;
+        }
+        scene.getStylesheets().removeIf(s -> s.contains("viscera-btn-theme"));
+        String safe = (theme == null || theme.isBlank()) ? "base" : theme;
+        java.net.URL idle = Theme.class.getResource("/ui/" + safe + "/idle_01.png");
+        java.net.URL hover = Theme.class.getResource("/ui/" + safe + "/hover_01.png");
+        java.net.URL pressed = Theme.class.getResource("/ui/" + safe + "/pressed_01.png");
+        java.net.URL disabled = Theme.class.getResource("/ui/" + safe + "/disabled_01.png");
+        if (idle == null || hover == null || pressed == null || disabled == null) {
+            return;
+        }
+        String css = """
+                /* viscera-btn-theme */
+                .button, .menu-button {
+                    -fx-background-image: url('%s');
+                    -fx-background-size: 100%% 100%%;
+                    -fx-background-repeat: no-repeat;
+                    -fx-background-color: transparent;
+                    -fx-border-color: transparent;
+                }
+                .button:hover, .menu-button:hover {
+                    -fx-background-image: url('%s');
+                }
+                .button:pressed, .menu-button:pressed {
+                    -fx-background-image: url('%s');
+                }
+                .button:disabled, .menu-button:disabled {
+                    -fx-background-image: url('%s');
+                    -fx-opacity: 0.72;
+                }
+                """.formatted(idle.toExternalForm(), hover.toExternalForm(),
+                pressed.toExternalForm(), disabled.toExternalForm());
+        scene.getStylesheets().add("data:text/css;base64," + Base64.getEncoder()
+                .encodeToString(css.getBytes(StandardCharsets.UTF_8)));
+    }
+
     private static final String HIGH_CONTRAST_CSS = """
             .root {
                 -fx-background-color: #000000;
