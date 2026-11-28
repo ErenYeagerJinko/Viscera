@@ -317,7 +317,7 @@ public final class GamePlayScreen implements Screen {
         canvas.addEventHandler(MouseEvent.MOUSE_CLICKED, this::onMapClick);
 
         overlay = new BeliefOverlay();
-        if (!settings.showTutorialTips()) {
+        if (!settings.showTutorialTips() || playerId != null) {
             tutorial.disableForRun();
         }
         tutorialToast = new TutorialToast(
@@ -769,6 +769,8 @@ public final class GamePlayScreen implements Screen {
             tutorialToast.hideTip();
         } else {
             tutorialToast.showTip(tip, settings.reducedMotion());
+            // Show the guide at the start of Quick Play only, not in between turns
+            tutorial.disableForRun();
         }
     }
 
@@ -797,7 +799,7 @@ public final class GamePlayScreen implements Screen {
             // a host's fall plays on its own (with a shake); a burst would hide it
             case "death" -> switch (e.art()) {
                 case BOMBER -> "bomber_explosion";
-                case CRAWLER, SENTRY, HUNTER, WARDEN -> "damage";
+                case CRAWLER, SENTRY, HUNTER, LEECH, SPITTER, TANK, WARDEN -> "damage";
                 default -> null;
             };
             case "possess" -> "possession";
@@ -806,6 +808,8 @@ public final class GamePlayScreen implements Screen {
                 case BAT -> "echo_pulse";
                 case SCOUT -> "flare";
                 case MEDIC -> "mend";
+                case MINER -> "seismic_slam";
+                case DIVER, GHOST -> "echo_pulse";
                 default -> null;
             };
             default -> null;
@@ -969,7 +973,8 @@ public final class GamePlayScreen implements Screen {
     }
 
     private CanvasRenderer newRenderer(List<Cell> cells) {
-        CanvasRenderer next = view.renderer(cells);
+        String theme = run != null ? run.floorTheme() : "hospital";
+        CanvasRenderer next = view.renderer(cells, theme);
         if (run != null) {
             next.setFocus(run.playerX(), run.playerY());
         }

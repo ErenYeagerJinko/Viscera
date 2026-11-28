@@ -310,6 +310,12 @@ final class ServerRun implements RunView {
                 && art(after) != null && art(after) != GameArt.PARASITE) {
             list.add(new Effect(art(after), "ability", after.getX(), after.getY()));
         }
+        for (EntityDto e : now.values()) {
+            if ("ABILITY".equals(e.getState()) && art(e) != null && art(e) != GameArt.PARASITE
+                    && (after == null || !e.getId().equals(after.getId()))) {
+                list.add(new Effect(art(e), "ability", e.getX(), e.getY()));
+            }
+        }
         return list;
     }
 
@@ -337,6 +343,12 @@ final class ServerRun implements RunView {
     @Override
     public int height() {
         return current.getFloor().getHeight();
+    }
+
+    @Override
+    public String floorTheme() {
+        String theme = current.getFloor() != null ? current.getFloor().getTheme() : null;
+        return theme != null ? theme : "hospital";
     }
 
     @Override
