@@ -9,7 +9,7 @@ You play a parasite that survives by possessing bodies. Every body remembers the
 [![Java](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white)](#getting-started)
 [![JavaFX](https://img.shields.io/badge/JavaFX-21-1F6FEB)](#technology)
 [![Maven](https://img.shields.io/badge/build-Maven-C71A36?logo=apachemaven&logoColor=white)](#getting-started)
-[![Tests](https://img.shields.io/badge/tests-714%20passing-2EA44F)](#testing)
+[![Tests](https://img.shields.io/badge/tests-721%20passing-2EA44F)](#testing)
 [![Platform](https://img.shields.io/badge/platform-desktop-555555)](#getting-started)
 
 <img src="docs/screenshots/gameplay-isometric.png" alt="Isometric view: a Guard's false memory is exposed and Trust drops" width="900"/>
@@ -38,7 +38,7 @@ You play a parasite that survives by possessing bodies. Every body remembers the
 
 Most roguelikes hide the map under fog of war, but whatever the player does see is true. *Viscera* drops that guarantee.
 
-The player controls a parasite that cannot survive on its own. It moves through the dungeon inside **hosts** (a Guard, a Bat, a Scout or a Medic), and each host carries its own **memory of the floor**. Those memories are partly wrong: an open corridor may be solid rock, a wall may hide a shortcut, plain floor may be spikes. The true map is shown only for a few seconds as each section is entered. After that, the player navigates by someone else's memory, exposes its lies one step at a time, and decides when a host is no longer worth trusting.
+The player controls a parasite that cannot survive on its own. It moves through the dungeon inside **hosts** (`Guard`, `Medic`, `Bat`, `Miner`, `Diver`, `Scout`, `Ghost`), and each host carries its own **memory of the floor**. Those memories are partly wrong: an open corridor may be solid rock, a wall may hide a shortcut, plain floor may be spikes. The true map is shown only for a few seconds as each section is entered. After that, the player navigates by someone else's memory, exposes its lies one step at a time, and decides when a host is no longer worth trusting.
 
 The game runs as a desktop application with an embedded local server. The client receives only what the current host believes, so the true layout cannot be read from the client.
 
@@ -93,14 +93,39 @@ Each turn the player issues one command. The server then verifies the tiles arou
 
 ### Hosts
 
-| Host | Life | Drain per turn | Memory accuracy | Ability |
-| :--- | :---: | :---: | :---: | :--- |
-| Guard | 30 | 1 | 70 % | **Brace**: takes half damage for two turns |
-| Bat | 18 | 2 | 80 % | **Echo**: reveals the true ground nearby |
-| Scout | 15 | 1 | 90 % | **Flare**: reveals the surrounding tiles |
-| Medic | 20 | 2 | 75 % | **Mend**: restores the host's life |
+| Host | Life | Drain | Map Knowledge | Cooldown | Ability |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| Guard | 60 | 1 / turn | 70% | 5 turns | **Brace**: halves incoming damage for 2 turns |
+| Medic | 40 | 2 / turn | 75% | 6 turns | **Mend**: restores 5 HP to the host |
+| Bat | 36 | 1 / 2 moves | 80% | 5 turns | **Echo**: reveals true terrain in radius 5 |
+| Miner | 52 | 1 / turn | 81% | 3 turns | **Seismic Slam**: 3×3 AoE drill shockwave (10 damage) |
+| Diver | 56 | 1 / turn | 90% | 3 turns | **Waterwalk & Hydro Blast**: immune to deep water; range-3 blast + knockback |
+| Scout | 30 | 1 / 3 moves | 90% | 7 turns | **Flare**: reveals a large area of the map (radius 8) |
+| Ghost | 32 | 1 / turn | 85% | 4 turns | **Phase**: 3 charges to pass through walls, bypass hazards, or evade attacks |
 
 Tough hosts remember badly and fragile hosts remember well, so every possession trades survival against information.
+
+### Enemies & Boss
+
+Regular enemies attack from up to **3 tiles** away and trigger their special ability every **3 turns**. **The Warden** attacks from up to **7 tiles** away.
+
+| Enemy | Life | Ability (Every 3 Turns) |
+| :--- | :---: | :--- |
+| Crawler | 20 | **Swarm Bite**: fast corridor patrol and melee strike |
+| Sentry | 28 | **Laser Sweep**: rotating watcher with ranged beam |
+| Bomber | 16 | **Volatile Blast**: 3×3 explosion on contact or death |
+| Leech | 24 | **Life Siphon**: drains HP from the player and heals itself |
+| Spitter | 26 | **Acid Spit**: coats neighboring tiles with damaging acid |
+| Hunter | 36 | **Savage Lunge**: enrages below half HP and pursues |
+| Tank | 60 | **Heavy Cannon**: fires a high-damage cannon shot |
+| The Warden (Boss) | 120 | **Warden's Decree**: Floor 5 boss; 7-tile range, summons adds, enters frenzy |
+
+### Game Modes & Floors
+
+- **Campaign Mode (Main Game)**: A 5-floor procedural run through a fixed sequence of themes — Floor 1 **Hospital**, Floor 2 **Factory**, Floor 3 **Forest** (with water hazards), Floor 4 **Monster Lair** (`monster_home`), and Floor 5 **Boss Floor** (`boss_floor`).
+- **Custom Seed Run**: Enter or randomise a 64-bit seed and choose any floor theme (`monster_home`, `hospital`, `factory`, `forest`, `boss_floor`, `ruins`) for custom replayable runs.
+- **Quick Play**: Practice mode set in **Ruins** (`ruins`) with an opening guide.
+- **Info Compendium & Themes**: Browse all entities and stats from the Main Menu **Info** screen, switch/lock menu backgrounds, and choose button themes in **Settings**.
 
 ### Lies and Trust
 
@@ -112,7 +137,7 @@ Tough hosts remember badly and fragile hosts remember well, so every possession 
 
 ### Floors
 
-A run consists of five procedurally generated floors, from 36 × 24 to 52 × 36 tiles, followed by a sixth floor guarded by **the Warden**. Every floor is divided into four sections.
+Each floor is procedurally generated (from 42 × 28 up to 58 × 40 tiles) and divided into four sections with moderate hazards (`Spikes`, `Poison Gas Vents`, `Deep Water`). In Campaign mode, floors progress from Floor 1 (`Hospital`) through Floor 5 (`Boss Floor` guarded by **The Warden**).
 
 ### Relics
 

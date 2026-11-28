@@ -142,8 +142,8 @@ public final class TopDownRenderer implements CanvasRenderer {
     private static final WritablePixelFormat<IntBuffer> FORMAT = PixelFormat.getIntArgbPreInstance();
     /** Remembered tiles come in a few grain patterns, picked by position so the grain never crawls. */
     private static final int GRAIN_VARIANTS = 8;
-    /** Each tile's finished look as pixels, baked once per theme: index 0 is sight, then memory variants. */
-    private static final java.util.Map<String, EnumMap<Terrain, int[][]>> LOOKS = new java.util.HashMap<>();
+    /** Each tile's finished look as pixels, baked once per theme+variant: index 0 is sight, then memory variants. */
+    private static final java.util.Map<String, int[][]> LOOKS = new java.util.HashMap<>();
     private static int[] voidPixels;
 
     private static int[] voidTile() {
@@ -161,8 +161,11 @@ public final class TopDownRenderer implements CanvasRenderer {
     }
 
     private static int[] look(String theme, Terrain terrain, boolean memory, int x, int y) {
-        EnumMap<Terrain, int[][]> themeLooks = LOOKS.computeIfAbsent(theme, k -> new EnumMap<>(Terrain.class));
-        int[][] looks = themeLooks.computeIfAbsent(terrain, t -> new int[1 + GRAIN_VARIANTS][]);
+        int tileVariant = (terrain == Terrain.FLOOR || terrain == Terrain.CAUTION || terrain == Terrain.DEEP_WATER
+                || terrain == Terrain.SPIKES || terrain == Terrain.POISON_VENT)
+                ? 1 + Math.floorMod(x * 11 + y * 17, 8) : 1;
+        String key = theme + ":" + terrain.name() + ":" + tileVariant;
+        int[][] looks = LOOKS.computeIfAbsent(key, k -> new int[1 + GRAIN_VARIANTS][]);
         int i = memory ? 1 + Math.floorMod(x * 7 + y * 13, GRAIN_VARIANTS) : 0;
         if (looks[i] == null) {
             int px = TILE_SIZE * ZOOM;
@@ -177,7 +180,7 @@ public final class TopDownRenderer implements CanvasRenderer {
                 // the host's memory: faded, cool and grainy; the same for every believed tile
                 gc.setEffect(MemoryLook.adjust(terrain == Terrain.WALL));
             }
-            Image floorImg = GameArt.loadThemed(theme, "environment/tiles/{theme}/tile_01");
+            Image floorImg = GameArt.loadThemed(theme, "environment/tiles/{theme}/tile_0" + tileVariant);
             if (terrain == Terrain.CAUTION) {
                 gc.drawImage(floorImg, 0, 0, TILE_SIZE, TILE_SIZE);
                 gc.setEffect(null); // the caution marker stays readable
@@ -407,6 +410,7 @@ public final class TopDownRenderer implements CanvasRenderer {
             gc.restore();
         } else {
             drawChanges(gc, seconds);
+            drawBelievedShimmer(gc, seconds, reducedMotion, x, y, right, bottom);
             drawFrontier(gc, seconds, reducedMotion, x, y, right, bottom);
             if (light != null) {
                 gc.setFill(light);
@@ -438,6 +442,23 @@ public final class TopDownRenderer implements CanvasRenderer {
                 gc.setFill(MemoryLook.WARM);
                 gc.fillRect(left, top, TILE_SIZE, TILE_SIZE);
             }
+        }
+        gc.restore();
+    }
+
+    private void drawBelievedShimmer(GraphicsContext gc, double seconds, boolean reducedMotion,
+                                     double x, double y, double right, double bottom) {
+        gc.save();
+        gc.setStroke(Color.web(Theme.SHIMMER));
+        gc.setLineWidth(1.25);
+        for (int i = 0; i < beliefs.size(); i++) {
+            Cell cell = beliefs.get(i);
+            int left = cell.x() * TILE_SIZE, top = cell.y() * TILE_SIZE;
+            if (left >= right || top >= bottom || left + TILE_SIZE <= x || top + TILE_SIZE <= y) {
+                continue;
+            }
+            gc.setGlobalAlpha(ShimmerEffectRenderer.alpha(seconds, cell.x() + cell.y(), reducedMotion) * 0.65);
+            gc.strokeRect(left + 1.5, top + 1.5, TILE_SIZE - 3, TILE_SIZE - 3);
         }
         gc.restore();
     }

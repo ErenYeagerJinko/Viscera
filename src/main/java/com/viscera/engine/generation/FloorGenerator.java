@@ -34,10 +34,10 @@ public class FloorGenerator implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    public static final int MIN_WIDTH = 36;
-    public static final int MAX_WIDTH = 52;
-    public static final int MIN_HEIGHT = 24;
-    public static final int MAX_HEIGHT = 36;
+    public static final int MIN_WIDTH = 42;
+    public static final int MAX_WIDTH = 58;
+    public static final int MIN_HEIGHT = 28;
+    public static final int MAX_HEIGHT = 40;
 
     private final SeededRandom random;
     private final SectionGenerator sectionGenerator;
@@ -284,6 +284,8 @@ public class FloorGenerator implements Serializable {
 
         TileType[] hazardTypes = {TileType.SPIKES, TileType.POISON_VENT, TileType.DEEP_WATER};
         int costPerHazard = 15;
+        int placed = 0;
+        List<Position> candidates = new ArrayList<>();
 
         for (int y = 1; y < floor.getHeight() - 1; y++) {
             for (int x = 1; x < floor.getWidth() - 1; x++) {
@@ -292,12 +294,25 @@ public class FloorGenerator implements Serializable {
 
                 Tile tile = floor.getTile(pos);
                 if (tile != null && tile.getActualType() == TileType.FLOOR) {
-                    if (budgetManager.canAffordHazard(costPerHazard) && random.nextFloat() < 0.08f) {
+                    candidates.add(pos);
+                    if (placed < 8 && budgetManager.canAffordHazard(costPerHazard) && random.nextFloat() < 0.09f) {
                         TileType chosenHazard = hazardTypes[random.nextInt(hazardTypes.length)];
                         floor.setTile(pos, new Tile(pos, chosenHazard));
                         budgetManager.spendHazardBudget(costPerHazard);
+                        placed++;
                     }
                 }
+            }
+        }
+        // Guarantee a moderate minimum of hazards per floor if budget and floor tiles allow
+        while (placed < 4 && !candidates.isEmpty() && budgetManager.canAffordHazard(costPerHazard)) {
+            Position pos = candidates.remove(random.nextInt(candidates.size()));
+            Tile tile = floor.getTile(pos);
+            if (tile != null && tile.getActualType() == TileType.FLOOR) {
+                TileType chosenHazard = hazardTypes[random.nextInt(hazardTypes.length)];
+                floor.setTile(pos, new Tile(pos, chosenHazard));
+                budgetManager.spendHazardBudget(costPerHazard);
+                placed++;
             }
         }
     }
