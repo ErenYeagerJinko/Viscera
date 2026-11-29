@@ -67,24 +67,19 @@ public class MainMenuScreen implements Screen {
         this.screens = screens;
 
         Region art = new Region();
-        URL cave = getClass().getResource("/backgrounds/main_menu_tree_purple.png");
-        if (cave != null) {
-            art.setStyle("-fx-background-image: url('" + cave.toExternalForm()
-                    + "'); -fx-background-position: center; -fx-background-size: cover;");
-            art.setEffect(new GaussianBlur(1.2));
-            bgBreath = new ScaleTransition(Duration.seconds(16), art);
-            bgBreath.setFromX(1.02);
-            bgBreath.setFromY(1.02);
-            bgBreath.setToX(1.07);
-            bgBreath.setToY(1.07);
-            bgBreath.setAutoReverse(true);
-            bgBreath.setCycleCount(Animation.INDEFINITE);
-        }
+        art.setOpacity(1.0);
+        applyBackground(art, ClientSettings.shared().menuBackground());
+        bgBreath = new ScaleTransition(Duration.seconds(16), art);
+        bgBreath.setFromX(1.02);
+        bgBreath.setFromY(1.02);
+        bgBreath.setToX(1.07);
+        bgBreath.setToY(1.07);
+        bgBreath.setAutoReverse(true);
+        bgBreath.setCycleCount(Animation.INDEFINITE);
 
         Region shade = new Region();
-        shade.setStyle("-fx-background-color: radial-gradient(center 50% 42%, radius 68%, "
-                + "rgba(11,10,15,0.28) 0%, rgba(11,10,15,0.92) 100%), "
-                + "linear-gradient(to bottom, rgba(11,10,15,0.18) 0%, rgba(11,10,15,0.88) 100%);");
+        shade.setMouseTransparent(true);
+        shade.setStyle("-fx-background-color: transparent;");
 
         spores.setMouseTransparent(true);
         spores.widthProperty().bind(root.widthProperty());
@@ -94,6 +89,7 @@ public class MainMenuScreen implements Screen {
         quickPlay.getStyleClass().add(Theme.PRIMARY_CLASS);
         Button profiles = menuButton("Profiles", () -> new ProfileSelectScreen(screens));
         Button leaderboard = menuButton("Leaderboard", () -> new LeaderboardScreen(screens));
+        Button info = menuButton("Info", () -> new InfoScreen(screens));
         Button tutorial = menuButton("How to play", () -> new TutorialScreen(screens));
         Button settings = menuButton("Settings", () -> new SettingsScreen(screens));
         Button exit = new Button("Exit");
@@ -102,9 +98,10 @@ public class MainMenuScreen implements Screen {
         decorateMenuButton(exit, "Exit");
         exit.setOnAction(e -> onExit.run());
         wireButtonMotion(exit);
+        wireFocusHighlight(exit);
         menuButtons.add(exit);
 
-        VBox navList = new VBox(9, quickPlay, profiles, leaderboard, tutorial, settings, exit);
+        VBox navList = new VBox(9, quickPlay, profiles, leaderboard, info, tutorial, settings, exit);
         navList.setAlignment(Pos.CENTER);
         navList.setMaxWidth(290);
         navList.setPrefWidth(290);
@@ -150,8 +147,44 @@ public class MainMenuScreen implements Screen {
             }
         };
 
-        root.getChildren().addAll(art, shade, spores, centerColumn, bottom);
+        // Corner theme controls: Switch & Lock
+        ClientSettings cfg = ClientSettings.shared();
+        Button switchBg = new Button("Switch");
+        switchBg.getStyleClass().add(Theme.GHOST_CLASS);
+        switchBg.setDisable(cfg.isMenuBackgroundLocked());
+        switchBg.setOnAction(e -> {
+            if (cfg.isMenuBackgroundLocked()) return;
+            List<String> bgs = ClientSettings.MENU_BACKGROUNDS;
+            int idx = bgs.indexOf(cfg.menuBackground());
+            String next = bgs.get((idx + 1) % bgs.size());
+            cfg.setMenuBackground(next);
+            ClientSettings.saveShared();
+            applyBackground(art, next);
+        });
+        Button lockBg = new Button(cfg.isMenuBackgroundLocked() ? "Unlock" : "Lock");
+        lockBg.getStyleClass().add(Theme.GHOST_CLASS);
+        lockBg.setOnAction(e -> {
+            boolean nextLock = !cfg.isMenuBackgroundLocked();
+            cfg.setMenuBackgroundLocked(nextLock);
+            ClientSettings.saveShared();
+            lockBg.setText(nextLock ? "Unlock" : "Lock");
+            switchBg.setDisable(nextLock);
+        });
+        HBox cornerControls = new HBox(8, switchBg, lockBg);
+        cornerControls.setPadding(new Insets(18, 24, 0, 0));
+        cornerControls.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        StackPane.setAlignment(cornerControls, Pos.TOP_RIGHT);
+
+        root.getChildren().addAll(art, shade, spores, centerColumn, cornerControls, bottom);
         root.setStyle("-fx-background-color: " + Theme.VOID + ";");
+    }
+
+    private void applyBackground(Region art, String filename) {
+        URL bg = getClass().getResource("/backgrounds/" + filename);
+        if (bg != null) {
+            art.setStyle("-fx-background-image: url('" + bg.toExternalForm()
+                    + "'); -fx-background-position: center; -fx-background-size: cover;");
+        }
     }
 
     /** Custom realistic serif typography with subtle viscous arterial blood pooling and gravity drips. */
@@ -285,8 +318,22 @@ public class MainMenuScreen implements Screen {
         decorateMenuButton(button, text);
         button.setOnAction(e -> screens.show(target.get()));
         wireButtonMotion(button);
+        wireFocusHighlight(button);
         menuButtons.add(button);
         return button;
+    }
+
+    private void wireFocusHighlight(Button button) {
+        button.focusedProperty().addListener((obs, wasFocused, isFocused) -> {
+            if (isFocused) {
+                for (Button b : menuButtons) {
+                    b.getStyleClass().remove(Theme.PRIMARY_CLASS);
+                }
+                if (!button.getStyleClass().contains(Theme.PRIMARY_CLASS)) {
+                    button.getStyleClass().add(Theme.PRIMARY_CLASS);
+                }
+            }
+        });
     }
 
     private void decorateMenuButton(Button button, String text) {
@@ -393,6 +440,7 @@ public class MainMenuScreen implements Screen {
      */
     @Override
     public void onShow() {
+        Theme.applyButtonTheme(root.getScene(), ClientSettings.shared().buttonTheme());
         quickPlay.requestFocus();
         boolean reduced = ClientSettings.shared().reducedMotion();
         if (!reduced) {

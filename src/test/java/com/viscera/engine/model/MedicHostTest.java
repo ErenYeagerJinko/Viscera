@@ -14,7 +14,7 @@ class MedicHostTest {
 
         assertEquals("Medic", medic.getName());
         assertEquals(MedicHost.BASE_HP, medic.getCurrentHp());
-        assertEquals(20, medic.getMaxHp());
+        assertEquals(40, medic.getMaxHp());
         assertEquals(2, medic.getLifeDrainPerTurn());
         assertEquals(0.75f, medic.getBeliefAccuracy(), 0.001f);
         assertEquals(2, medic.getBasicAttackDamage());
@@ -30,7 +30,7 @@ class MedicHostTest {
     void testTurnDrain() {
         MedicHost medic = new MedicHost(new Position(0, 0));
         medic.applyTurnDrain();
-        assertEquals(18, medic.getCurrentHp());
+        assertEquals(38, medic.getCurrentHp());
     }
 
     @Test
@@ -38,12 +38,12 @@ class MedicHostTest {
     void testMendHealing() {
         MedicHost medic = new MedicHost(new Position(0, 0));
         medic.takeDamage(10);
-        assertEquals(10, medic.getCurrentHp());
+        assertEquals(30, medic.getCurrentHp());
 
         medic.mend();
-        assertEquals(15, medic.getCurrentHp());
+        assertEquals(40, medic.getCurrentHp());
 
         medic.mend();
-        assertEquals(20, medic.getCurrentHp());
+        assertEquals(40, medic.getCurrentHp());
     }
 }

@@ -12,7 +12,7 @@ public class HunterEnemy extends Enemy {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    public static final int BASE_HP = 18;
+    public static final int BASE_HP = 36;
     public static final int BASE_POWER = 5;
     public static final int BASE_DETECTION_RADIUS = 6;
     public static final int BUDGET_COST = 50;

@@ -14,8 +14,8 @@ class HunterEnemyTest {
         HunterEnemy hunter = new HunterEnemy(pos);
 
         assertEquals("Hunter", hunter.getName());
-        assertEquals(18, hunter.getMaxHp());
-        assertEquals(18, hunter.getCurrentHp());
+        assertEquals(36, hunter.getMaxHp());
+        assertEquals(36, hunter.getCurrentHp());
         assertEquals(5, hunter.getAttackPower());
         assertEquals(6, hunter.getDetectionRadius());
         assertEquals(50, hunter.getBudgetCost());
@@ -39,12 +39,12 @@ class HunterEnemyTest {
     void testEnrageTrigger() {
         HunterEnemy hunter = new HunterEnemy(new Position(1, 1));
 
-        // Damage above threshold: 18 - 8 = 10 HP (> 9)
-        hunter.takeDamage(8);
+        // Damage above threshold: 36 - 16 = 20 HP (> 18)
+        hunter.takeDamage(16);
         assertFalse(hunter.isEnrageMode());
 
-        // Damage at threshold: 10 - 1 = 9 HP (<= 9)
-        hunter.takeDamage(1);
+        // Damage at threshold: 20 - 2 = 18 HP (<= 18)
+        hunter.takeDamage(2);
         assertTrue(hunter.isEnrageMode());
     }
 
@@ -54,7 +54,7 @@ class HunterEnemyTest {
         HunterEnemy hunter = new HunterEnemy(new Position(0, 0));
         assertTrue(hunter.canActThisTurn(1));
 
-        hunter.takeDamage(18);
+        hunter.takeDamage(36);
         assertFalse(hunter.isAlive());
         assertFalse(hunter.canActThisTurn(1));
     }

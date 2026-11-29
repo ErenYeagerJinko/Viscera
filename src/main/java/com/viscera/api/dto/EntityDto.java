@@ -37,6 +37,8 @@ public class EntityDto implements Serializable {
     private int nextX = -1;
     /** The row this enemy will step to next turn, or -1. */
     private int nextY = -1;
+    /** Simple entity state: IDLE, MOVE, ATTACK, ABILITY. */
+    private String state = "IDLE";
 
     /**
      * Creates an empty EntityDto, for JSON.
@@ -271,6 +273,14 @@ public class EntityDto implements Serializable {
      * @param nextY row, or -1 */
     public void setNextY(int nextY) {
         this.nextY = nextY;
+    }
+
+    public String getState() {
+        return state;
+    }
+
+    public void setState(String state) {
+        this.state = state;
     }
 
     @Override

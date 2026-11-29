@@ -34,7 +34,7 @@ final class QuickPlayRun implements RunView {
     static final int RECALLS = 2;
 
     // placeholder values for the mock
-    static final int CRAWLER_HP = 10;
+    static final int CRAWLER_HP = 20;
     static final int CRAWLER_DAMAGE = 2;
     static final int CRAWLER_SIGHT = 6;
     static final int SPIKE_DAMAGE = 3;
@@ -45,8 +45,8 @@ final class QuickPlayRun implements RunView {
 
     /** The two hosts in the mock and their GDD stats. */
     enum Host {
-        GUARD("Guard", GameArt.GUARD, 30, 1, 5, "SHOCKWAVE", "Shockwave", 5),
-        MEDIC("Medic", GameArt.MEDIC, 20, 2, 3, "MEND", "Mend", 6);
+        GUARD("Guard", GameArt.GUARD, 60, 1, 5, "SHOCKWAVE", "Shockwave", 5),
+        MEDIC("Medic", GameArt.MEDIC, 40, 2, 3, "MEND", "Mend", 6);
 
         final String label;
         final GameArt art;
@@ -155,7 +155,24 @@ final class QuickPlayRun implements RunView {
         boolean recall = false;
         boolean turnTaken = switch (intent.commandType()) {
             case "MOVE" -> move(intent.direction());
-            case "SKIP" -> true;
+            case "SKIP" -> {
+                Terrain standing = truth(px, py);
+                int damage = switch (standing) {
+                    case SPIKES -> SPIKE_DAMAGE;
+                    case POISON_VENT -> VENT_DAMAGE;
+                    case DEEP_WATER -> WATER_DAMAGE;
+                    default -> 0;
+                };
+                if (damage > 0) {
+                    messages.add(switch (standing) {
+                        case SPIKES -> "Spikes! You take " + damage + " damage.";
+                        case POISON_VENT -> "Poison gas! You take " + damage + " damage.";
+                        default -> "Deep water drags at you. You take " + damage + " damage.";
+                    });
+                    damagePlayer(damage);
+                }
+                yield true;
+            }
             case "ATTACK" -> attack(intent.targetX(), intent.targetY());
             case "ABILITY" -> ability();
             case "EJECT" -> eject();
@@ -510,6 +527,11 @@ final class QuickPlayRun implements RunView {
      *
      * @return visible cells
      */
+    @Override
+    public String floorTheme() {
+        return "ruins";
+    }
+
     @Override
     public List<Cell> beliefCells() {
         List<Cell> cells = new ArrayList<>();

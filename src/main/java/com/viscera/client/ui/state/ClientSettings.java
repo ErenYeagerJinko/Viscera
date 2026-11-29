@@ -27,8 +27,23 @@ public final class ClientSettings {
     private static final String HIGH_CONTRAST = "access.highContrast";
     private static final String ISOMETRIC = "view.isometric";
     private static final String TUTORIAL_TIPS = "view.tutorialTips";
+    private static final String BUTTON_THEME = "ui.buttonTheme";
+    private static final String MENU_BG = "ui.menuBackground";
+    private static final String MENU_BG_LOCKED = "ui.menuBackgroundLocked";
     private static final String KEY_PREFIX = "key.";
     private static final ClientSettings SHARED = new ClientSettings();
+
+    public static final List<String> BUTTON_THEMES = List.of(
+            "default", "base", "amber", "crimson", "cyan", "magenta", "slate");
+    public static final List<String> MENU_BACKGROUNDS = List.of(
+            "main_menu_tree_purple.png",
+            "main_menu_tree_purples.png",
+            "main_menu_cave_purple.png",
+            "main_menu_cave_teal.png",
+            "run_summary_forest.png",
+            "game_over_cave_monster.png",
+            "game_over_kneeling.png"
+    );
 
     private double masterVolume = DEFAULT_VOLUME;
     private double sfxVolume = DEFAULT_VOLUME;
@@ -36,6 +51,9 @@ public final class ClientSettings {
     private boolean highContrast;
     private boolean isometricView;
     private boolean showTutorialTips = true;
+    private String buttonTheme = "default";
+    private String menuBackground = "main_menu_tree_purple.png";
+    private boolean menuBackgroundLocked;
     private final KeyBindingConfig keys = KeyBindingConfig.defaults();
 
     /**
@@ -52,6 +70,36 @@ public final class ClientSettings {
      */
     public static ClientSettings shared() {
         return SHARED;
+    }
+
+    private static java.nio.file.Path defaultFile() {
+        return java.nio.file.Path.of(System.getProperty("user.home"), ".viscera", "settings.properties");
+    }
+
+    /** Loads persisted settings from {@code ~/.viscera/settings.properties} if present. */
+    public static void loadShared() {
+        java.nio.file.Path path = defaultFile();
+        if (!java.nio.file.Files.isRegularFile(path)) {
+            return;
+        }
+        try (Reader in = java.nio.file.Files.newBufferedReader(path, java.nio.charset.StandardCharsets.UTF_8)) {
+            SHARED.copyFrom(importFrom(in).settings());
+        } catch (IOException ignored) {
+            // Keep defaults if settings file is unreadable
+        }
+    }
+
+    /** Saves shared settings to {@code ~/.viscera/settings.properties}. */
+    public static void saveShared() {
+        java.nio.file.Path path = defaultFile();
+        try {
+            java.nio.file.Files.createDirectories(path.getParent());
+            try (Writer out = java.nio.file.Files.newBufferedWriter(path, java.nio.charset.StandardCharsets.UTF_8)) {
+                SHARED.export(out);
+            }
+        } catch (IOException ignored) {
+            // Ignore write errors on read-only environments
+        }
     }
 
     /**
@@ -162,6 +210,34 @@ public final class ClientSettings {
         showTutorialTips = on;
     }
 
+    public String buttonTheme() {
+        return buttonTheme;
+    }
+
+    public void setButtonTheme(String theme) {
+        if (theme != null && BUTTON_THEMES.contains(theme)) {
+            buttonTheme = theme;
+        }
+    }
+
+    public String menuBackground() {
+        return menuBackground;
+    }
+
+    public void setMenuBackground(String bg) {
+        if (bg != null && MENU_BACKGROUNDS.contains(bg)) {
+            menuBackground = bg;
+        }
+    }
+
+    public boolean isMenuBackgroundLocked() {
+        return menuBackgroundLocked;
+    }
+
+    public void setMenuBackgroundLocked(boolean locked) {
+        menuBackgroundLocked = locked;
+    }
+
     /**
      * The key bindings. Changes to the returned object take effect straight away.
      *
@@ -181,6 +257,9 @@ public final class ClientSettings {
         highContrast = false;
         isometricView = false;
         showTutorialTips = true;
+        buttonTheme = "default";
+        menuBackground = "main_menu_tree_purple.png";
+        menuBackgroundLocked = false;
         keys.resetToDefaults();
     }
 
@@ -196,6 +275,9 @@ public final class ClientSettings {
         highContrast = other.highContrast;
         isometricView = other.isometricView;
         showTutorialTips = other.showTutorialTips;
+        buttonTheme = other.buttonTheme;
+        menuBackground = other.menuBackground;
+        menuBackgroundLocked = other.menuBackgroundLocked;
         // copy into the existing object so the game's input mapper keeps working with it
         keys.copyFrom(other.keys);
     }
@@ -214,6 +296,9 @@ public final class ClientSettings {
         p.setProperty(HIGH_CONTRAST, String.valueOf(highContrast));
         p.setProperty(ISOMETRIC, String.valueOf(isometricView));
         p.setProperty(TUTORIAL_TIPS, String.valueOf(showTutorialTips));
+        p.setProperty(BUTTON_THEME, buttonTheme);
+        p.setProperty(MENU_BG, menuBackground);
+        p.setProperty(MENU_BG_LOCKED, String.valueOf(menuBackgroundLocked));
         keys.toMap().forEach((action, keyNames) -> p.setProperty(KEY_PREFIX + action, keyNames));
         p.store(out, "Viscera settings");
     }
@@ -256,6 +341,9 @@ public final class ClientSettings {
         s.highContrast = readFlag(p, HIGH_CONTRAST, "High contrast", warnings, false);
         s.isometricView = readFlag(p, ISOMETRIC, "Isometric view", warnings, false);
         s.showTutorialTips = readFlag(p, TUTORIAL_TIPS, "In-game guide", warnings, true);
+        s.setButtonTheme(p.getProperty(BUTTON_THEME));
+        s.setMenuBackground(p.getProperty(MENU_BG));
+        s.menuBackgroundLocked = readFlag(p, MENU_BG_LOCKED, "Menu background locked", warnings, false);
         Map<String, String> keyMap = new LinkedHashMap<>();
         for (String name : p.stringPropertyNames()) {
             if (name.startsWith(KEY_PREFIX)) {

@@ -14,7 +14,7 @@ class CrawlerEnemyTest {
 
         assertEquals("Crawler", crawler.getName());
         assertEquals(CrawlerEnemy.BASE_HP, crawler.getCurrentHp());
-        assertEquals(10, crawler.getMaxHp());
+        assertEquals(20, crawler.getMaxHp());
         assertEquals(3, crawler.getAttackPower());
         assertEquals(3, crawler.getDetectionRadius());
         assertEquals(25, crawler.getBudgetCost());

@@ -30,7 +30,11 @@ public final class ProfileStore {
      * @param bestScore   best total score
      * @param hasSavedRun true when there is a run to resume
      */
-    public record Profile(String id, String name, int runsPlayed, long bestScore, boolean hasSavedRun) {
+    public record Profile(String id, String name, int runsPlayed, long bestScore, boolean hasSavedRun, int highestFloor) {
+        /** Convenience constructor defaulting {@code highestFloor} to 1. */
+        public Profile(String id, String name, int runsPlayed, long bestScore, boolean hasSavedRun) {
+            this(id, name, runsPlayed, bestScore, hasSavedRun, 1);
+        }
     }
 
     /**
@@ -73,15 +77,15 @@ public final class ProfileStore {
 
     private static ProfileStore withSamples() {
         ProfileStore store = new ProfileStore();
-        store.add("Eren", 3, 2140, true);
-        store.add("Mikasa", 5, 3385, false);
-        store.add("Armin", 1, 610, false);
+        store.add("Eren", 3, 2140, true, 3);
+        store.add("Mikasa", 5, 3385, false, 4);
+        store.add("Armin", 1, 610, false, 1);
         return store;
     }
 
-    private void add(String name, int runs, long best, boolean saved) {
+    private void add(String name, int runs, long best, boolean saved, int highestFloor) {
         String id = "p" + nextId++;
-        profiles.put(id, new Profile(id, name, runs, best, saved));
+        profiles.put(id, new Profile(id, name, runs, best, saved, highestFloor));
     }
 
     /**

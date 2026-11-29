@@ -37,11 +37,16 @@ final class ServerRun implements RunView {
     /** Lies needed before eject unlocks (GDD). */
     static final int LIES_TO_EJECT = 2;
 
-    private static final Set<String> ENEMIES = Set.of("CRAWLER", "SENTRY", "BOMBER", "HUNTER", "WARDEN");
-    private static final Set<String> HOSTS = Set.of("GUARD", "BAT", "SCOUT", "MEDIC");
+    private static final Set<String> ENEMIES = Set.of(
+            "CRAWLER", "SENTRY", "BOMBER", "HUNTER", "LEECH", "SPITTER", "TANK", "WARDEN");
+    private static final Set<String> HOSTS = Set.of(
+            "GUARD", "BAT", "SCOUT", "MEDIC", "DIVER", "GHOST", "MINER");
     private static final Map<String, String> ABILITIES = Map.of(
-            "GUARD", "Brace", "BAT", "Echo", "SCOUT", "Flare", "MEDIC", "Mend");
-    private static final Map<String, Integer> DRAIN = Map.of("GUARD", 1, "BAT", 2, "SCOUT", 1, "MEDIC", 2);
+            "GUARD", "Brace", "BAT", "Echo", "SCOUT", "Flare", "MEDIC", "Mend",
+            "DIVER", "Hydro Blast", "GHOST", "Phase", "MINER", "Seismic Slam");
+    private static final Map<String, Integer> DRAIN = Map.of(
+            "GUARD", 1, "BAT", 1, "SCOUT", 1, "MEDIC", 2,
+            "DIVER", 1, "GHOST", 1, "MINER", 1);
 
     private final ApiClient api;
     private RunResponse current;
@@ -71,12 +76,24 @@ final class ServerRun implements RunView {
      * @return completes on the JavaFX thread with the run
      */
     static CompletableFuture<ServerRun> start(ApiClient api, long seed, String hostType, String playerId) {
+        return start(api, seed, hostType, playerId, false);
+    }
+
+    static CompletableFuture<ServerRun> start(ApiClient api, long seed, String hostType, String playerId,
+                                              boolean seedRun) {
+        return start(api, seed, hostType, playerId, seedRun, null);
+    }
+
+    static CompletableFuture<ServerRun> start(ApiClient api, long seed, String hostType, String playerId,
+                                              boolean seedRun, String seedTheme) {
         CreateRunRequest req = new CreateRunRequest();
         req.setSeed(seed);
         req.setSelectedHostType(hostType);
         boolean guest = playerId == null || playerId.isBlank();
         req.setGuest(guest);
         req.setPlayerId(guest ? null : playerId);
+        req.setSeedRun(seedRun);
+        req.setSeedTheme(seedTheme);
         return api.startRun(req).thenApply(first -> new ServerRun(api, first));
     }
 
@@ -310,6 +327,12 @@ final class ServerRun implements RunView {
                 && art(after) != null && art(after) != GameArt.PARASITE) {
             list.add(new Effect(art(after), "ability", after.getX(), after.getY()));
         }
+        for (EntityDto e : now.values()) {
+            if ("ABILITY".equals(e.getState()) && art(e) != null && art(e) != GameArt.PARASITE
+                    && (after == null || !e.getId().equals(after.getId()))) {
+                list.add(new Effect(art(e), "ability", e.getX(), e.getY()));
+            }
+        }
         return list;
     }
 
@@ -337,6 +360,12 @@ final class ServerRun implements RunView {
     @Override
     public int height() {
         return current.getFloor().getHeight();
+    }
+
+    @Override
+    public String floorTheme() {
+        String theme = current.getFloor() != null ? current.getFloor().getTheme() : null;
+        return theme != null ? theme : "hospital";
     }
 
     @Override
@@ -432,8 +461,8 @@ final class ServerRun implements RunView {
         if (type.startsWith("PARASITE")) {
             return GameArt.PARASITE;
         }
-        for (String name : List.of("GUARD", "BAT", "SCOUT", "MEDIC", "CRAWLER", "SENTRY", "BOMBER", "HUNTER",
-                "WARDEN")) {
+        for (String name : List.of("GUARD", "BAT", "SCOUT", "MEDIC", "DIVER", "GHOST", "MINER",
+                "CRAWLER", "SENTRY", "BOMBER", "HUNTER", "LEECH", "SPITTER", "TANK", "WARDEN")) {
             if (type.contains(name)) {
                 return GameArt.valueOf(name);
             }

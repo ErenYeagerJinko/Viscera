@@ -80,7 +80,11 @@ public final class Page extends BorderPane {
      */
     public static StackPane backdrop(Node content) {
         StackPane backdrop = new StackPane();
-        java.net.URL bg = Page.class.getResource("/backgrounds/main_menu_tree_purple.png");
+        String bgName = com.viscera.client.ui.state.ClientSettings.shared().menuBackground();
+        java.net.URL bg = Page.class.getResource("/backgrounds/" + bgName);
+        if (bg == null) {
+            bg = Page.class.getResource("/backgrounds/main_menu_tree_purple.png");
+        }
         if (bg != null) {
             Region art = new Region();
             art.setStyle("-fx-background-image: url('" + bg.toExternalForm()

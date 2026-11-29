@@ -53,7 +53,7 @@ class WardenBossBehaviorTest {
     @DisplayName("Should cast 3x3 suppression zones centered on player in Phase 2")
     void testPhase2SuppressionZones() {
         WardenBossEnemy warden = new WardenBossEnemy("boss", new Position(5, 5));
-        warden.takeDamage(25); // Drops to 35 HP -> triggers Phase 2
+        warden.takeDamage(45); // Drops to 75 HP -> triggers Phase 2
         board.addEntity(warden);
 
         assertEquals(2, warden.getCurrentPhase());
@@ -72,7 +72,7 @@ class WardenBossBehaviorTest {
     @DisplayName("Should telegraph strike when stepping into adjacency in Phase 3")
     void testPhase3AdjacencyTelegraph() {
         WardenBossEnemy warden = new WardenBossEnemy("boss", new Position(5, 5));
-        warden.takeDamage(45); // Drops to 15 HP -> triggers Phase 3
+        warden.takeDamage(85); // Drops to 35 HP -> triggers Phase 3
         board.addEntity(warden);
 
         assertEquals(3, warden.getCurrentPhase());

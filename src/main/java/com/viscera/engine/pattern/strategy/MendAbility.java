@@ -18,7 +18,7 @@ public class MendAbility implements HostAbility {
 
     public static final String ABILITY_NAME = "Mend";
     public static final int COOLDOWN_TURNS = 6;
-    public static final int HEAL_AMOUNT = 5;
+    public static final int HEAL_AMOUNT = 10;
 
     public MendAbility() {
     }

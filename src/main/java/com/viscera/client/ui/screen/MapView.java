@@ -50,7 +50,12 @@ final class MapView {
 
     /** Builds the matching renderer for the visible cells. */
     CanvasRenderer renderer(List<Cell> cells) {
-        return isometric ? new IsometricRenderer(columns, rows, cells) : new TopDownRenderer(columns, rows, cells);
+        return renderer(cells, "hospital");
+    }
+
+    /** Builds the matching renderer for the visible cells with a floor tile theme. */
+    CanvasRenderer renderer(List<Cell> cells, String theme) {
+        return isometric ? new IsometricRenderer(columns, rows, cells) : new TopDownRenderer(columns, rows, cells, theme);
     }
 
     double pixelWidth() {

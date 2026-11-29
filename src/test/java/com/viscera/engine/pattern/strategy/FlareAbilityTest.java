@@ -31,7 +31,7 @@ class FlareAbilityTest {
         FlareAbility flare = new FlareAbility(remoteTarget);
 
         assertEquals("Flare", flare.getAbilityName());
-        assertEquals(4, flare.getCooldownTurns());
+        assertEquals(7, flare.getCooldownTurns());
 
         Tile centerTile = floor.getTile(remoteTarget);
         assertFalse(centerTile.isVerified());
@@ -43,16 +43,16 @@ class FlareAbilityTest {
     }
 
     @Test
-    @DisplayName("Should produce exact 3x3 bounding box of 9 positions")
+    @DisplayName("Should reveal large area (radius 8) bounded by floor")
     void testRevealedArea() {
         Floor floor = new Floor(1, 10, 10);
         FlareAbility flare = new FlareAbility();
         List<Position> area = flare.getRevealedArea(new Position(5, 5), floor);
 
-        assertEquals(9, area.size());
+        assertEquals(100, area.size());
         assertTrue(area.contains(new Position(4, 4)));
         assertTrue(area.contains(new Position(5, 5)));
         assertTrue(area.contains(new Position(6, 6)));
-        assertFalse(area.contains(new Position(3, 5)));
+        assertTrue(area.contains(new Position(0, 0)));
     }
 }

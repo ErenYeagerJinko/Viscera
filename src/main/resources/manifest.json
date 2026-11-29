@@ -1,0 +1,31 @@
+{
+  "name": "Viscera: Hollow Hosts Asset Manifest",
+  "version": "2.0.0",
+  "backgrounds": [
+    "backgrounds/main_menu_tree_purple.png",
+    "backgrounds/main_menu_tree_purples.png",
+    "backgrounds/main_menu_cave_purple.png",
+    "backgrounds/main_menu_cave_teal.png",
+    "backgrounds/run_summary_forest.png",
+    "backgrounds/game_over_cave_monster.png",
+    "backgrounds/game_over_kneeling.png"
+  ],
+  "uiThemes": ["default", "base", "amber", "crimson", "cyan", "magenta", "slate"],
+  "floorThemes": ["hospital", "factory", "forest", "monster_home", "boss_floor", "ruins"],
+  "characters": {
+    "parasite": "character/parasite",
+    "hosts": ["guard", "medic", "bat", "miner", "diver", "scout", "ghost"],
+    "enemies": ["crawler", "sentry", "bomber", "leech", "spitter", "hunter", "tank", "boss_warden"]
+  },
+  "hazards": [
+    "environment/hazards/spikes",
+    "environment/hazards/poison_gas_vent",
+    "environment/hazards/water"
+  ],
+  "effects": [
+    "effects/caught_lies",
+    "effects/echo_pulse",
+    "effects/shimmer",
+    "effects/take_damage"
+  ]
+}

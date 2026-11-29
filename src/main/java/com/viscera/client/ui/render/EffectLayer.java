@@ -71,7 +71,7 @@ public final class EffectLayer {
     /** How big each burst is drawn, in tiles across. */
     private static final Map<String, Double> SIZES = Map.of(
             "damage", 1.3, "bomber_explosion", 2.4, "possession", 1.9, "lie_caught", 1.5,
-            "brace", 1.5, "echo_pulse", 2.6, "flare", 1.9, "mend", 1.4);
+            "brace", 1.5, "echo_pulse", 2.6, "flare", 1.9, "mend", 1.4, "seismic_slam", 3.0);
     private static final Map<String, Image[]> FRAMES = new HashMap<>();
     private static final Color HURT = Color.web("#E8553D");
     private static final Color DEALT = Color.web("#E7D96B");
@@ -149,6 +149,26 @@ public final class EffectLayer {
         if (reducedMotion) {
             return;
         }
+        if ("seismic_slam".equals(burst.effect())) {
+            double elapsed = now - burst.started();
+            double duration = 0.55;
+            if (elapsed < 0 || elapsed > duration) {
+                return;
+            }
+            double t = elapsed / duration;
+            double maxRadius = tile * 1.5;
+            double r = tile * 0.4 + (maxRadius - tile * 0.4) * t;
+            gc.save();
+            gc.setGlobalAlpha(1.0 - t);
+            gc.setStroke(Color.web("#7DE3D1"));
+            gc.setLineWidth(Math.max(2.0, tile * 0.1));
+            gc.strokeOval(cx - r, cy - r, r * 2, r * 2);
+            gc.setStroke(Color.web("#E7D96B"));
+            gc.setLineWidth(Math.max(1.5, tile * 0.06));
+            gc.strokeRect(cx - tile * 1.5, cy - tile * 1.5, tile * 3.0, tile * 3.0);
+            gc.restore();
+            return;
+        }
         Image[] frames = frames(burst.effect());
         int index = burstIndex(frames.length, now - burst.started());
         if (index < 0) {
@@ -197,15 +217,20 @@ public final class EffectLayer {
             if (name.equals("possession")) {
                 return slice("/effects/effects_possession-burst.png");
             }
+            String folder = switch (name) {
+                case "lie_caught" -> "caught_lies";
+                case "damage" -> "take_damage";
+                default -> name;
+            };
             List<Image> list = new ArrayList<>();
-            for (int i = 0; i < 32; i++) {
-                URL url = EffectLayer.class.getResource(String.format("/effects/%s/%s_%02d.png", name, name, i));
+            for (int i = 1; i <= 32; i++) {
+                URL url = EffectLayer.class.getResource(String.format("/effects/%s/%s_%02d.png", folder, folder, i));
                 if (url == null) {
-                    break;
+                    continue;
                 }
                 Image image = new Image(url.toExternalForm());
                 if (image.isError()) {
-                    break;
+                    continue;
                 }
                 list.add(image);
             }

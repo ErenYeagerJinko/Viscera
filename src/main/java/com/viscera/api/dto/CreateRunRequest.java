@@ -21,6 +21,10 @@ public class CreateRunRequest implements Serializable {
     private String selectedHostType = "GUARD";
     /** Whether this is a guest run, which is not saved. */
     private boolean isGuest = false;
+    /** Whether this is an explicit seed run (uses monster_home theme by default). */
+    private boolean seedRun = false;
+    /** Optional floor theme for custom seed runs. */
+    private String seedTheme;
 
     /**
      * Creates an empty CreateRunRequest, for JSON.
@@ -78,6 +82,22 @@ public class CreateRunRequest implements Serializable {
      */
     public void setPlayerId(String playerId) {
         this.playerId = playerId;
+    }
+
+    public boolean isSeedRun() {
+        return seedRun;
+    }
+
+    public void setSeedRun(boolean seedRun) {
+        this.seedRun = seedRun;
+    }
+
+    public String getSeedTheme() {
+        return seedTheme;
+    }
+
+    public void setSeedTheme(String seedTheme) {
+        this.seedTheme = seedTheme;
     }
 
     /**

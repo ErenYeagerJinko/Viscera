@@ -20,7 +20,11 @@ import com.viscera.engine.generation.FloorGenerator;
 import com.viscera.engine.generation.SeededRandom;
 import com.viscera.engine.model.BatHost;
 import com.viscera.engine.model.Direction;
+import com.viscera.engine.model.DiverHost;
 import com.viscera.engine.model.Enemy;
+import com.viscera.engine.model.EntityState;
+import com.viscera.engine.model.GhostHost;
+import com.viscera.engine.model.MinerHost;
 import com.viscera.engine.model.Section;
 import com.viscera.engine.model.Tile;
 import com.viscera.engine.model.TileType;
@@ -136,6 +140,12 @@ public class RunServiceImpl implements RunService {
 
         FloorGenerator floorGenerator = new FloorGenerator(seed);
         Floor floor = floorGenerator.generateFloor(1);
+        if (guest) {
+            floor.setTheme("ruins");
+        } else if (req.isSeedRun()) {
+            String chosen = req.getSeedTheme();
+            floor.setTheme(chosen != null && !chosen.isBlank() ? chosen : "monster_home");
+        }
 
         Position startPos = (floor.getStartPosition() != null)
                 ? floor.getStartPosition() : new Position(1, 1);
@@ -271,6 +281,7 @@ public class RunServiceImpl implements RunService {
         Position at = host.getPosition();
         Floor floor = engine.getBoard().getCurrentFloor();
         ability.execute(engine.getBoard(), parasite, engine.getRunState());
+        host.setCurrentState(EntityState.ABILITY);
         // Echo and Flare verify what they reveal, so lies among those tiles are caught (GDD D.6)
         String said;
         if (host instanceof BatHost) {
@@ -282,7 +293,13 @@ public class RunServiceImpl implements RunService {
         } else if (host instanceof GuardHost) {
             said = "Brace: you take half damage for 2 turns.";
         } else if (host instanceof MedicHost) {
-            said = "Mend: your host recovers some life.";
+            said = "Mend: your host recovers 10 life.";
+        } else if (host instanceof DiverHost) {
+            said = "Hydro Blast: pressurized wave hits enemies within 3 tiles.";
+        } else if (host instanceof GhostHost) {
+            said = "Phase: 3 charges to pass through walls, hazards, or attacks.";
+        } else if (host instanceof MinerHost) {
+            said = "Seismic Slam: 3x3 shockwave damages nearby enemies.";
         } else {
             said = "Your host used its ability.";
         }
@@ -394,7 +411,7 @@ public class RunServiceImpl implements RunService {
         );
 
         RunState runState = session.getTurnEngine().getRunState();
-        int partialScore = completed ? 0 : (runState.getFloorTurnCount() * 5 + runState.getFloorLiesCaught() * 15);
+        int partialScore = completed ? 0 : Math.max(0, runState.getFloorTurnCount() * 5 - runState.getFloorLiesCaught() * 15);
         int finalScore = runState.getTotalScore() + partialScore;
         int floorsCleared = Math.max(0, session.getFloorNumber() - (completed ? 0 : 1));
         int liesCaught = runState.getTotalLiesCaught();
@@ -638,7 +655,7 @@ public class RunServiceImpl implements RunService {
                     // every unverified tile shimmers the same way, so the view never tells a true memory
                     // from a false one; it also keeps previewed tiles (not shimmering) apart from
                     // memories; a believed hazard is never sent as a hazard (GDD FR-S1, D-13)
-                    String shown = !verified && believed.isHazard() ? TileType.FLOOR.name() : believed.name();
+                    String shown = !verified && believed.isHazard() ? "CAUTION" : believed.name();
                     tileDtos.add(new TileDto(x, y, shown, !verified, verified));
                 }
                 // tiles the host knows nothing about are not sent at all, so they stay dark
@@ -646,6 +663,7 @@ public class RunServiceImpl implements RunService {
         }
 
         FloorDto floorDto = new FloorDto(width, height, tileDtos);
+        floorDto.setTheme(floor.getTheme());
 
         // only what the parasite can see is sent: itself, its host, anything in view, and enemies
         // that announce an attack (GDD App. D.3, FR-S1); the rest of the floor stays unknown
@@ -668,6 +686,7 @@ public class RunServiceImpl implements RunService {
             int maxHp = (e instanceof Parasite) ? Parasite.DEFAULT_HOSTLESS_TURNS : e.getMaxHp();
             EntityDto dto = new EntityDto(e.getId(), e.getName(), e.getPosition().getX(), e.getPosition().getY(),
                     hp, maxHp, announced, attack != null ? "ATTACK" : next != null ? "MOVE" : null);
+            dto.setState(e.getCurrentState().name());
             if (attack != null) {
                 dto.setAttackX(attack.getX());
                 dto.setAttackY(attack.getY());
@@ -732,6 +751,9 @@ public class RunServiceImpl implements RunService {
             case "SCOUT" -> new ScoutHost(id, pos);
             case "BAT" -> new BatHost(id, pos);
             case "MEDIC" -> new MedicHost(id, pos);
+            case "DIVER" -> new DiverHost(id, pos);
+            case "GHOST" -> new GhostHost(id, pos);
+            case "MINER" -> new MinerHost(id, pos);
             default -> new GuardHost(id, pos);
         };
     }

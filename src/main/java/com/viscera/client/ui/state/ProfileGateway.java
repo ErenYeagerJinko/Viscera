@@ -167,7 +167,8 @@ public interface ProfileGateway {
 
         static Profile toProfile(ProfileDto dto) {
             // run counts live on the leaderboard; the profile record doesn't carry them
-            return new Profile(dto.getPlayerId(), dto.getUsername(), 0, 0, dto.isHasSavedRun());
+            return new Profile(dto.getPlayerId(), dto.getUsername(), 0, 0,
+                    dto.isHasSavedRun(), Math.max(1, dto.getHighestFloor()));
         }
     }
 }

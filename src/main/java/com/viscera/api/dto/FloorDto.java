@@ -19,6 +19,8 @@ public class FloorDto implements Serializable {
     private int width;
     /** Height in tiles. */
     private int height;
+    /** Visual tile theme (hospital, factory, forest, monster_home, boss_floor, ruins). */
+    private String theme;
     /** The tiles. */
     private List<TileDto> tiles;
 
@@ -94,6 +96,14 @@ public class FloorDto implements Serializable {
      */
     public void setTiles(List<TileDto> tiles) {
         this.tiles = (tiles != null) ? new ArrayList<>(tiles) : new ArrayList<>();
+    }
+
+    public String getTheme() {
+        return theme;
+    }
+
+    public void setTheme(String theme) {
+        this.theme = theme;
     }
 
     @Override

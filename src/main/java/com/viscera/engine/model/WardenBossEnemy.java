@@ -17,13 +17,13 @@ public class WardenBossEnemy extends Enemy {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    public static final int BASE_HP = 60;
+    public static final int BASE_HP = 120;
     public static final int BASE_POWER = 8;
     public static final int BASE_DETECTION_RADIUS = 10;
     public static final int BUDGET_COST = 150;
 
-    public static final int PHASE_1_THRESHOLD = 40;
-    public static final int PHASE_2_THRESHOLD = 20;
+    public static final int PHASE_1_THRESHOLD = 80;
+    public static final int PHASE_2_THRESHOLD = 40;
     public static final int ADD_SPAWN_INTERVAL = 4; // turns between summoning minion reinforcements
 
     private int currentPhase;
@@ -35,7 +35,7 @@ public class WardenBossEnemy extends Enemy {
     }
 
     public WardenBossEnemy(String id, Position pos) {
-        super(id, "The Warden", pos, BASE_HP, BASE_POWER, BASE_DETECTION_RADIUS, BUDGET_COST);
+        super(id, "The Warden", pos, BASE_HP, BASE_POWER, BASE_DETECTION_RADIUS, BUDGET_COST, BOSS_ATTACK_RANGE);
         this.currentPhase = 1;
         this.turnsUntilAddSpawn = ADD_SPAWN_INTERVAL;
         this.suppressionZones = new ArrayList<>();

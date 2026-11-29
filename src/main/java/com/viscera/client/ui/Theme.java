@@ -649,6 +649,57 @@ public final class Theme {
                 .encodeToString(HIGH_CONTRAST_CSS.getBytes(StandardCharsets.UTF_8));
     }
 
+    private static final java.util.Map<javafx.scene.Scene, String> ACTIVE_BUTTON_THEMES = new java.util.WeakHashMap<>();
+
+    /**
+     * Applies one of the textured button themes from {@code resources/ui/<theme>/}
+     * (idle, hover, pressed, disabled) to the given scene.
+     */
+    public static void applyButtonTheme(javafx.scene.Scene scene, String theme) {
+        if (scene == null) {
+            return;
+        }
+        String previous = ACTIVE_BUTTON_THEMES.remove(scene);
+        if (previous != null) {
+            scene.getStylesheets().remove(previous);
+        }
+        if (theme == null || theme.isBlank() || "default".equalsIgnoreCase(theme)) {
+            return;
+        }
+        String safe = theme;
+        java.net.URL idle = Theme.class.getResource("/ui/" + safe + "/idle_01.png");
+        java.net.URL hover = Theme.class.getResource("/ui/" + safe + "/hover_01.png");
+        java.net.URL pressed = Theme.class.getResource("/ui/" + safe + "/pressed_01.png");
+        java.net.URL disabled = Theme.class.getResource("/ui/" + safe + "/disabled_01.png");
+        if (idle == null || hover == null || pressed == null || disabled == null) {
+            return;
+        }
+        String css = """
+                .button, .menu-button {
+                    -fx-background-image: url('%s');
+                    -fx-background-size: 100%% 100%%;
+                    -fx-background-repeat: no-repeat;
+                    -fx-background-color: transparent;
+                    -fx-border-color: transparent;
+                }
+                .button:hover, .menu-button:hover {
+                    -fx-background-image: url('%s');
+                }
+                .button:pressed, .menu-button:pressed {
+                    -fx-background-image: url('%s');
+                }
+                .button:disabled, .menu-button:disabled {
+                    -fx-background-image: url('%s');
+                    -fx-opacity: 0.72;
+                }
+                """.formatted(idle.toExternalForm(), hover.toExternalForm(),
+                pressed.toExternalForm(), disabled.toExternalForm());
+        String dataUrl = "data:text/css;base64," + Base64.getEncoder()
+                .encodeToString(css.getBytes(StandardCharsets.UTF_8));
+        ACTIVE_BUTTON_THEMES.put(scene, dataUrl);
+        scene.getStylesheets().add(dataUrl);
+    }
+
     private static final String HIGH_CONTRAST_CSS = """
             .root {
                 -fx-background-color: #000000;

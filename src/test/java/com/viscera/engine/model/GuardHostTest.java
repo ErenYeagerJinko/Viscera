@@ -14,7 +14,7 @@ class GuardHostTest {
 
         assertEquals("Guard", guard.getName());
         assertEquals(GuardHost.BASE_HP, guard.getCurrentHp());
-        assertEquals(30, guard.getMaxHp());
+        assertEquals(60, guard.getMaxHp());
         assertEquals(1, guard.getLifeDrainPerTurn());
         assertEquals(0.70f, guard.getBeliefAccuracy(), 0.001f);
         assertEquals(6, guard.getBasicAttackDamage());
@@ -31,7 +31,7 @@ class GuardHostTest {
     void testTurnDrain() {
         GuardHost guard = new GuardHost(new Position(0, 0));
         guard.applyTurnDrain();
-        assertEquals(29, guard.getCurrentHp());
+        assertEquals(59, guard.getCurrentHp());
     }
 
     @Test

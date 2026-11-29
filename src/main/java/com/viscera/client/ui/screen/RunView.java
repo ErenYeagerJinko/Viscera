@@ -227,4 +227,9 @@ interface RunView {
 
     /** Hosts possessed so far, in order. */
     List<String> hostsUsed();
+
+    /** Visual tile theme for the current floor. */
+    default String floorTheme() {
+        return "hospital";
+    }
 }

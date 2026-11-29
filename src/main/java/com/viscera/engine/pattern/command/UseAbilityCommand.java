@@ -1,10 +1,13 @@
 package com.viscera.engine.pattern.command;
 
 import com.viscera.engine.model.BatHost;
+import com.viscera.engine.model.DiverHost;
 import com.viscera.engine.model.GameBoard;
+import com.viscera.engine.model.GhostHost;
 import com.viscera.engine.model.GuardHost;
 import com.viscera.engine.model.Host;
 import com.viscera.engine.model.MedicHost;
+import com.viscera.engine.model.MinerHost;
 import com.viscera.engine.model.Parasite;
 import com.viscera.engine.model.RunState;
 import com.viscera.engine.model.ScoutHost;
@@ -12,7 +15,10 @@ import com.viscera.engine.pattern.strategy.BraceAbility;
 import com.viscera.engine.pattern.strategy.EchoAbility;
 import com.viscera.engine.pattern.strategy.FlareAbility;
 import com.viscera.engine.pattern.strategy.HostAbility;
+import com.viscera.engine.pattern.strategy.HydroBlastAbility;
 import com.viscera.engine.pattern.strategy.MendAbility;
+import com.viscera.engine.pattern.strategy.PhaseAbility;
+import com.viscera.engine.pattern.strategy.SeismicSlamAbility;
 
 import java.io.Serial;
 import java.util.Objects;
@@ -58,6 +64,12 @@ public class UseAbilityCommand implements Command {
             return new FlareAbility();
         } else if (host instanceof MedicHost) {
             return new MendAbility();
+        } else if (host instanceof DiverHost) {
+            return new HydroBlastAbility();
+        } else if (host instanceof GhostHost) {
+            return new PhaseAbility();
+        } else if (host instanceof MinerHost) {
+            return new SeismicSlamAbility();
         }
 
         String sig = host.getSignatureAbilityName();
@@ -66,6 +78,9 @@ public class UseAbilityCommand implements Command {
             if ("Echo".equalsIgnoreCase(sig)) return new EchoAbility();
             if ("Flare".equalsIgnoreCase(sig)) return new FlareAbility();
             if ("Mend".equalsIgnoreCase(sig)) return new MendAbility();
+            if ("Hydro Blast".equalsIgnoreCase(sig)) return new HydroBlastAbility();
+            if ("Phase".equalsIgnoreCase(sig)) return new PhaseAbility();
+            if ("Seismic Slam".equalsIgnoreCase(sig)) return new SeismicSlamAbility();
         }
         return null;
     }

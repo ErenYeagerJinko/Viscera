@@ -14,8 +14,8 @@ class BatHostTest {
 
         assertEquals("Bat", bat.getName());
         assertEquals(BatHost.BASE_HP, bat.getCurrentHp());
-        assertEquals(18, bat.getMaxHp());
-        assertEquals(2, bat.getLifeDrainPerTurn());
+        assertEquals(36, bat.getMaxHp());
+        assertEquals(1, bat.getLifeDrainPerTurn());
         assertEquals(0.80f, bat.getBeliefAccuracy(), 0.001f);
         assertEquals(4, bat.getBasicAttackDamage());
         assertEquals(1, bat.getBasicAttackRange());
@@ -26,11 +26,15 @@ class BatHostTest {
     }
 
     @Test
-    @DisplayName("BatHost applies 2 HP drain per turn")
+    @DisplayName("BatHost drains 1 HP every 2 moves")
     void testTurnDrain() {
         BatHost bat = new BatHost(new Position(0, 0));
         bat.applyTurnDrain();
-        assertEquals(16, bat.getCurrentHp());
+        assertEquals(36, bat.getCurrentHp());
+        bat.onHostMove();
+        assertEquals(36, bat.getCurrentHp());
+        bat.onHostMove();
+        assertEquals(35, bat.getCurrentHp());
     }
 
     @Test
@@ -38,6 +42,6 @@ class BatHostTest {
     void testHazardDamageDoubling() {
         BatHost bat = new BatHost(new Position(0, 0));
         bat.takeHazardDamage(5); // 5 base hazard damage -> 10 damage
-        assertEquals(8, bat.getCurrentHp());
+        assertEquals(26, bat.getCurrentHp());
     }
 }

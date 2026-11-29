@@ -14,6 +14,7 @@ public abstract class Entity implements Serializable {
     protected int currentHp;
     protected int maxHp;
     protected boolean alive;
+    protected EntityState currentState = EntityState.IDLE;
 
     public Entity(String id, String name, Position position, int maxHp) {
         this.id = Objects.requireNonNull(id, "id must not be null");
@@ -68,6 +69,14 @@ public abstract class Entity implements Serializable {
 
     public void setAlive(boolean alive) {
         this.alive = alive;
+    }
+
+    public EntityState getCurrentState() {
+        return currentState != null ? currentState : EntityState.IDLE;
+    }
+
+    public void setCurrentState(EntityState currentState) {
+        this.currentState = (currentState != null) ? currentState : EntityState.IDLE;
     }
 
     public void takeDamage(int amount) {

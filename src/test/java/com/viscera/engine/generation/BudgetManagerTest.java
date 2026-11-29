@@ -12,17 +12,17 @@ class BudgetManagerTest {
     void testFloorScaling() {
         BudgetManager b1 = new BudgetManager(1);
         assertEquals(100, b1.getRemainingThreatBudget());
-        assertEquals(50, b1.getRemainingHazardBudget());
+        assertEquals(100, b1.getRemainingHazardBudget());
 
         BudgetManager b3 = new BudgetManager(3);
         assertEquals(300, b3.getRemainingThreatBudget());
-        assertEquals(150, b3.getRemainingHazardBudget());
+        assertEquals(300, b3.getRemainingHazardBudget());
     }
 
     @Test
     @DisplayName("Should deduct spent threat and hazard points correctly")
     void testSpendBudget() {
-        BudgetManager budget = new BudgetManager(2); // 200 threat, 100 hazard
+        BudgetManager budget = new BudgetManager(2); // 200 threat, 200 hazard
 
         assertTrue(budget.canAffordEnemy(50));
         budget.spendEnemyBudget(50);
@@ -30,7 +30,7 @@ class BudgetManagerTest {
 
         assertTrue(budget.canAffordHazard(40));
         budget.spendHazardBudget(40);
-        assertEquals(60, budget.getRemainingHazardBudget());
+        assertEquals(160, budget.getRemainingHazardBudget());
     }
 
     @Test
@@ -50,10 +50,10 @@ class BudgetManagerTest {
         budget.spendHazardBudget(20);
 
         assertEquals(50, budget.getRemainingThreatBudget());
-        assertEquals(30, budget.getRemainingHazardBudget());
+        assertEquals(80, budget.getRemainingHazardBudget());
 
         budget.reset();
         assertEquals(100, budget.getRemainingThreatBudget());
-        assertEquals(50, budget.getRemainingHazardBudget());
+        assertEquals(100, budget.getRemainingHazardBudget());
     }
 }

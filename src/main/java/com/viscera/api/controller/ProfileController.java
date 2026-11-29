@@ -76,8 +76,17 @@ public final class ProfileController implements RouteGroup {
     }
 
     private ProfileDto markSave(ProfileDto profile) throws Exception {
-        if (saves != null && profile != null && profile.getPlayerId() != null) {
-            profile.setHasSavedRun(saves.hasActiveSave(profile.getPlayerId()));
+        if (profile != null && profile.getPlayerId() != null) {
+            if (saves != null) {
+                profile.setHasSavedRun(saves.hasActiveSave(profile.getPlayerId()));
+            }
+            if (leaderboard != null) {
+                int maxCleared = 0;
+                for (var entry : leaderboard.getPlayerHistory(profile.getPlayerId())) {
+                    maxCleared = Math.max(maxCleared, entry.getFloorsCleared());
+                }
+                profile.setHighestFloor(Math.max(1, maxCleared + 1));
+            }
         }
         return profile;
     }

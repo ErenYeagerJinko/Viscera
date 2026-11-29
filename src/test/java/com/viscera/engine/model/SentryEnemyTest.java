@@ -14,7 +14,7 @@ class SentryEnemyTest {
 
         assertEquals("Sentry", sentry.getName());
         assertEquals(SentryEnemy.BASE_HP, sentry.getCurrentHp());
-        assertEquals(14, sentry.getMaxHp());
+        assertEquals(28, sentry.getMaxHp());
         assertEquals(6, sentry.getAttackPower());
         assertEquals(5, sentry.getDetectionRadius());
         assertEquals(40, sentry.getBudgetCost());

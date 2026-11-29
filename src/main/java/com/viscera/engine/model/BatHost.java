@@ -6,8 +6,9 @@ public class BatHost extends Host {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    public static final int BASE_HP = 18;
-    public static final int LIFE_DRAIN_PER_TURN = 2;
+    public static final int BASE_HP = 36;
+    public static final int LIFE_DRAIN_PER_TURN = 1;
+    public static final int MOVES_PER_DRAIN = 2;
     public static final int ECHO_COOLDOWN = 5;
     public static final float BASE_ACCURACY = 0.80f;
     public static final int BASIC_ATTACK_DAMAGE = 4;
@@ -30,11 +31,12 @@ public class BatHost extends Host {
                 BASE_ACCURACY, BASIC_ATTACK_DAMAGE, BASIC_ATTACK_RANGE,
                 SIGNATURE_ABILITY, DRAWBACK);
         this.homeSectionIndex = homeSectionIndex;
+        this.movesPerLifeDrain = MOVES_PER_DRAIN;
     }
 
     @Override
     public void applyTurnDrain() {
-        takeDamage(LIFE_DRAIN_PER_TURN);
+        // Bat drains 1 life every 2 moves via onHostMove()
     }
 
     public void takeHazardDamage(int amount) {

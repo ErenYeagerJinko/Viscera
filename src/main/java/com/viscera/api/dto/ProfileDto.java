@@ -26,6 +26,8 @@ public class ProfileDto implements Serializable {
     private boolean reducedMotion = false;
     /** Whether the profile has a saved run to resume. */
     private boolean hasSavedRun = false; // filled in by the API so the client knows when to offer Resume
+    /** Highest floor unlocked for starting hosts (1-based). */
+    private int highestFloor = 1;
 
     /**
      * Creates an empty ProfileDto, for JSON.
@@ -210,6 +212,16 @@ public class ProfileDto implements Serializable {
      */
     public void setHasSavedRun(boolean hasSavedRun) {
         this.hasSavedRun = hasSavedRun;
+    }
+
+    /** Highest floor unlocked on this profile (1-based). */
+    public int getHighestFloor() {
+        return highestFloor;
+    }
+
+    /** Sets the highest floor unlocked on this profile (1-based). */
+    public void setHighestFloor(int highestFloor) {
+        this.highestFloor = Math.max(1, highestFloor);
     }
 
     @Override
