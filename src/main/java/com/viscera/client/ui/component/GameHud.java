@@ -9,44 +9,44 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
-import javafx.scene.layout.ColumnConstraints;
-import javafx.scene.layout.GridPane;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.SVGPath;
 
 import java.util.Objects;
 import java.util.function.Consumer;
 
 /**
- * Side panel with the host, trust, turn and enemy readouts and the action
- * buttons. Every value is shown as text as well as a bar, so colour is never
- * the only cue. It reads top to bottom in order of urgency: who you are and how
- * long they'll last, how far they trust you, the turn against par, the nearest
- * threat, then what you can do.
+ * Floating top-right status card (host, life bar, trust bar, turn/lies chips, and
+ * nearest enemy bar) plus an independent bottom-right row of circular glass action buttons.
  */
 public final class GameHud extends VBox {
 
+    private static final double ACTION_CIRCLE_SIZE = 48;
+
+    private static final String CIRCLE_IDLE =
+            "-fx-background-color: rgba(255, 255, 255, 0.08); "
+            + "-fx-border-color: rgba(255, 255, 255, 0.38); "
+            + "-fx-border-width: 2px; "
+            + "-fx-background-radius: 999px; "
+            + "-fx-border-radius: 999px; "
+            + "-fx-padding: 0;";
+
+    private static final String CIRCLE_HOVER =
+            "-fx-background-color: rgba(255, 255, 255, 0.18); "
+            + "-fx-border-color: rgba(255, 255, 255, 0.65); "
+            + "-fx-border-width: 2px; "
+            + "-fx-background-radius: 999px; "
+            + "-fx-border-radius: 999px; "
+            + "-fx-padding: 0;";
+
     /**
      * Everything the HUD shows for one turn.
-     *
-     * @param host           host name, or a hostless label
-     * @param life           host life, or hostless turns left
-     * @param maxLife        maximum of {@code life}
-     * @param hostless       true while the parasite has no host
-     * @param trust          trust, 0 to 100
-     * @param turn           turns taken on this floor
-     * @param par            par for this floor
-     * @param recalls        recalls left
-     * @param lies           lies caught on this host
-     * @param liesToEject    lies needed before eject unlocks
-     * @param ejectUnlocked  true when eject can be used
-     * @param abilityName    the host's ability, or {@code null} while hostless
-     * @param cooldown       moves until the ability is ready, 0 when ready
-     * @param enemyName      nearest visible enemy, or {@code null} if none
-     * @param enemyHp        that enemy's hit points
-     * @param enemyMaxHp     that enemy's maximum hit points
      */
     public record Snapshot(String host, int life, int maxLife, boolean hostless, int trust, int turn, int par,
                            int recalls, int lies, int liesToEject, boolean ejectUnlocked, String abilityName,
@@ -67,66 +67,78 @@ public final class GameHud extends VBox {
     private final Label enemyValue = new Label();
     private final ProgressBar enemyBar = meter("Enemy health", Theme.DANGER);
     private final VBox enemyBox;
+
+    private final HBox actionBar = new HBox(14);
     private final Button attack = new Button();
     private final Button ability = new Button();
     private final Button recall = new Button();
     private final Button eject = new Button();
     private final Button skip = new Button();
 
+    private final Label attackCaption = caption("Attack");
+    private final Label abilityCaption = caption("Ability");
+    private final Label recallCaption = caption("Recall");
+    private final Label ejectCaption = caption("Eject");
+    private final Label skipCaption = caption("Skip");
+
     /**
-     * Builds the HUD.
+     * Builds the top-right status HUD and the bottom-right circular action bar.
      *
-     * @param bindings keys shown on the buttons
+     * @param bindings keys shown inside each circular action button
      * @param onAction called with the action of a pressed button
      */
     public GameHud(KeyBindingConfig bindings, Consumer<GameAction> onAction) {
-        // tight enough that the HUD and the D-pad fit beside the map at 1280×720 without a scrollbar
-        super(10);
+        super(8);
         this.bindings = Objects.requireNonNull(bindings, "bindings");
         Objects.requireNonNull(onAction, "onAction");
-        getStyleClass().add(Theme.CARD_CLASS);
-        setPadding(new Insets(14));
+        setPadding(new Insets(12, 14, 12, 14));
+        setMaxWidth(248);
+        setPrefWidth(248);
+        setMaxHeight(USE_PREF_SIZE);
+        setStyle("-fx-background-color: rgba(11, 10, 15, 0.62); "
+                + "-fx-background-radius: 12px; "
+                + "-fx-border-color: rgba(255, 255, 255, 0.16); "
+                + "-fx-border-radius: 12px;");
 
         role.getStyleClass().add(Theme.EYEBROW_CLASS);
-        hostName.setStyle("-fx-font-size: 21px; -fx-font-weight: bold;");
-        VBox who = new VBox(2, role, hostName);
+        hostName.setStyle("-fx-font-size: 18px; -fx-font-weight: bold;");
+        VBox who = new VBox(1, role, hostName);
 
-        VBox life = new VBox(5, row(lifeName, lifeValue), lifeBar);
+        VBox life = new VBox(4, row(lifeName, lifeValue), lifeBar);
         Label trustName = new Label("Trust");
         trustName.getStyleClass().add(Theme.DIM_CLASS);
-        VBox trust = new VBox(5, row(trustName, trustValue), trustBar);
+        VBox trust = new VBox(4, row(trustName, trustValue), trustBar);
 
         turnChip.getStyleClass().add(Theme.CHIP_CLASS);
         liesChip.getStyleClass().add(Theme.CHIP_CLASS);
         HBox chips = new HBox(6, turnChip, liesChip);
 
         enemyName.setStyle("-fx-font-weight: bold;");
-        enemyBox = new VBox(5, row(enemyName, enemyValue), enemyBar);
-        enemyBox.setPadding(new Insets(10, 12, 10, 12));
-        enemyBox.setStyle("-fx-background-color: " + Theme.SURFACE_RAISED + "; -fx-background-radius: 8px;"
-                + " -fx-border-color: #3A2025; -fx-border-radius: 8px;");
+        enemyBox = new VBox(4, row(enemyName, enemyValue), enemyBar);
+        enemyBox.setPadding(new Insets(8, 10, 8, 10));
+        enemyBox.setStyle("-fx-background-color: rgba(20, 16, 24, 0.72); -fx-background-radius: 8px;"
+                + " -fx-border-color: rgba(226, 75, 74, 0.35); -fx-border-radius: 8px;");
 
-        Label actions = new Label("ACTIONS");
-        actions.getStyleClass().add(Theme.EYEBROW_CLASS);
-        GridPane grid = new GridPane();
-        grid.setHgap(6);
-        grid.setVgap(6);
-        ColumnConstraints half = new ColumnConstraints();
-        half.setPercentWidth(50);
-        grid.getColumnConstraints().addAll(half, half);
-        grid.add(attack, 0, 0);
-        grid.add(ability, 1, 0);
-        grid.add(recall, 0, 1);
-        grid.add(eject, 1, 1);
-        grid.add(skip, 0, 2, 2, 1);
+        getChildren().addAll(who, life, trust, chips, enemyBox);
 
-        getChildren().addAll(who, life, trust, chips, enemyBox, actions, grid);
-        VBox.setMargin(actions, new Insets(2, 0, -6, 0));
-        wire(attack, GameAction.ATTACK, onAction);
-        wire(ability, GameAction.ABILITY, onAction);
-        wire(recall, GameAction.RECALL, onAction);
-        wire(eject, GameAction.EJECT, onAction);
-        wire(skip, GameAction.SKIP, onAction);
+        actionBar.setAlignment(Pos.BOTTOM_RIGHT);
+        actionBar.setPickOnBounds(false);
+        actionBar.getChildren().addAll(
+                circleSlot(attack, GameAction.ATTACK, "M14.5 3 L21 9.5 L19 11.5 L16 8.5 L8.5 16 L11.5 19 L9.5 21 L3 14.5 L5 12.5 L6.5 14 L14 6.5 L12.5 5 Z", attackCaption, onAction),
+                circleSlot(ability, GameAction.ABILITY, "M12 2 L14.8 8.6 L22 9.3 L16.5 14 L18.2 21 L12 17.3 L5.8 21 L7.5 14 L2 9.3 L9.2 8.6 Z", abilityCaption, onAction),
+                circleSlot(recall, GameAction.RECALL, "M12 4 A8 8 0 1 1 5.6 7.2 M4 4 V9 H9", recallCaption, onAction),
+                circleSlot(eject, GameAction.EJECT, "M12 3 L19 10 H15 V17 H9 V10 H5 Z M5 19 H19 V21 H5 Z", ejectCaption, onAction),
+                circleSlot(skip, GameAction.SKIP, "M6 5 L14 12 L6 19 Z M15 5 H18 V19 H15 Z", skipCaption, onAction)
+        );
+    }
+
+    /**
+     * Individual circular action buttons for the bottom-right corner.
+     *
+     * @return the action bar container
+     */
+    public HBox actionBar() {
+        return actionBar;
     }
 
     /**
@@ -137,7 +149,6 @@ public final class GameHud extends VBox {
     public void update(Snapshot s) {
         role.setText(s.hostless() ? "HOSTLESS" : "POSSESSED HOST");
         role.setStyle(s.hostless() ? "-fx-text-fill: " + Theme.DANGER + ";" : "");
-        // the label above already says HOSTLESS, so the name doesn't repeat it
         hostName.setText(s.hostless() ? s.host().replace(" (hostless)", "") : s.host());
         if (s.hostless()) {
             lifeName.setText("⚠ Find a host");
@@ -153,52 +164,91 @@ public final class GameHud extends VBox {
         lifeBar.setProgress(s.maxLife() == 0 ? 0 : (double) s.life() / s.maxLife());
         trustValue.setText(s.trust() + " / 100");
         trustBar.setProgress(s.trust() / 100.0);
-        // par and recalls are 0 / -1 when the run doesn't report them
         turnChip.setText(s.par() > 0 ? "Turn " + s.turn() + " · par " + s.par() : "Turn " + s.turn());
         liesChip.setText(lieProgress(s.lies(), s.liesToEject()));
-        if (s.enemyName() == null) {
-            enemyName.setText("No enemy in sight");
-            enemyName.setStyle("-fx-text-fill: " + Theme.TEXT_MUTED + ";");
-            enemyValue.setText("");
-            enemyBar.setVisible(false);
-            enemyBar.setManaged(false);
-        } else {
+
+        boolean hasEnemy = s.enemyName() != null;
+        enemyBox.setVisible(hasEnemy);
+        enemyBox.setManaged(hasEnemy);
+        if (hasEnemy) {
             enemyName.setText(s.enemyName());
             enemyName.setStyle("-fx-font-weight: bold;");
             enemyValue.setText(s.enemyHp() + " / " + s.enemyMaxHp());
-            enemyBar.setVisible(true);
-            enemyBar.setManaged(true);
             enemyBar.setProgress(s.enemyMaxHp() == 0 ? 0 : (double) s.enemyHp() / s.enemyMaxHp());
         }
 
-        set(attack, "Attack", GameAction.ATTACK, s.hostless());
+        updateAction(attack, attackCaption, "Attack", GameAction.ATTACK, s.hostless(), 1.0);
         if (s.abilityName() == null) {
-            set(ability, "Ability", GameAction.ABILITY, true);
+            updateAction(ability, abilityCaption, "Ability", GameAction.ABILITY, true, 0.45);
         } else if (s.cooldown() > 0) {
-            set(ability, s.abilityName() + " " + s.cooldown(), GameAction.ABILITY, true);
+            // keep clickable so pressing it while on cooldown displays the cooldown message
+            updateAction(ability, abilityCaption, s.abilityName() + " (" + s.cooldown() + ")", GameAction.ABILITY, false, 0.55);
         } else {
-            set(ability, s.abilityName(), GameAction.ABILITY, false);
+            updateAction(ability, abilityCaption, s.abilityName(), GameAction.ABILITY, false, 1.0);
         }
-        set(recall, s.recalls() >= 0 ? "Recall " + s.recalls() : "Recall", GameAction.RECALL, s.recalls() == 0);
-        set(eject, "Eject", GameAction.EJECT, !s.ejectUnlocked());
-        set(skip, "Skip turn", GameAction.SKIP, false);
+        String recallLabel = s.recalls() >= 0 ? "Recall (" + s.recalls() + ")" : "Recall";
+        updateAction(recall, recallCaption, recallLabel, GameAction.RECALL, s.recalls() == 0, s.recalls() == 0 ? 0.45 : 1.0);
+        updateAction(eject, ejectCaption, "Eject", GameAction.EJECT, !s.ejectUnlocked(), !s.ejectUnlocked() ? 0.45 : 1.0);
+        updateAction(skip, skipCaption, "Skip", GameAction.SKIP, false, 1.0);
     }
 
-    /** A button's text with its key as a small tag beside it. */
-    private void set(Button button, String text, GameAction action, boolean disabled) {
-        Label name = new Label(text);
-        Label key = new Label(bindings.describe(action));
-        key.getStyleClass().add(Theme.CHIP_CLASS);
-        key.setStyle("-fx-padding: 0 6px; -fx-font-size: 11px;");
-        Region gap = new Region();
-        HBox.setHgrow(gap, Priority.ALWAYS);
-        HBox face = new HBox(6, name, gap, key);
-        face.setAlignment(Pos.CENTER_LEFT);
-        button.setGraphic(face);
-        button.setText(text);
+    private VBox circleSlot(Button button, GameAction action, String svgData, Label captionLabel,
+                            Consumer<GameAction> onAction) {
+        SVGPath icon = new SVGPath();
+        icon.setContent(svgData);
+        icon.setFill(Color.rgb(255, 255, 255, 0.28));
+        icon.setScaleX(0.95);
+        icon.setScaleY(0.95);
+
+        Label keyLabel = new Label(shortKey(bindings.describe(action)));
+        keyLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: rgba(255, 255, 255, 0.86);");
+
+        StackPane inside = new StackPane(icon, keyLabel);
+        inside.setAlignment(Pos.CENTER);
+
+        button.setGraphic(inside);
         button.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+        button.setMinSize(ACTION_CIRCLE_SIZE, ACTION_CIRCLE_SIZE);
+        button.setPrefSize(ACTION_CIRCLE_SIZE, ACTION_CIRCLE_SIZE);
+        button.setMaxSize(ACTION_CIRCLE_SIZE, ACTION_CIRCLE_SIZE);
+        button.setStyle(CIRCLE_IDLE);
+        button.setOnMouseEntered(e -> button.setStyle(CIRCLE_HOVER));
+        button.setOnMouseExited(e -> button.setStyle(CIRCLE_IDLE));
+        button.setFocusTraversable(false);
+        button.setTooltip(new Tooltip(action.label() + " (" + bindings.describe(action) + ")"));
+        button.setAccessibleText(action.label() + ", key " + bindings.describe(action));
+        button.setOnAction(e -> onAction.accept(action));
+
+        VBox slot = new VBox(4, button, captionLabel);
+        slot.setAlignment(Pos.CENTER);
+        slot.setPickOnBounds(false);
+        return slot;
+    }
+
+    private void updateAction(Button button, Label captionLabel, String text, GameAction action,
+                              boolean disabled, double opacity) {
+        captionLabel.setText(text);
         button.setDisable(disabled);
+        button.setOpacity(opacity);
+        captionLabel.setOpacity(opacity);
         button.setAccessibleText(text + ", key " + bindings.describe(action));
+    }
+
+    private static Label caption(String text) {
+        Label label = new Label(text);
+        label.setStyle("-fx-font-size: 10.5px; -fx-text-fill: rgba(255, 255, 255, 0.78);");
+        return label;
+    }
+
+    private static String shortKey(String key) {
+        if (key == null) {
+            return "";
+        }
+        return switch (key.toUpperCase(java.util.Locale.ROOT)) {
+            case "SPACE" -> "␣";
+            case "ENTER" -> "↵";
+            default -> key;
+        };
     }
 
     private static HBox row(Label left, Label right) {
@@ -210,19 +260,10 @@ public final class GameHud extends VBox {
         return row;
     }
 
-    private static void wire(Button button, GameAction action, Consumer<GameAction> onAction) {
-        button.setMaxWidth(Double.MAX_VALUE);
-        button.setStyle("-fx-padding: 7px 10px;");
-        // the keyboard drives the game, so the buttons don't take focus away from the map
-        button.setFocusTraversable(false);
-        button.setAccessibleText(action.label());
-        button.setOnAction(e -> onAction.accept(action));
-    }
-
     private static ProgressBar meter(String name, String color) {
         ProgressBar bar = new ProgressBar(0);
         bar.setMaxWidth(Double.MAX_VALUE);
-        bar.setPrefHeight(12);
+        bar.setPrefHeight(10);
         bar.setAccessibleText(name);
         bar.setStyle("-fx-accent: " + color + ";");
         return bar;
@@ -238,5 +279,4 @@ public final class GameHud extends VBox {
     static String lieProgress(int lies, int liesToEject) {
         return lies >= liesToEject ? "eject ready" : "lies " + lies + "/" + liesToEject;
     }
-
 }

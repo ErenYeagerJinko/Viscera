@@ -3,7 +3,6 @@ package com.viscera.client.ui.screen;
 import com.viscera.client.ui.audio.SoundEffects;
 import com.viscera.client.ui.component.BeliefOverlay;
 import com.viscera.client.ui.component.GameHud;
-import com.viscera.client.ui.component.MessageLogView;
 import com.viscera.client.ui.component.TutorialToast;
 import com.viscera.client.api.ApiExceptionHandler;
 import com.viscera.client.api.ServerConnection;
@@ -133,7 +132,8 @@ public final class GamePlayScreen implements Screen {
     private Camera2D camera;
     private Canvas canvas;
     private GameHud hud;
-    private MessageLogView log;
+    private final Label cooldownBanner = new Label();
+    private PauseTransition cooldownHide;
     private BeliefOverlay overlay;
     private TutorialToast tutorialToast;
     private final InGameTutorial tutorial = new InGameTutorial();
@@ -230,21 +230,27 @@ public final class GamePlayScreen implements Screen {
         this.player = player;
         this.seed = seed;
         this.hostType = hostType == null ? "GUARD" : hostType.toUpperCase(java.util.Locale.ROOT);
-        root.setPadding(new Insets(16));
+        root.setPadding(Insets.EMPTY);
         back.setOnAction(event -> screens.back());
         pauseButton.setOnAction(event -> pause());
         heading.setText("Floor 1   ·   Section 1 / 4");
-        heading.setStyle("-fx-font-size: 19px; -fx-font-weight: bold;");
-        Region space = new Region();
-        HBox.setHgrow(space, Priority.ALWAYS);
+        heading.setStyle("-fx-font-size: 16px; -fx-font-weight: bold;");
         Label runName = new Label(runLabel);
         runName.getStyleClass().add(com.viscera.client.ui.Theme.HINT_CLASS);
-        pauseButton.getStyleClass().add(com.viscera.client.ui.Theme.GHOST_CLASS);
-        back.getStyleClass().add(com.viscera.client.ui.Theme.GHOST_CLASS);
-        HBox header = new HBox(10, heading, space, runName, pauseButton, back);
-        header.setAlignment(Pos.CENTER_LEFT);
-        header.setPadding(new Insets(0, 0, 12, 0));
-        root.setTop(header);
+        String pillBtn = "-fx-background-color: rgba(255, 255, 255, 0.08); -fx-border-color: rgba(255, 255, 255, 0.30);"
+                + " -fx-border-radius: 999px; -fx-background-radius: 999px; -fx-padding: 4px 12px; -fx-font-size: 12px;";
+        pauseButton.setStyle(pillBtn);
+        back.setStyle(pillBtn);
+        HBox header = new HBox(10, heading, runName, pauseButton, back);
+        header.setAlignment(Pos.CENTER);
+        header.setMaxWidth(Region.USE_PREF_SIZE);
+        header.setMaxHeight(Region.USE_PREF_SIZE);
+        header.setPadding(new Insets(6, 14, 6, 14));
+        header.setStyle("-fx-background-color: rgba(11, 10, 15, 0.58); -fx-background-radius: 999px;"
+                + " -fx-border-color: rgba(255, 255, 255, 0.16); -fx-border-radius: 999px;");
+        StackPane.setAlignment(header, Pos.TOP_CENTER);
+        StackPane.setMargin(header, new Insets(14, 16, 0, 16));
+        pauseLayer.getChildren().add(header);
         root.addEventFilter(KeyEvent.KEY_PRESSED, event -> onKey(event, screens));
         pauseButton.setDisable(true);
         boolean resuming = resumeFor != null;
@@ -317,13 +323,6 @@ public final class GamePlayScreen implements Screen {
         canvas = new Canvas();
         canvas.setManaged(false);
         Pane viewport = new Pane(canvas);
-        // the map sits in a rounded frame like the panels around it
-        javafx.scene.shape.Rectangle corners = new javafx.scene.shape.Rectangle();
-        corners.setArcWidth(20);
-        corners.setArcHeight(20);
-        corners.widthProperty().bind(viewport.widthProperty());
-        corners.heightProperty().bind(viewport.heightProperty());
-        viewport.setClip(corners);
         canvas.widthProperty().bind(viewport.widthProperty());
         canvas.heightProperty().bind(viewport.heightProperty());
         viewport.widthProperty().addListener(obs -> recentre(true));
@@ -346,10 +345,36 @@ public final class GamePlayScreen implements Screen {
                     tutorialToast.hideTip();
                     root.requestFocus();
                 });
-        StackPane.setAlignment(tutorialToast, Pos.TOP_RIGHT);
-        // below the banner row, so a tip never covers the lie or preview banner
-        StackPane.setMargin(tutorialToast, new Insets(68, 16, 16, 16));
-        pauseLayer.getChildren().addAll(viewport, overlay, tutorialToast);
+        StackPane.setAlignment(tutorialToast, Pos.TOP_CENTER);
+        StackPane.setMargin(tutorialToast, new Insets(64, 16, 16, 16));
+
+        hud = new GameHud(bindings, this::onAction);
+        dpad = new VirtualDpad(this::onAction);
+        HBox actionBar = hud.actionBar();
+        StackPane.setAlignment(hud, Pos.TOP_RIGHT);
+        StackPane.setMargin(hud, new Insets(16, 16, 0, 0));
+        StackPane.setAlignment(dpad, Pos.BOTTOM_LEFT);
+        StackPane.setMargin(dpad, new Insets(0, 0, 18, 18));
+        StackPane.setAlignment(actionBar, Pos.BOTTOM_RIGHT);
+        StackPane.setMargin(actionBar, new Insets(0, 18, 18, 0));
+
+        cooldownBanner.setVisible(false);
+        cooldownBanner.setManaged(false);
+        cooldownBanner.setMouseTransparent(true);
+        cooldownBanner.setStyle("-fx-background-color: rgba(11, 10, 15, 0.78); -fx-text-fill: #F2ECE8;"
+                + " -fx-border-color: rgba(255, 255, 255, 0.28); -fx-border-radius: 999px;"
+                + " -fx-background-radius: 999px; -fx-padding: 7px 16px; -fx-font-size: 13px;");
+        StackPane.setAlignment(cooldownBanner, Pos.BOTTOM_CENTER);
+        StackPane.setMargin(cooldownBanner, new Insets(0, 0, 28, 0));
+
+        // keep the top header pill above the viewport, and float HUD/controls over the full-screen map
+        javafx.scene.Node topHeader = pauseLayer.getChildren().isEmpty() ? null : pauseLayer.getChildren().get(0);
+        pauseLayer.getChildren().clear();
+        pauseLayer.getChildren().addAll(viewport, overlay);
+        if (topHeader != null) {
+            pauseLayer.getChildren().add(topHeader);
+        }
+        pauseLayer.getChildren().addAll(hud, dpad, actionBar, cooldownBanner, tutorialToast);
         pauseLayer.setAccessibleText("Pause menu");
         pauseShade.setStyle("-fx-background-color: rgba(11, 10, 15, 0.82);");
         pauseShade.setVisible(false);
@@ -361,27 +386,6 @@ public final class GamePlayScreen implements Screen {
         pauseLayer.getChildren().add(pauseCard);
         StackPane.setAlignment(pauseCard, Pos.CENTER);
         root.setCenter(pauseLayer);
-
-        hud = new GameHud(bindings, this::onAction);
-        dpad = new VirtualDpad(this::onAction);
-        VBox side = new VBox(12, hud, dpad);
-        side.setPadding(new Insets(0, 4, 0, 12));
-        // on short screens (e.g. a laptop at 150% scaling) the HUD scrolls instead of pushing the log off screen
-        javafx.scene.control.ScrollPane sideScroll = new javafx.scene.control.ScrollPane(side);
-        sideScroll.setFitToWidth(true);
-        sideScroll.setHbarPolicy(javafx.scene.control.ScrollPane.ScrollBarPolicy.NEVER);
-        sideScroll.setPrefWidth(300);
-        sideScroll.setMinHeight(0);
-        sideScroll.setFocusTraversable(false);
-        root.setRight(sideScroll);
-
-        List<String> intro = new ArrayList<>(run.introMessages());
-        if (note != null) {
-            intro.add(note);
-        }
-        log = new MessageLogView(intro);
-        BorderPane.setMargin(log, new Insets(12, 0, 0, 0));
-        root.setBottom(log);
 
         refreshView(null);
         animation = new AnimationTimer() {
@@ -436,14 +440,30 @@ public final class GamePlayScreen implements Screen {
         }
         Optional<PlayerIntent> intent = mapper.fromAction(action, run.inputContext());
         if (intent.isEmpty()) {
-            log.add(switch (action) {
-                case ATTACK -> "No enemy in range.";
-                case ABILITY -> run.hostless() ? "You need a host to use abilities." : "Your ability isn't ready.";
-                default -> "You can't do that right now.";
-            });
+            if (action == GameAction.ABILITY && !run.hostless()) {
+                int cd = run.cooldown();
+                if (cd > 0) {
+                    showCooldownNotice("Ability on cooldown: " + cd + (cd == 1 ? " turn left." : " turns left."));
+                }
+            }
             return;
         }
         play(intent.get());
+    }
+
+    private void showCooldownNotice(String message) {
+        cooldownBanner.setText(message);
+        cooldownBanner.setManaged(true);
+        cooldownBanner.setVisible(true);
+        if (cooldownHide != null) {
+            cooldownHide.stop();
+        }
+        cooldownHide = new PauseTransition(Duration.seconds(2));
+        cooldownHide.setOnFinished(e -> {
+            cooldownBanner.setVisible(false);
+            cooldownBanner.setManaged(false);
+        });
+        cooldownHide.play();
     }
 
     private void onMapClick(MouseEvent event) {
@@ -472,7 +492,6 @@ public final class GamePlayScreen implements Screen {
             waiting = false;
             if (error != null) {
                 pending = null;
-                log.add("⚠ " + ApiExceptionHandler.friendlyMessage(error));
             } else {
                 handle(outcome);
             }
@@ -485,7 +504,6 @@ public final class GamePlayScreen implements Screen {
     }
 
     private void handle(RunView.Outcome outcome) {
-        outcome.messages().forEach(log::add);
         if (outcome.playerHit()) {
             playerHitAt = clock;
         }
@@ -648,9 +666,7 @@ public final class GamePlayScreen implements Screen {
         overlay.showTrueMap(title, seconds, () -> run.refresh().whenComplete((back, error) -> onFx(() -> {
             showingTrueMap = false;
             previewBox = null;
-            if (error != null) {
-                log.add("⚠ " + ApiExceptionHandler.friendlyMessage(error));
-            } else {
+            if (error == null) {
                 handle(back);
             }
         })));
@@ -675,14 +691,9 @@ public final class GamePlayScreen implements Screen {
             handled[0] = true;
             Relic relic = dialog.getResult();
             if (relic != null) {
-                log.add("You take " + relic.name() + ".");
                 if (run instanceof ServerRun serverRun) {
                     // the relic's effect lives on the server for the rest of the run
-                    serverRun.chooseRelic(relic.id()).whenComplete((ok, error) -> onFx(() -> {
-                        if (error != null) {
-                            log.add("⚠ " + ApiExceptionHandler.friendlyMessage(error));
-                        }
-                    }));
+                    serverRun.chooseRelic(relic.id());
                 }
             }
             // the server counts turns over the whole run; a floor's score needs that floor's own turns
@@ -695,7 +706,6 @@ public final class GamePlayScreen implements Screen {
                 // a server run carries on: the next command takes the player down a floor
                 overlay.hide();
                 runEnding = false;
-                log.add("Head on to floor " + (floor + 1) + ".");
                 if (previewAfterRelic != null) {
                     String title = previewAfterRelic;
                     previewAfterRelic = null;
@@ -945,7 +955,7 @@ public final class GamePlayScreen implements Screen {
                 (camera.x() - offsetX + w / zoom) / TopDownRenderer.TILE_SIZE,
                 (camera.y() - offsetY + h / zoom) / TopDownRenderer.TILE_SIZE};
         List<int[]> hosts = run.rememberedHosts();
-        Wayfinding.drawMinimap(gc, minimap, 18, h - minimap.getHeight() - 18,
+        Wayfinding.drawMinimap(gc, minimap, 18, 18,
                 new int[]{run.playerX(), run.playerY()}, hosts, visible);
 
         if (exitTile != null) {
