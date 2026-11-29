@@ -52,4 +52,4 @@ In the top-down view, each tile occupies 64 × 64 logical pixels (32 × 32 sourc
 
 The team supplied `audio.zip` separately. Extract its `audio/` directory into `src/main/resources/`. The original 66 files are preserved locally; their source/licence information is whatever accompanies the team's distribution (the ZIP has no licence document). Audio binaries remain outside Git like the artwork.
 
-Run `python tools/prepare-audio.py <path-to-ffmpeg>` after extraction. This creates bounded, faded PCM WAV playback copies of all effects under audio/playback, including the two OGG files and short footsteps. The original files are retained. JavaFX loads the prepared WAV when available. See [AUDIO.md](AUDIO.md) for playback and event mappings.
+No conversion or preparation step is required. JavaFX reads the original MP3/WAV resources directly. The two OGG recordings are preserved in the pack; the parasite's movement uses the built-in synthesized step fallback because JavaFX does not support OGG. See [AUDIO.md](AUDIO.md) for playback and event mappings.

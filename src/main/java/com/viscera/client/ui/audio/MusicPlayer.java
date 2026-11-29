@@ -2,52 +2,95 @@ package com.viscera.client.ui.audio;
 
 import com.viscera.client.ui.state.ClientSettings;
 import javafx.animation.KeyFrame;
+import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
 import javafx.scene.media.Media;
 import javafx.scene.media.MediaPlayer;
 import javafx.util.Duration;
 
-/** Owns one streamed music track and releases it when the screen changes. */
+/** Streams original team MP3s through JavaFX, with live soundtrack selection. */
 public final class MusicPlayer {
+    private static final double MUSIC_GAIN = 0.55;
     private static MediaPlayer player;
     private static String current;
+    private static String requested;
     private static boolean paused;
+    private static int retries;
     private static final java.util.Set<String> failed = new java.util.HashSet<>();
-    private static final Timeline VOLUME = new Timeline(new KeyFrame(Duration.millis(100), e -> updateVolume()));
+    private static final Timeline UPDATE = new Timeline(new KeyFrame(Duration.millis(100), e -> update()));
+    private static final PauseTransition LOAD_TIMEOUT = new PauseTransition(Duration.seconds(10));
     private MusicPlayer() { }
 
-    /** Starts a looping track, keeping the current position if it is already playing.
-     * @param track filename without extension under audio/background
+    /** Selects the automatic context track, respecting the player's override.
+     * @param track original filename without extension under audio/background
      */
     public static void play(String track) {
         if (!javafx.application.Platform.isFxApplicationThread()) return;
-        if (track.equals(current) && player != null) return;
-        if (failed.contains(track)) { stop(); return; }
-        stop();
-        var url = MusicPlayer.class.getResource("/audio/playback/background/" + track + ".mp3");
-        if (url == null) url = MusicPlayer.class.getResource("/audio/background/" + track + ".mp3");
-        if (url == null) return;
-        try {
-            player = new MediaPlayer(new Media(url.toExternalForm()));
-            current = track;
-            player.setCycleCount(MediaPlayer.INDEFINITE);
-            MediaPlayer created = player;
-            player.setOnError(() -> {
-                failed.add(track);
-                if (player == created) stop();
-            });
-            updateVolume();
-            VOLUME.setCycleCount(Timeline.INDEFINITE);
-            VOLUME.play();
-            player.play();
-        } catch (RuntimeException | LinkageError ex) { failed.add(track); stop(); }
+        requested = track;
+        UPDATE.setCycleCount(Timeline.INDEFINITE);
+        UPDATE.play();
+        update();
     }
 
-    private static void updateVolume() {
-        if (player != null) {
-            var settings = ClientSettings.shared();
-            if (settings.masterVolume() == 0 || settings.sfxVolume() == 0) SoundEffects.stop();
-            player.setVolume(settings.masterVolume() * settings.musicVolume() * 0.55);
+    static String selectedTrack(String context, String choice) {
+        return "automatic".equals(choice) ? context : choice;
+    }
+
+    private static void update() {
+        var settings = ClientSettings.shared();
+        String wanted = selectedTrack(requested, settings.musicTrack());
+        if (wanted == null) return;
+        if (!wanted.equals(current)) {
+            retries = 0;
+            start(wanted);
+        }
+        if (settings.masterVolume() == 0 || settings.sfxVolume() == 0) SoundEffects.stop();
+        if (player != null) player.setVolume(settings.masterVolume() * settings.musicVolume() * MUSIC_GAIN);
+    }
+
+    private static void release() {
+        LOAD_TIMEOUT.stop();
+        if (player != null) { player.dispose(); player = null; }
+    }
+
+    private static void start(String track) {
+        release();
+        current = track;
+        if (failed.contains(track)) return;
+        var url = MusicPlayer.class.getResource("/audio/background/" + track + ".mp3");
+        if (url == null) return;
+        try {
+            Media media = new Media(url.toExternalForm());
+            MediaPlayer created = new MediaPlayer(media);
+            player = created;
+            created.setCycleCount(MediaPlayer.INDEFINITE);
+            created.setVolume(ClientSettings.shared().masterVolume() * ClientSettings.shared().musicVolume() * MUSIC_GAIN);
+            Runnable failure = () -> {
+                if (player != created) return;
+                release();
+                if (retries++ == 0) {
+                    // Dispose first and retry on the next JavaFX pulse.
+                    javafx.application.Platform.runLater(() -> {
+                        if (track.equals(current) && player == null) start(track);
+                    });
+                } else {
+                    failed.add(track);
+                    System.getLogger(MusicPlayer.class.getName()).log(System.Logger.Level.WARNING,
+                            "Unable to load music track: " + track);
+                }
+            };
+            media.setOnError(failure);
+            created.setOnError(failure);
+            LOAD_TIMEOUT.setOnFinished(e -> failure.run());
+            LOAD_TIMEOUT.playFromStart();
+            created.setOnReady(() -> {
+                if (player != created) return;
+                LOAD_TIMEOUT.stop();
+                if (!paused) created.play();
+            });
+        } catch (RuntimeException | LinkageError ex) {
+            failed.add(track);
+            release();
         }
     }
 
@@ -59,11 +102,12 @@ public final class MusicPlayer {
         if (player != null) { if (paused) player.pause(); else player.play(); }
     }
 
-    /** Releases the media player and volume timer. */
+    /** Releases native playback and timers when the screen or application closes. */
     public static void stop() {
-        VOLUME.stop();
-        if (player != null) { player.dispose(); player = null; }
+        UPDATE.stop();
+        release();
         current = null;
+        requested = null;
         paused = false;
     }
 }

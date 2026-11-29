@@ -576,7 +576,7 @@ public final class GamePlayScreen implements Screen {
         if (sound != null) {
             if (sound == SoundEffects.Sound.STEP) {
                 if (run.actors().stream().anyMatch(a -> a.isPlayer() && a.moved())) {
-                    String step = run.hostless() ? "parasite/parasite_slither.wav" : switch (run.hostName().toLowerCase(java.util.Locale.ROOT)) {
+                    String step = run.hostless() ? "parasite/parasite_slither.ogg" : switch (run.hostName().toLowerCase(java.util.Locale.ROOT)) {
                         case "guard", "miner", "diver" -> "hosts/step_heavy.mp3";
                         case "bat" -> "hosts/step_bat_claws.mp3";
                         default -> "hosts/step_light.mp3";

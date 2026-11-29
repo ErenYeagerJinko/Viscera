@@ -22,6 +22,11 @@ public final class ClientSettings {
     public static final double DEFAULT_VOLUME = 0.8;
 
     private static final String MASTER = "audio.master";
+    private static final String MUSIC_TRACK = "audio.track";
+    /** Available soundtrack choices; automatic follows the current screen and floor. */
+    public static final List<String> MUSIC_TRACKS = List.of("automatic", "bgm_main_menu",
+            "bgm_shallow_caverns", "bgm_industrial_guts", "bgm_deep_sanctum",
+            "bgm_warden_encounter", "bgm_summary_ambient");
     private static final String SFX = "audio.effects";
     private static final String REDUCED_MOTION = "access.reducedMotion";
     private static final String HIGH_CONTRAST = "access.highContrast";
@@ -45,6 +50,7 @@ public final class ClientSettings {
             "game_over_kneeling.png"
     );
 
+    private String musicTrack = "automatic";
     private double musicVolume = DEFAULT_VOLUME;
     private double masterVolume = DEFAULT_VOLUME;
     private double sfxVolume = DEFAULT_VOLUME;
@@ -101,6 +107,18 @@ public final class ClientSettings {
         } catch (IOException ignored) {
             // Ignore write errors on read-only environments
         }
+    }
+
+    /** Returns the selected music track or automatic.
+     * @return stable soundtrack choice
+     */
+    public String musicTrack() { return musicTrack; }
+
+    /** Selects a soundtrack, falling back to automatic for unknown values.
+     * @param track one of MUSIC_TRACKS, or null for automatic
+     */
+    public void setMusicTrack(String track) {
+        musicTrack = track != null && MUSIC_TRACKS.contains(track) ? track : "automatic";
     }
 
     /**
@@ -263,6 +281,7 @@ public final class ClientSettings {
      * Puts every setting back to its default.
      */
     public void resetToDefaults() {
+        musicTrack = "automatic";
         musicVolume = DEFAULT_VOLUME;
         masterVolume = DEFAULT_VOLUME;
         sfxVolume = DEFAULT_VOLUME;
@@ -282,6 +301,7 @@ public final class ClientSettings {
      * @param other settings to copy
      */
     public void copyFrom(ClientSettings other) {
+        musicTrack = other.musicTrack;
         musicVolume = other.musicVolume;
         masterVolume = other.masterVolume;
         sfxVolume = other.sfxVolume;
@@ -304,6 +324,7 @@ public final class ClientSettings {
      */
     public void export(Writer out) throws IOException {
         Properties p = new Properties();
+        p.setProperty(MUSIC_TRACK, musicTrack);
         p.setProperty("audio.music", String.valueOf(musicVolume));
         p.setProperty(MASTER, String.valueOf(masterVolume));
         p.setProperty(SFX, String.valueOf(sfxVolume));
@@ -350,6 +371,9 @@ public final class ClientSettings {
         p.load(in);
         List<String> warnings = new ArrayList<>();
         ClientSettings s = new ClientSettings();
+        s.setMusicTrack(p.getProperty(MUSIC_TRACK));
+        if (p.containsKey(MUSIC_TRACK) && !MUSIC_TRACKS.contains(p.getProperty(MUSIC_TRACK)))
+            warnings.add("Unknown music track; using Automatic.");
         s.musicVolume = readVolume(p, "audio.music", "Music volume", warnings);
         s.masterVolume = readVolume(p, MASTER, "Master volume", warnings);
         s.sfxVolume = readVolume(p, SFX, "Effects volume", warnings);

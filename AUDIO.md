@@ -2,11 +2,13 @@
 
 ## Setup
 
-Extract the team's audio.zip so audio/background and audio/mainGame are directly below src/main/resources. Run `python tools/prepare-audio.py <ffmpeg-executable>` to prepare bounded, faded mono PCM WAV files under audio/playback. Originals remain unchanged; prepared effects take precedence. The script also re-encodes music as standard MP3 streams without source tags under audio/playback/background; these take precedence over originals because the originals intermittently timed out in JavaFX. Maven copies these resources into the game at build time. No build dependency or server change is needed.
+Extract the team's audio.zip so audio/background and audio/mainGame are directly below src/main/resources. Run the game normally with Maven or the IDE. JavaFX reads the original MP3 and WAV files directly; no Python, FFmpeg, conversion step or extra library is required. Audio binaries follow the existing external asset-pack workflow.
 
-Music streams through one MediaPlayer. Short effects are cached AudioClips; repeated playback of the same still-playing clip is suppressed. Missing core effects use the earlier synthesized fallback. Missing optional effects are silent. A decoder failure disables only that optional cue or music track. Master and music volume changes reach the active music within 100 ms; zero master/effects volume stops effects. Effects use their volume at trigger time.
+Music streams through one MediaPlayer. Short effects use cached AudioClips and JavaFX timers to limit each cue's playback length (160 ms for footsteps, 120 ms for UI/ticks, up to 3 seconds for stingers). Stop timers are cancelled on screen changes and exit. Original audio is never rewritten. The two OGG recordings are retained but not passed to JavaFX: parasite movement uses the existing Java-generated step fallback, and water damage uses the supplied water_splash MP3.
 
-Settings saves, imports, exports, resets and copies include audio.music. Old settings use the usual default. Gameplay pause pauses music; returning to menus or summaries replaces it. Application exit disposes the player and stops clips.
+Settings includes a Soundtrack selector with Automatic plus all six music tracks, displayed with readable titles. Selection applies within 100 ms and is saved immediately. A chosen track stays selected across screens/floors; Automatic restores context-based selection. Reset, import, export and copy preserve the choice correctly; old or invalid settings use Automatic. Master and music volume changes also apply live. Playback pauses with gameplay and is disposed on exit.
+
+If a native music load errors or does not become ready within 10 seconds, the player retries once without blocking the UI. A second failure logs the track and leaves music silent; other tracks and game effects remain available.
 
 ## Music
 
@@ -21,7 +23,7 @@ Settings saves, imports, exports, resets and copies include audio.music. Old set
 
 ## Effects
 
-Existing turn priority preserves death, floor completion, lies, possession, kills and damage over footsteps. A wait does not make a step sound. Steps use heavy/light/Bat/parasite sounds according to the current host. Prepared footstep clips last at most 160 ms.
+Existing turn priority preserves death, floor completion, lies, possession, kills and damage over footsteps. A wait does not make a step sound. Steps use heavy/light/Bat/parasite sounds according to the current host. Footstep playback is limited to 160 ms in Java.
 
 Additional confirmed events use eject, host collapse, ability, recall, preview countdown/end, relic acquisition, victory and UI selection cues. Guard/Scout choose their named ability clips; Miner shares Shockwave, Diver and Ghost share Echo until dedicated recordings are supplied. Visible announced attack tiles produce a telegraph ping on a newly observed telegraph. Hazard damage cues require both damage and a verified hazard on the player's tile.
 
@@ -41,4 +43,4 @@ Automated regression checks cover settings persistence and existing sound priori
 
 ## Validation
 
-With the current team artwork installed, Maven verify passed 723 tests with no failures, errors or skips. Native JavaFX loading passed for all six prepared music tracks and 60 prepared effects. An automated game-window check verified menu and real Quick Play rendering, music routing, master/music volume multiplication, pause/resume and live mute using a disposable profile directory and database. Listening balance is a separate manual check.
+Regression tests cover settings persistence, selection overrides, legacy/invalid settings and bounded effect durations. Native checks use only the original archive files, including live soundtrack changes, pause/resume and volume. Listening balance remains a separate manual check.
