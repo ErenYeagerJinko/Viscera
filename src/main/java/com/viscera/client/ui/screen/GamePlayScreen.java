@@ -350,13 +350,15 @@ public final class GamePlayScreen implements Screen {
 
         hud = new GameHud(bindings, this::onAction);
         dpad = new VirtualDpad(this::onAction);
-        HBox actionBar = hud.actionBar();
+        VBox actionBar = hud.actionBar();
+        HBox controls = new HBox(18, actionBar, dpad);
+        controls.setAlignment(Pos.BOTTOM_RIGHT);
+        controls.setPickOnBounds(false);
+        controls.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
         StackPane.setAlignment(hud, Pos.TOP_RIGHT);
         StackPane.setMargin(hud, new Insets(16, 16, 0, 0));
-        StackPane.setAlignment(dpad, Pos.BOTTOM_LEFT);
-        StackPane.setMargin(dpad, new Insets(0, 0, 18, 18));
-        StackPane.setAlignment(actionBar, Pos.BOTTOM_RIGHT);
-        StackPane.setMargin(actionBar, new Insets(0, 18, 18, 0));
+        StackPane.setAlignment(controls, Pos.BOTTOM_RIGHT);
+        StackPane.setMargin(controls, new Insets(0, 18, 18, 0));
 
         cooldownBanner.setVisible(false);
         cooldownBanner.setManaged(false);
@@ -374,7 +376,7 @@ public final class GamePlayScreen implements Screen {
         if (topHeader != null) {
             pauseLayer.getChildren().add(topHeader);
         }
-        pauseLayer.getChildren().addAll(hud, dpad, actionBar, cooldownBanner, tutorialToast);
+        pauseLayer.getChildren().addAll(hud, controls, cooldownBanner, tutorialToast);
         pauseLayer.setAccessibleText("Pause menu");
         pauseShade.setStyle("-fx-background-color: rgba(11, 10, 15, 0.82);");
         pauseShade.setVisible(false);
@@ -561,6 +563,7 @@ public final class GamePlayScreen implements Screen {
                     run.liesToEject(), settings.reducedMotion() || repeatLie);
         }
         if (outcome.recall() && run.trueCells() == null) {
+            bursts.add(new EffectLayer.Burst("echo_pulse", run.playerX(), run.playerY(), clock));
             // a server preview or recall: the response already holds the true map of the section
             boolean recalled = outcome.messages().stream().anyMatch(m -> m.toLowerCase(java.util.Locale.ROOT)
                     .contains("recall"));
@@ -573,6 +576,7 @@ public final class GamePlayScreen implements Screen {
                 showServerTrueMap(recalled ? "Recall" : "Section preview");
             }
         } else if (outcome.recall() && run.trueCells() != null) {
+            bursts.add(new EffectLayer.Burst("echo_pulse", run.playerX(), run.playerY(), clock));
             showingTrueMap = true;
             previewBox = boxOf(run.trueCells());
             CanvasRenderer memory = renderer;

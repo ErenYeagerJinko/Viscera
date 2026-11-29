@@ -1,6 +1,7 @@
 package com.viscera.client.ui.component;
 
 import com.viscera.client.ui.input.GameAction;
+import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Tooltip;
@@ -14,13 +15,14 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /**
- * On-screen circular arrow pad laid out in a cross so the game can be played with
- * the mouse/touch while floating cleanly over the full-screen map.
+ * On-screen circular arrow pad enclosed in an outer glass circle so the game can
+ * be played with mouse/touch while floating in the bottom-right corner.
  */
 public final class VirtualDpad extends GridPane {
 
     /** Diameter of each circular movement button in pixels. */
-    public static final double BUTTON_SIZE = 46;
+    public static final double BUTTON_SIZE = 42;
+    private static final double OUTER_SIZE = 166;
 
     private static final String GLASS_IDLE =
             "-fx-background-color: rgba(255, 255, 255, 0.08); "
@@ -41,7 +43,7 @@ public final class VirtualDpad extends GridPane {
     private final Map<GameAction, Button> buttons = new EnumMap<>(GameAction.class);
 
     /**
-     * Builds the circular diamond movement pad.
+     * Builds the enclosed circular diamond movement pad.
      *
      * @param onAction called with the pressed action
      */
@@ -49,8 +51,16 @@ public final class VirtualDpad extends GridPane {
         Objects.requireNonNull(onAction, "onAction");
         setHgap(6);
         setVgap(6);
+        setPadding(new Insets(10));
         setAlignment(Pos.CENTER);
-        setPickOnBounds(false);
+        setMinSize(OUTER_SIZE, OUTER_SIZE);
+        setPrefSize(OUTER_SIZE, OUTER_SIZE);
+        setMaxSize(OUTER_SIZE, OUTER_SIZE);
+        setStyle("-fx-background-color: rgba(255, 255, 255, 0.05); "
+                + "-fx-border-color: rgba(255, 255, 255, 0.28); "
+                + "-fx-border-width: 2px; "
+                + "-fx-background-radius: 999px; "
+                + "-fx-border-radius: 999px;");
         add(button(GameAction.MOVE_UP, "M12 4 L4 13 H9 V20 H15 V13 H20 Z", onAction), 1, 0);
         add(button(GameAction.MOVE_LEFT, "M4 12 L13 4 V9 H20 V15 H13 V20 Z", onAction), 0, 1);
         add(button(GameAction.MOVE_RIGHT, "M20 12 L11 4 V9 H4 V15 H11 V20 Z", onAction), 2, 1);
@@ -72,8 +82,8 @@ public final class VirtualDpad extends GridPane {
         SVGPath icon = new SVGPath();
         icon.setContent(svgData);
         icon.setFill(Color.rgb(255, 255, 255, 0.78));
-        icon.setScaleX(0.9);
-        icon.setScaleY(0.9);
+        icon.setScaleX(0.85);
+        icon.setScaleY(0.85);
 
         Button button = new Button();
         button.setGraphic(icon);

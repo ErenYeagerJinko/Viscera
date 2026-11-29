@@ -217,15 +217,20 @@ public final class EffectLayer {
             if (name.equals("possession")) {
                 return slice("/effects/effects_possession-burst.png");
             }
+            String folder = switch (name) {
+                case "lie_caught" -> "caught_lies";
+                case "damage" -> "take_damage";
+                default -> name;
+            };
             List<Image> list = new ArrayList<>();
-            for (int i = 0; i < 32; i++) {
-                URL url = EffectLayer.class.getResource(String.format("/effects/%s/%s_%02d.png", name, name, i));
+            for (int i = 1; i <= 32; i++) {
+                URL url = EffectLayer.class.getResource(String.format("/effects/%s/%s_%02d.png", folder, folder, i));
                 if (url == null) {
-                    break;
+                    continue;
                 }
                 Image image = new Image(url.toExternalForm());
                 if (image.isError()) {
-                    break;
+                    continue;
                 }
                 list.add(image);
             }
