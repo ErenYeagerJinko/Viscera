@@ -56,6 +56,8 @@ public final class BeliefOverlay extends StackPane {
             // the lie still shows in the log and on the HUD
             return;
         }
+        StackPane.setAlignment(banner, Pos.TOP_CENTER);
+        StackPane.setMargin(banner, new Insets(60, 0, 0, 0));
         show("⚠ Your host lied!  (" + GameHud.lieProgress(lies, liesToEject) + ")", Theme.DANGER);
         if (!reducedMotion) {
             TranslateTransition shake = new TranslateTransition(SHAKE.divide(4), banner);
@@ -78,6 +80,8 @@ public final class BeliefOverlay extends StackPane {
      */
     public void showTrueMap(String title, int seconds, Runnable onDone) {
         stopCountdown();
+        StackPane.setAlignment(banner, Pos.CENTER);
+        StackPane.setMargin(banner, Insets.EMPTY);
         int[] left = {seconds};
         show("◉  " + title + ": true map for " + left[0] + " s", Theme.SHIMMER);
         countdown = new Timeline(new KeyFrame(Duration.seconds(1), e -> {
@@ -97,6 +101,8 @@ public final class BeliefOverlay extends StackPane {
      */
     public void showSticky(String text) {
         stopCountdown();
+        StackPane.setAlignment(banner, Pos.TOP_CENTER);
+        StackPane.setMargin(banner, new Insets(60, 0, 0, 0));
         show(text, Theme.PARASITE);
         if (hideLater != null) {
             hideLater.stop();
