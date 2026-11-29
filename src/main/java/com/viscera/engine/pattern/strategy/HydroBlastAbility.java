@@ -45,14 +45,16 @@ public class HydroBlastAbility implements HostAbility {
                 if (!enemy.isAlive()) {
                     board.removeEntity(enemy);
                 } else {
-                    // Knockback 1 tile away from Diver if passable and unoccupied
+                    // Knockback 1 tile away from Diver if not on origin, passable, and unoccupied
                     int dx = Integer.compare(enemy.getPosition().getX(), origin.getX());
                     int dy = Integer.compare(enemy.getPosition().getY(), origin.getY());
-                    Position pushed = new Position(enemy.getPosition().getX() + dx, enemy.getPosition().getY() + dy);
-                    if (floor.inBounds(pushed) && !board.isOccupied(pushed)) {
-                        Tile t = floor.getTile(pushed);
-                        if (t != null && t.getActualType().isPassable()) {
-                            enemy.setPosition(pushed);
+                    if (dx != 0 || dy != 0) {
+                        Position pushed = new Position(enemy.getPosition().getX() + dx, enemy.getPosition().getY() + dy);
+                        if (floor.inBounds(pushed) && !board.isOccupied(pushed)) {
+                            Tile t = floor.getTile(pushed);
+                            if (t != null && t.getActualType().isPassable()) {
+                                enemy.setPosition(pushed);
+                            }
                         }
                     }
                 }

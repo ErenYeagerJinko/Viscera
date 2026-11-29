@@ -25,6 +25,6 @@ public class SpitterEnemy extends Enemy {
 
     @Override
     public boolean canActThisTurn(int turnCount) {
-        return alive;
+        return alive && turnCount % 2 == 0;
     }
 }

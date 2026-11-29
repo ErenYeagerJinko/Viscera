@@ -32,9 +32,9 @@ final class TutorialPages {
     static List<Page> pages(KeyBindingConfig keys) {
         return List.of(
                 new Page("You are the parasite",
-                        "You can't survive on your own. You live inside a host: a Guard, Bat, Scout or Medic, "
-                                + "and see the world through its eyes.\n\n"
-                                + "Get through five floors and the Warden's lair at the bottom. Every floor has "
+                        "You can't survive on your own. You live inside a host — Guard, Medic, Bat, Miner, "
+                                + "Diver, Scout, or Ghost — and see the world through its eyes.\n\n"
+                                + "Get through five floors, with the Warden waiting on Floor 5. Every floor has "
                                 + "four sections and one exit."),
                 new Page("Your host's memory can be wrong",
                         "The map shows what your host believes, not always what is true.\n\n"
@@ -58,8 +58,9 @@ final class TutorialPages {
                 new Page("Enemies",
                         "Enemies always show what they will do next: a mark on the tile they will move to or "
                                 + "attack. Step off a marked tile to dodge.\n\n"
-                                + "Attack hits the nearest enemy in range. Most hosts fight up close, the Scout "
-                                + "reaches 3 tiles. Each host has an ability with a cooldown counted in your moves."),
+                                + "Attack hits the nearest enemy in range. Most hosts fight up close, while the Scout "
+                                + "reaches 3 tiles. Each host has an ability with a cooldown counted in your moves "
+                                + "(for example, Scout's Flare reveals an 8-tile radius on a 7-turn cooldown)."),
                 new Page("Controls",
                         "Move: " + keys.describe(GameAction.MOVE_UP) + ", " + keys.describe(GameAction.MOVE_LEFT)
                                 + ", " + keys.describe(GameAction.MOVE_DOWN) + ", "
