@@ -83,6 +83,10 @@ public class VisceraApplication extends Application {
             }
         });
 
+        scene.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+            if (event.getTarget() instanceof javafx.scene.control.ButtonBase)
+                com.viscera.client.ui.audio.SoundEffects.playPack("ui/ui_select.mp3");
+        });
         primaryStage.setScene(scene);
         primaryStage.setMinWidth(960);
         primaryStage.setMinHeight(540);
@@ -130,6 +134,8 @@ public class VisceraApplication extends Application {
 
     /** Releases the current screen's animation and stops the game server when the window closes. */
     @Override public void stop() {
+        com.viscera.client.ui.audio.MusicPlayer.stop();
+        com.viscera.client.ui.audio.SoundEffects.stop();
         ClientSettings.saveShared();
         if (screens != null) screens.current().ifPresent(Screen::onHide);
         ServerConnection.stop();

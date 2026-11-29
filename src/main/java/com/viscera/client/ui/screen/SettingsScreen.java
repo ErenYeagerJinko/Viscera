@@ -45,6 +45,8 @@ public final class SettingsScreen implements Screen {
     private final VBox content = new VBox(16);
     private final Page root;
     private final Slider master = new Slider(0, 100, 80);
+    private final Slider music = new Slider(0, 100, 80);
+    private final Label musicValue = new Label();
     private final Slider effects = new Slider(0, 100, 80);
     private final Label masterValue = new Label();
     private final Label effectsValue = new Label();
@@ -71,6 +73,11 @@ public final class SettingsScreen implements Screen {
         root = new Page("Options", "Settings", "Changes apply straight away and are kept for next time.",
                 screens::back);
 
+        music.setAccessibleText("Music volume");
+        music.valueProperty().addListener((o, a, v) -> {
+            settings.setMusicVolume(v.doubleValue() / 100);
+            musicValue.setText(percent(v.doubleValue()));
+        });
         master.setAccessibleText("Master volume");
         effects.setAccessibleText("Effects volume");
         master.valueProperty().addListener((o, a, v) -> {
@@ -101,6 +108,7 @@ public final class SettingsScreen implements Screen {
         effects.setOnMouseReleased(e -> com.viscera.client.ui.audio.SoundEffects.play(
                 com.viscera.client.ui.audio.SoundEffects.Sound.HIT));
         audio.addRow(0, dim("Master volume"), master, masterValue);
+        audio.addRow(2, dim("Music volume"), music, musicValue);
         audio.addRow(1, dim("Effects volume"), effects, effectsValue);
 
         reducedMotion.setOnAction(e -> settings.setReducedMotion(reducedMotion.isSelected()));
@@ -340,6 +348,7 @@ public final class SettingsScreen implements Screen {
     // -------------------------------------------------------------- view
 
     private void refresh() {
+        music.setValue(settings.musicVolume() * 100);
         master.setValue(settings.masterVolume() * 100);
         effects.setValue(settings.sfxVolume() * 100);
         masterValue.setText(percent(master.getValue()));

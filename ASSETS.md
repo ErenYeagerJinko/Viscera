@@ -50,4 +50,6 @@ In the top-down view, each tile occupies 64 × 64 logical pixels (32 × 32 sourc
 
 ## Sound
 
-The game ships no audio files. `com.viscera.client.ui.audio.SoundEffects` synthesises its short effects (steps, hits, hurt, possession, caught lies, previews, floor clear, death) in code when they are first played, so there is nothing to download or license. They play at the master volume times the effects volume from Settings.
+The team supplied `audio.zip` separately. Extract its `audio/` directory into `src/main/resources/`. The original 66 files are preserved locally; their source/licence information is whatever accompanies the team's distribution (the ZIP has no licence document). Audio binaries remain outside Git like the artwork.
+
+Run `python tools/prepare-audio.py <path-to-ffmpeg>` after extraction. This creates bounded, faded PCM WAV playback copies of all effects under audio/playback, including the two OGG files and short footsteps. The original files are retained. JavaFX loads the prepared WAV when available. See [AUDIO.md](AUDIO.md) for playback and event mappings.

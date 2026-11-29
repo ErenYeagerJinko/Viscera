@@ -106,6 +106,8 @@ public final class GamePlayScreen implements Screen {
     private VBox pauseCard;
     private AnimationTimer animation;
     private Timeline hazardFlowTimer;
+    private final java.util.Set<String> audibleTelegraphs = new java.util.HashSet<>();
+    private boolean audioVisible;
     private boolean paused;
 
     private RunView run;
@@ -493,6 +495,7 @@ public final class GamePlayScreen implements Screen {
         run.play(intent).whenComplete((outcome, error) -> onFx(() -> {
             waiting = false;
             if (error != null) {
+                playCue("ui/ui_error_buzz.mp3");
                 pending = null;
             } else {
                 handle(outcome);
@@ -506,6 +509,18 @@ public final class GamePlayScreen implements Screen {
     }
 
     private void handle(RunView.Outcome outcome) {
+        java.util.Set<String> currentTelegraphs = new java.util.HashSet<>();
+        boolean newTelegraph = false;
+        for (RunView.ActorState actor : run.actors()) {
+            if (!actor.isPlayer() && !actor.vacant() && actor.targetX() >= 0 && actor.targetY() >= 0) {
+                String key = actor.art() + ":" + actor.x() + ":" + actor.y() + ":" + actor.targetX() + ":" + actor.targetY();
+                currentTelegraphs.add(key);
+                newTelegraph |= !audibleTelegraphs.contains(key);
+            }
+        }
+        audibleTelegraphs.clear();
+        audibleTelegraphs.addAll(currentTelegraphs);
+        if (newTelegraph && !run.gameOver()) playCue("enemies/telegraph_ping.mp3");
         if (outcome.playerHit()) {
             playerHitAt = clock;
         }
@@ -516,6 +531,19 @@ public final class GamePlayScreen implements Screen {
         bursts.removeIf(b -> EffectLayer.over(b.started(), clock));
         popups.removeIf(p -> EffectLayer.over(p.started(), clock));
         for (RunView.Effect e : outcome.effects()) {
+            if (e.strip().equals("eject")) playCue("parasite/parasite_eject.mp3");
+            if (e.strip().equals("ability")) {
+                String cue = switch (e.art()) {
+                    case GUARD -> "Shockwave".equalsIgnoreCase(run.abilityName()) ? "shockwave" : "brace";
+                    case BAT -> "echo";
+                    case SCOUT -> "Piercing Shot".equalsIgnoreCase(run.abilityName()) ? "piercing_shot" : "flare";
+                    case MEDIC -> "mend";
+                    case MINER -> "shockwave";
+                    case DIVER, GHOST -> "echo";
+                    default -> null;
+                };
+                if (cue != null) playCue("abilities/ability_" + cue + ".mp3");
+            }
             flourishes.add(new SpriteRenderer.Flourish(e.art(), e.strip(), e.x(), e.y(), clock));
             String burst = burstFor(e);
             if (burst != null) {
@@ -526,6 +554,7 @@ public final class GamePlayScreen implements Screen {
                 default -> false;
             };
             if (hostDied) {
+                playCue("hosts/host_collapse.mp3");
                 shake(0.30, 7); // the player's own host went down
             }
         }
@@ -545,9 +574,31 @@ public final class GamePlayScreen implements Screen {
                 outcome.lieCaught(), possessed, killed, outcome.playerHit(), outcome.crawlerHit(),
                 outcome.messages().contains(LogText.WALL), outcome.turnTaken());
         if (sound != null) {
-            SoundEffects.play(sound);
+            if (sound == SoundEffects.Sound.STEP) {
+                if (run.actors().stream().anyMatch(a -> a.isPlayer() && a.moved())) {
+                    String step = run.hostless() ? "parasite/parasite_slither.wav" : switch (run.hostName().toLowerCase(java.util.Locale.ROOT)) {
+                        case "guard", "miner", "diver" -> "hosts/step_heavy.mp3";
+                        case "bat" -> "hosts/step_bat_claws.mp3";
+                        default -> "hosts/step_light.mp3";
+                    };
+                    playCue(step);
+                }
+            } else playSound(sound);
         }
         boolean repeatLie = outcome.lieCaught() && BeliefOverlay.isRepeat(clock - lastLieAt);
+        if (outcome.playerHit()) {
+            for (Cell cell : run.beliefCells()) {
+                if (!cell.believed() && cell.x() == run.playerX() && cell.y() == run.playerY()) {
+                    String hazard = switch (cell.terrain()) {
+                        case SPIKES -> "spikes_spring.wav";
+                        case POISON_VENT -> "poison_sizzle.mp3";
+                        case DEEP_WATER -> "water_splash.mp3";
+                        default -> null;
+                    };
+                    if (hazard != null) playCue("hazards/" + hazard);
+                }
+            }
+        }
         if (outcome.lieCaught()) {
             bursts.add(new EffectLayer.Burst("lie_caught", run.playerX(), run.playerY(), clock));
             if (!repeatLie) {
@@ -583,7 +634,7 @@ public final class GamePlayScreen implements Screen {
             renderer = newRenderer(run.trueCells());
             renderer.continueFrom(memory, clock, false, settings.reducedMotion());
             renderer.setActors(actors(false));
-            SoundEffects.play(SoundEffects.Sound.REVEAL);
+            playCue("belief/recall_warp.mp3");
             overlay.showTrueMap("Recall", RECALL_SECONDS, () -> {
                 showingTrueMap = false;
                 previewBox = null;
@@ -605,6 +656,7 @@ public final class GamePlayScreen implements Screen {
             int clearedFloor = (floorWasComplete && run instanceof ServerRun)
                     ? Math.max(1, run.floorNumber() - 1) : run.floorNumber();
             boolean won = floorWasComplete && (practice || clearedFloor >= LAST_FLOOR);
+            if (won) playCue("progression/victory_stinger.mp3");
             overlay.showSticky(run.gameOver() ? "⚠ Run over." : "Floor " + clearedFloor + " cleared!");
             PauseTransition beat = new PauseTransition(END_DELAY);
             beat.setOnFinished(e -> {
@@ -661,7 +713,8 @@ public final class GamePlayScreen implements Screen {
      * meanwhile, like the server does until the preview is over (GDD).
      */
     private void showServerTrueMap(String title) {
-        SoundEffects.play(SoundEffects.Sound.REVEAL);
+        if ("Recall".equals(title)) playCue("belief/recall_warp.mp3");
+        else playSound(SoundEffects.Sound.REVEAL);
         showingTrueMap = true;
         hud.setSkipBlocked(true);
         updateTutorial(false);
@@ -697,6 +750,7 @@ public final class GamePlayScreen implements Screen {
             handled[0] = true;
             Relic relic = dialog.getResult();
             if (relic != null) {
+                playCue("progression/relic_acquire.mp3");
                 if (run instanceof ServerRun serverRun) {
                     // the relic's effect lives on the server for the rest of the run
                     serverRun.chooseRelic(relic.id());
@@ -743,6 +797,7 @@ public final class GamePlayScreen implements Screen {
     // -------------------------------------------------------------- view
 
     private void refreshView(RunView.Outcome outcome) {
+        updateMusic();
         if (run.floorNumber() != shownFloor) {
             shownFloor = run.floorNumber();
             floorStartTurn = run.turn();
@@ -1097,6 +1152,8 @@ public final class GamePlayScreen implements Screen {
             return;
         }
         paused = true;
+        com.viscera.client.ui.audio.MusicPlayer.setPaused(true);
+        SoundEffects.stop();
         refreshSaveOption();
         pauseShade.setManaged(true);
         pauseShade.setVisible(true);
@@ -1114,6 +1171,7 @@ public final class GamePlayScreen implements Screen {
             return;
         }
         paused = false;
+        com.viscera.client.ui.audio.MusicPlayer.setPaused(false);
         pauseShade.setVisible(false);
         pauseShade.setManaged(false);
         pauseCard.setVisible(false);
@@ -1170,8 +1228,28 @@ public final class GamePlayScreen implements Screen {
         return "Viscera | Quick Play";
     }
 
+    private void playCue(String path) {
+        if (audioVisible && !paused) SoundEffects.playPack(path);
+    }
+
+    private void playSound(SoundEffects.Sound sound) {
+        if (audioVisible && !paused) SoundEffects.play(sound);
+    }
+
+    private void updateMusic() {
+        if (!audioVisible || run == null) return;
+        com.viscera.client.ui.audio.MusicPlayer.play(run.floorNumber() >= LAST_FLOOR
+                ? "bgm_warden_encounter" : switch (run.floorTheme()) {
+                    case "factory" -> "bgm_industrial_guts";
+                    case "monster_home", "forest" -> "bgm_deep_sanctum";
+                    default -> "bgm_shallow_caverns";
+                });
+    }
+
     @Override
     public void onShow() {
+        audioVisible = true;
+        updateMusic();
         // keep focus off the buttons so Space and arrows drive the game
         root.requestFocus();
         if (!paused && animation != null) {
@@ -1182,6 +1260,9 @@ public final class GamePlayScreen implements Screen {
 
     @Override
     public void onHide() {
+        audioVisible = false;
+        com.viscera.client.ui.audio.MusicPlayer.stop();
+        SoundEffects.stop();
         if (animation != null) {
             animation.stop();
         }

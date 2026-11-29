@@ -45,6 +45,7 @@ public final class ClientSettings {
             "game_over_kneeling.png"
     );
 
+    private double musicVolume = DEFAULT_VOLUME;
     private double masterVolume = DEFAULT_VOLUME;
     private double sfxVolume = DEFAULT_VOLUME;
     private boolean reducedMotion;
@@ -103,9 +104,20 @@ public final class ClientSettings {
     }
 
     /**
-     * Master volume.
-     *
-     * @return 0 to 1
+     * Returns the music volume from zero to one.
+     * @return music volume
+     */
+    public double musicVolume() { return musicVolume; }
+
+    /**
+     * Sets music volume.
+     * @param volume value clamped to zero through one
+     */
+    public void setMusicVolume(double volume) { musicVolume = clamp(volume); }
+
+    /**
+     * Returns master volume.
+     * @return volume from zero to one
      */
     public double masterVolume() {
         return masterVolume;
@@ -251,6 +263,7 @@ public final class ClientSettings {
      * Puts every setting back to its default.
      */
     public void resetToDefaults() {
+        musicVolume = DEFAULT_VOLUME;
         masterVolume = DEFAULT_VOLUME;
         sfxVolume = DEFAULT_VOLUME;
         reducedMotion = false;
@@ -269,6 +282,7 @@ public final class ClientSettings {
      * @param other settings to copy
      */
     public void copyFrom(ClientSettings other) {
+        musicVolume = other.musicVolume;
         masterVolume = other.masterVolume;
         sfxVolume = other.sfxVolume;
         reducedMotion = other.reducedMotion;
@@ -290,6 +304,7 @@ public final class ClientSettings {
      */
     public void export(Writer out) throws IOException {
         Properties p = new Properties();
+        p.setProperty("audio.music", String.valueOf(musicVolume));
         p.setProperty(MASTER, String.valueOf(masterVolume));
         p.setProperty(SFX, String.valueOf(sfxVolume));
         p.setProperty(REDUCED_MOTION, String.valueOf(reducedMotion));
@@ -335,6 +350,7 @@ public final class ClientSettings {
         p.load(in);
         List<String> warnings = new ArrayList<>();
         ClientSettings s = new ClientSettings();
+        s.musicVolume = readVolume(p, "audio.music", "Music volume", warnings);
         s.masterVolume = readVolume(p, MASTER, "Master volume", warnings);
         s.sfxVolume = readVolume(p, SFX, "Effects volume", warnings);
         s.reducedMotion = readFlag(p, REDUCED_MOTION, "Reduced motion", warnings, false);
