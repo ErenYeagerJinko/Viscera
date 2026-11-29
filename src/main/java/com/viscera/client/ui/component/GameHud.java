@@ -202,11 +202,11 @@ public final class GameHud extends VBox {
             enemyBar.setProgress(s.enemyMaxHp() == 0 ? 0 : (double) s.enemyHp() / s.enemyMaxHp());
         }
 
-        updateAction(attack, attackCaption, "Attack", GameAction.ATTACK, s.hostless(), 1.0);
+        updateAction(attack, attackCaption, "Attack", GameAction.ATTACK, s.hostless(), s.hostless() ? 0.45 : 1.0);
         if (s.abilityName() == null) {
             updateAction(ability, abilityCaption, "Ability", GameAction.ABILITY, true, 0.45);
         } else if (s.cooldown() > 0) {
-            updateAction(ability, abilityCaption, s.abilityName() + " (" + s.cooldown() + ")", GameAction.ABILITY, false, 0.55);
+            updateAction(ability, abilityCaption, s.abilityName() + " (" + s.cooldown() + ")", GameAction.ABILITY, true, 0.45);
         } else {
             updateAction(ability, abilityCaption, s.abilityName(), GameAction.ABILITY, false, 1.0);
         }
@@ -214,6 +214,14 @@ public final class GameHud extends VBox {
         updateAction(recall, recallCaption, recallLabel, GameAction.RECALL, s.recalls() == 0, s.recalls() == 0 ? 0.45 : 1.0);
         updateAction(eject, ejectCaption, "Eject", GameAction.EJECT, !s.ejectUnlocked(), !s.ejectUnlocked() ? 0.45 : 1.0);
         updateAction(skip, skipCaption, "Skip", GameAction.SKIP, false, 1.0);
+    }
+
+    /** Greys out Skip (Space) when turns cannot be skipped (e.g. during preview or ending). */
+    public void setSkipBlocked(boolean blocked) {
+        skip.setDisable(blocked);
+        double opacity = blocked ? 0.45 : 1.0;
+        skip.setOpacity(opacity);
+        skipCaption.setOpacity(opacity);
     }
 
     private VBox keySlot(Button button, GameAction action, Label captionLabel, boolean rectangle,

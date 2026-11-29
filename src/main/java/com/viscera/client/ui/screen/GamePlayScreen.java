@@ -663,6 +663,7 @@ public final class GamePlayScreen implements Screen {
     private void showServerTrueMap(String title) {
         SoundEffects.play(SoundEffects.Sound.REVEAL);
         showingTrueMap = true;
+        hud.setSkipBlocked(true);
         updateTutorial(false);
         // the true map arrives as the tiles that aren't shimmering: fit those on screen
         previewBox = boxOf(run.beliefCells().stream().filter(c -> !c.believed()).toList());
@@ -670,6 +671,7 @@ public final class GamePlayScreen implements Screen {
         overlay.showTrueMap(title, seconds, () -> run.refresh().whenComplete((back, error) -> onFx(() -> {
             showingTrueMap = false;
             previewBox = null;
+            hud.setSkipBlocked(runEnding || run.gameOver() || run.floorComplete());
             if (error == null) {
                 handle(back);
             }
@@ -759,6 +761,7 @@ public final class GamePlayScreen implements Screen {
             renderer.continueFrom(previous, clock, outcome.lieCaught(), settings.reducedMotion());
         }
         renderer.setFocus(run.playerX(), run.playerY());
+        hud.setSkipBlocked(showingTrueMap || runEnding || run.gameOver() || run.floorComplete());
         List<Cell> known = run.beliefCells();
         minimap = Wayfinding.minimap(run.width(), run.height(), known);
         exitTile = known.stream().filter(c -> c.terrain() == TopDownRenderer.Terrain.EXIT).findFirst()
