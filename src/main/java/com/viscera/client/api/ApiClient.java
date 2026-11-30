@@ -137,6 +137,16 @@ public class ApiClient {
     }
 
     /**
+     * Saves a checkpoint of the active run without closing it.
+     *
+     * @param runId run id
+     * @return completes when saved
+     */
+    public CompletableFuture<Void> saveCheckpoint(String runId) {
+        return send("POST", RestRoutes.path(RestRoutes.RUN_SAVE, runId) + "?keepOpen=true", null, Void.class);
+    }
+
+    /**
      * Resumes a profile's saved run; the server gives it a new run id.
      *
      * @param playerId profile id

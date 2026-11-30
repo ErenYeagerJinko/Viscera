@@ -90,6 +90,7 @@ public final class GamePlayScreen implements Screen {
     private final Button back = new Button("Main menu");
     private final Button pauseButton = new Button("Pause");
     private final Button resumeButton = new Button("Resume");
+    private final Button saveOnlyButton = new Button("Save");
     private final Button saveButton = new Button("Save and quit");
     private final Label saveHint = new Label();
     private final StackPane pauseLayer = new StackPane();
@@ -1080,14 +1081,18 @@ public final class GamePlayScreen implements Screen {
         resumeButton.setDefaultButton(true);
         resumeButton.getStyleClass().add(com.viscera.client.ui.Theme.PRIMARY_CLASS);
         resumeButton.setOnAction(event -> resume());
+        saveOnlyButton.setOnAction(event -> saveCheckpoint());
         saveButton.setOnAction(event -> saveAndQuit(screens));
         Button menuButton = new Button("Quit to main menu");
         menuButton.getStyleClass().add(com.viscera.client.ui.Theme.GHOST_CLASS);
         menuButton.setOnAction(event -> screens.back());
-        for (Button b : List.of(resumeButton, saveButton, menuButton)) {
+        for (Button b : List.of(resumeButton, saveOnlyButton, saveButton, menuButton)) {
             b.setMaxWidth(Double.MAX_VALUE);
         }
-        VBox card = new VBox(12, small, title, resumeButton, saveButton, saveHint, menuButton);
+        HBox.setHgrow(saveOnlyButton, Priority.ALWAYS);
+        HBox.setHgrow(saveButton, Priority.ALWAYS);
+        HBox saveRow = new HBox(10, saveOnlyButton, saveButton);
+        VBox card = new VBox(12, small, title, resumeButton, saveRow, saveHint, menuButton);
         VBox.setMargin(small, new Insets(0, 0, -10, 0));
         VBox.setMargin(resumeButton, new Insets(8, 0, 0, 0));
         card.setAlignment(Pos.CENTER_LEFT);
@@ -1112,12 +1117,15 @@ public final class GamePlayScreen implements Screen {
 
     private void refreshSaveOption() {
         boolean can = canSave();
+        saveOnlyButton.setDisable(!can);
+        saveOnlyButton.setAccessibleHelp(can ? "Saves a checkpoint on your profile and returns to the game."
+                : "Saving needs a profile run on the game server.");
         saveButton.setDisable(!can);
         saveButton.setAccessibleHelp(can ? "Saves this run on your profile and returns to the menu."
                 : "Saving needs a profile run on the game server.");
         saveHint.getStyleClass().remove("error");
         if (can) {
-            saveHint.setText("Save and quit keeps this run on your profile. Resume it from the Profiles screen.");
+            saveHint.setText("Save keeps a checkpoint while you keep playing; Save and quit returns to the menu.");
         } else if (run instanceof ServerRun) {
             saveHint.setText("Guest runs can't be saved. Pick a profile to save your runs.");
         } else {
@@ -1125,16 +1133,39 @@ public final class GamePlayScreen implements Screen {
         }
     }
 
+    /** Saves a checkpoint on the server and returns immediately to gameplay. */
+    private void saveCheckpoint() {
+        if (!(run instanceof ServerRun serverRun) || !canSave()) {
+            return;
+        }
+        saveOnlyButton.setDisable(true);
+        saveButton.setDisable(true);
+        saveHint.setText("Saving checkpoint...");
+        serverRun.saveCheckpoint().whenComplete((ok, error) -> onFx(() -> {
+            saveOnlyButton.setDisable(!canSave());
+            saveButton.setDisable(!canSave());
+            if (error != null) {
+                saveHint.setText("⚠ " + ApiExceptionHandler.friendlyMessage(error));
+                saveHint.getStyleClass().add("error");
+                return;
+            }
+            resume();
+            showCooldownNotice("Game saved.");
+        }));
+    }
+
     /** Saves the run on the server, then leaves; the run is closed there, so it isn't ended or scored. */
     private void saveAndQuit(ScreenManager screens) {
         if (!(run instanceof ServerRun serverRun) || !canSave()) {
             return;
         }
+        saveOnlyButton.setDisable(true);
         saveButton.setDisable(true);
         saveHint.setText("Saving...");
         serverRun.save().whenComplete((ok, error) -> onFx(() -> {
             if (error != null) {
-                saveButton.setDisable(false);
+                saveOnlyButton.setDisable(!canSave());
+                saveButton.setDisable(!canSave());
                 saveHint.setText("⚠ " + ApiExceptionHandler.friendlyMessage(error));
                 saveHint.getStyleClass().add("error");
                 return;

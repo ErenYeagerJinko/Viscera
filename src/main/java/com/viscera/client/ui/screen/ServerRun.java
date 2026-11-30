@@ -137,6 +137,11 @@ final class ServerRun implements RunView {
         return api.saveRun(current.getRunId());
     }
 
+    /** Saves a checkpoint without closing the active run on the server. */
+    CompletableFuture<Void> saveCheckpoint() {
+        return api.saveCheckpoint(current.getRunId());
+    }
+
     @Override
     public CompletableFuture<Outcome> play(PlayerIntent intent) {
         CommandRequest cmd = new CommandRequest();
