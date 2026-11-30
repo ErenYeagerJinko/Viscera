@@ -101,7 +101,7 @@ mvn --version
 
 2. **Install assets and audio:**
 
-   Download [`resources.zip`](https://drive.google.com/file/d/1Z7-5W0PamhJ98EWr7lKThmJFYClzaGV7/view?usp=sharing) and extract its contents into `src/main/resources/`. This archive contains all required sprites, tiles, UI themes, backgrounds, and audio files.
+   Download [`resources.zip`](https://drive.google.com/file/d/1clUHqTp-IoZYPeoB8438eqQv3h5Bvbp2/view?usp=sharing) and extract its contents into `src/main/resources/`. This archive contains all required sprites, tiles, UI themes, backgrounds, and audio files.
 
 3. **Build and Run:**
 
