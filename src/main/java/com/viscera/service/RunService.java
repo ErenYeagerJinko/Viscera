@@ -104,6 +104,16 @@ public interface RunService {
             throws RunNotFoundException, ValidationException, DatabaseException, SnapshotException;
 
     /**
+     * Saves a checkpoint of an active run without closing it, so the player can keep playing.
+     *
+     * @param runId active run identifier
+     */
+    default void saveCheckpoint(String runId)
+            throws RunNotFoundException, ValidationException, DatabaseException, SnapshotException {
+        saveRun(runId);
+    }
+
+    /**
      * Resumes the run saved for a player under a new run id. The save slot is used up,
      * so a run can't be reloaded again and again to undo mistakes.
      *

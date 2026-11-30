@@ -111,9 +111,13 @@ public final class RunController implements RouteGroup {
         ctx.json(VisibilityFilter.apply(runs.chooseRelic(runId(ctx), type.trim().toUpperCase(Locale.ROOT))));
     }
 
-    /** Save and quit: the run is stored in the profile's save slot and closed. */
+    /** Save (or checkpoint with ?keepOpen=true): the run is stored in the profile's save slot. */
     private void save(Context ctx) throws Exception {
-        runs.saveRun(runId(ctx));
+        if ("true".equalsIgnoreCase(ctx.queryParam("keepOpen"))) {
+            runs.saveCheckpoint(runId(ctx));
+        } else {
+            runs.saveRun(runId(ctx));
+        }
         ctx.status(HttpStatus.NO_CONTENT);
     }
 

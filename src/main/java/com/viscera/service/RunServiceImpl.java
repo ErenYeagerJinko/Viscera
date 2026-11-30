@@ -467,6 +467,17 @@ public class RunServiceImpl implements RunService {
     @Override
     public void saveRun(String runId)
             throws RunNotFoundException, ValidationException, DatabaseException, SnapshotException {
+        persistSave(runId, true);
+    }
+
+    @Override
+    public void saveCheckpoint(String runId)
+            throws RunNotFoundException, ValidationException, DatabaseException, SnapshotException {
+        persistSave(runId, false);
+    }
+
+    private void persistSave(String runId, boolean closeRun)
+            throws RunNotFoundException, ValidationException, DatabaseException, SnapshotException {
         validateRunId(runId);
         ActiveRunSession session = activeRuns.get(runId.trim());
         if (session == null) {
@@ -496,7 +507,9 @@ public class RunServiceImpl implements RunService {
         }
         byte[] data = snapshots.serialize(saved);
         saveGameDao.saveSnapshot(session.getPlayerId(), data, SnapshotSerializer.CURRENT_GENERATOR_VERSION);
-        activeRuns.remove(runId.trim()); // save and quit: the run lives on in the save slot
+        if (closeRun) {
+            activeRuns.remove(runId.trim()); // save and quit: the run lives on in the save slot
+        }
     }
 
     @Override

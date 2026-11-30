@@ -122,10 +122,13 @@ public final class TopDownRenderer implements CanvasRenderer {
             }
             occupied[y][x] = true;
             grid[y][x] = cell;
-            out.setPixels(x * px, y * px, px, px, FORMAT, look(safeTheme, cell.terrain(), cell.believed(), x, y), 0, px);
             if (cell.believed()) {
                 beliefs.add(cell);
             }
+        }
+        for (Cell cell : cells) {
+            int x = cell.x(), y = cell.y();
+            out.setPixels(x * px, y * px, px, px, FORMAT, look(safeTheme, grid, cell.terrain(), cell.believed(), x, y), 0, px);
         }
         int[] unknown = voidTile();
         for (int y = 0; y < height; y++) {
@@ -160,11 +163,47 @@ public final class TopDownRenderer implements CanvasRenderer {
                 | (int) Math.round(c.getBlue() * a);
     }
 
-    private static int[] look(String theme, Terrain terrain, boolean memory, int x, int y) {
-        int tileVariant = (terrain == Terrain.FLOOR || terrain == Terrain.CAUTION || terrain == Terrain.DEEP_WATER
-                || terrain == Terrain.SPIKES || terrain == Terrain.POISON_VENT)
-                ? 1 + Math.floorMod(x * 11 + y * 17, 8) : 1;
-        String key = theme + ":" + terrain.name() + ":" + tileVariant;
+    private static boolean isWall(Cell[][] grid, int x, int y) {
+        if (y < 0 || y >= grid.length || x < 0 || x >= grid[0].length) {
+            return false;
+        }
+        Cell cell = grid[y][x];
+        return cell != null && cell.terrain() == Terrain.WALL;
+    }
+
+    /** Returns the rotation in degrees (0, 90, 180, 270) if this wall sits at a turn corner, or -1 for a pillar. */
+    static int wallCornerAngle(Cell[][] grid, int x, int y) {
+        boolean n = isWall(grid, x, y - 1);
+        boolean s = isWall(grid, x, y + 1);
+        boolean w = isWall(grid, x - 1, y);
+        boolean e = isWall(grid, x + 1, y);
+
+        if (n && e && !s && !w) return 0;
+        if (s && e && !n && !w) return 90;
+        if (s && w && !n && !e) return 180;
+        if (n && w && !s && !e) return 270;
+
+        if (n && s && w && e) {
+            if (!isWall(grid, x - 1, y + 1)) return 0;
+            if (!isWall(grid, x - 1, y - 1)) return 90;
+            if (!isWall(grid, x + 1, y - 1)) return 180;
+            if (!isWall(grid, x + 1, y + 1)) return 270;
+        }
+        return -1;
+    }
+
+    private static int[] look(String theme, Cell[][] grid, Terrain terrain, boolean memory, int x, int y) {
+        int cornerAngle = (terrain == Terrain.WALL) ? wallCornerAngle(grid, x, y) : -1;
+        int tileVariant;
+        if (terrain == Terrain.WALL && cornerAngle >= 0) {
+            tileVariant = 1 + Math.floorMod(x * 11 + y * 17, 3);
+        } else if (terrain == Terrain.FLOOR || terrain == Terrain.CAUTION || terrain == Terrain.DEEP_WATER
+                || terrain == Terrain.SPIKES || terrain == Terrain.POISON_VENT) {
+            tileVariant = 1 + Math.floorMod(x * 11 + y * 17, 8);
+        } else {
+            tileVariant = 1;
+        }
+        String key = theme + ":" + terrain.name() + ":" + tileVariant + ":" + cornerAngle;
         int[][] looks = LOOKS.computeIfAbsent(key, k -> new int[1 + GRAIN_VARIANTS][]);
         int i = memory ? 1 + Math.floorMod(x * 7 + y * 13, GRAIN_VARIANTS) : 0;
         if (looks[i] == null) {
@@ -192,8 +231,17 @@ public final class TopDownRenderer implements CanvasRenderer {
             } else if (terrain == Terrain.FLOOR) {
                 gc.drawImage(floorImg, 0, 0, TILE_SIZE, TILE_SIZE);
             } else if (terrain == Terrain.WALL) {
-                gc.drawImage(GameArt.loadThemed(theme, "environment/tiles/{theme}/doors/pillar_01"),
-                        0, 0, TILE_SIZE, TILE_SIZE);
+                if (cornerAngle >= 0) {
+                    gc.save();
+                    gc.translate(TILE_SIZE / 2.0, TILE_SIZE / 2.0);
+                    gc.rotate(cornerAngle);
+                    gc.drawImage(GameArt.loadThemed(theme, "environment/tiles/{theme}/doors/corner_0" + tileVariant),
+                            -TILE_SIZE / 2.0, -TILE_SIZE / 2.0, TILE_SIZE, TILE_SIZE);
+                    gc.restore();
+                } else {
+                    gc.drawImage(GameArt.loadThemed(theme, "environment/tiles/{theme}/doors/pillar_01"),
+                            0, 0, TILE_SIZE, TILE_SIZE);
+                }
             } else if (terrain == Terrain.EXIT) {
                 gc.drawImage(GameArt.loadThemed(theme, "environment/tiles/{theme}/doors/door_01"),
                         0, 0, TILE_SIZE, TILE_SIZE);

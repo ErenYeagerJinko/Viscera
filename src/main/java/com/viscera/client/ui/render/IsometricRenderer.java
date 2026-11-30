@@ -17,6 +17,9 @@ import javafx.scene.image.PixelWriter;
 import javafx.scene.image.WritableImage;
 import javafx.scene.image.WritablePixelFormat;
 import javafx.scene.paint.Color;
+import javafx.scene.paint.CycleMethod;
+import javafx.scene.paint.LinearGradient;
+import javafx.scene.paint.Stop;
 
 /** Draws 64 by 32 diamonds with upright sprites and 24-pixel wall faces. */
 public final class IsometricRenderer implements CanvasRenderer {
@@ -63,9 +66,14 @@ public final class IsometricRenderer implements CanvasRenderer {
      * @param cells distinct visible tiles
      */
     public IsometricRenderer(int width, int height, List<Cell> cells) {
+        this(width, height, cells, "hospital");
+    }
+
+    public IsometricRenderer(int width, int height, List<Cell> cells, String theme) {
         if (width < 1 || height < 1) {
             throw new IllegalArgumentException("Floor dimensions must be positive");
         }
+        String safeTheme = (theme == null || theme.isBlank()) ? "hospital" : theme;
         this.height = height;
         grid = new Cell[height][width];
         for (Cell c : cells) {
@@ -92,7 +100,7 @@ public final class IsometricRenderer implements CanvasRenderer {
                     Cell cell = grid[depth - x][x];
                     if (cell != null) {
                         out.setPixels((centerX(x, depth - x) - partLeft - HALF_W) * ZOOM, 0, LOOK_W, LOOK_H, FORMAT,
-                                look(cell.terrain(), cell.believed()), 0, LOOK_W);
+                                look(safeTheme, cell.terrain(), cell.believed(), x, depth - x), 0, LOOK_W);
                         if (cell.believed()) {
                             band.allBeliefs.add(cell);
                             if (onEdge(cell)) band.beliefs.add(cell);
@@ -134,19 +142,44 @@ public final class IsometricRenderer implements CanvasRenderer {
 
     /** One tile's finished look, baked once and reused (the memory effect is too slow to run per tile).
      * Index 0 is sight, 1 is memory. */
-    private static final EnumMap<Terrain, int[][]> LOOKS = new EnumMap<>(Terrain.class);
+    private static final java.util.Map<String, int[][]> LOOKS = new java.util.HashMap<>();
     private static final int LOOK_W = 2 * HALF_W * ZOOM, LOOK_H = (WALL_HEIGHT + 2 * HALF_H) * ZOOM;
     private static final WritablePixelFormat<IntBuffer> FORMAT = PixelFormat.getIntArgbPreInstance();
 
-    private int[] look(Terrain terrain, boolean memory) {
-        int[][] looks = LOOKS.computeIfAbsent(terrain, t -> new int[2][]);
+    private boolean isWallAt(int x, int y) {
+        return visible(x, y) && grid[y][x].terrain() == Terrain.WALL;
+    }
+
+    private int wallShadowMask(int x, int y) {
+        int mask = 0;
+        if (isWallAt(x, y - 1)) mask |= 1; // North-East edge in iso
+        if (isWallAt(x - 1, y)) mask |= 2; // North-West edge in iso
+        if (isWallAt(x, y + 1)) mask |= 4; // South-West edge in iso
+        if (isWallAt(x + 1, y)) mask |= 8; // South-East edge in iso
+        return mask;
+    }
+
+    private int[] look(String theme, Terrain terrain, boolean memory, int x, int y) {
+        int cornerAngle = (terrain == Terrain.WALL) ? TopDownRenderer.wallCornerAngle(grid, x, y) : -1;
+        int tileVariant;
+        if (terrain == Terrain.WALL && cornerAngle >= 0) {
+            tileVariant = 1 + Math.floorMod(x * 11 + y * 17, 3);
+        } else if (terrain == Terrain.FLOOR || terrain == Terrain.CAUTION || terrain == Terrain.DEEP_WATER
+                || terrain == Terrain.SPIKES || terrain == Terrain.POISON_VENT) {
+            tileVariant = 1 + Math.floorMod(x * 11 + y * 17, 8);
+        } else {
+            tileVariant = 1;
+        }
+        int shadowMask = (terrain == Terrain.WALL) ? 0 : wallShadowMask(x, y);
+        String key = theme + ":" + terrain.name() + ":" + tileVariant + ":" + cornerAngle + ":" + shadowMask;
+        int[][] looks = LOOKS.computeIfAbsent(key, k -> new int[2][]);
         int i = memory ? 1 : 0;
         if (looks[i] == null) {
             Canvas one = new Canvas(LOOK_W, LOOK_H);
             GraphicsContext gc = one.getGraphicsContext2D();
             gc.scale(ZOOM, ZOOM);
             gc.setImageSmoothing(true);
-            tile(gc, terrain, HALF_W, memory);
+            tile(gc, theme, terrain, HALF_W, memory, tileVariant, cornerAngle, shadowMask);
             SnapshotParameters transparent = new SnapshotParameters();
             transparent.setFill(Color.TRANSPARENT);
             int[] pixels = new int[LOOK_W * LOOK_H];
@@ -156,32 +189,112 @@ public final class IsometricRenderer implements CanvasRenderer {
         return looks[i];
     }
 
-    private void tile(GraphicsContext gc, Terrain terrain, int cx, boolean memory) {
+    private void tile(GraphicsContext gc, String theme, Terrain terrain, int cx, boolean memory,
+                      int tileVariant, int cornerAngle, int shadowMask) {
         gc.save();
         if (memory) {
             // the host's memory: faded and cool, the same for every believed tile
             gc.setEffect(MemoryLook.adjust(terrain == Terrain.WALL));
         }
-        tile(gc, terrain, cx);
+        tile(gc, theme, terrain, cx, tileVariant, cornerAngle, shadowMask);
         gc.restore();
     }
 
-    private void tile(GraphicsContext gc, Terrain terrain, int cx) {
+    private void tile(GraphicsContext gc, String theme, Terrain terrain, int cx,
+                      int tileVariant, int cornerAngle, int shadowMask) {
         boolean wall = terrain == Terrain.WALL;
         if (wall) {
-            for (int side : new int[]{-1, 1}) {
-                gc.setFill(side < 0 ? LEFT : RIGHT);
-                gc.fillPolygon(new double[]{cx, cx + side * HALF_W, cx + side * HALF_W, cx},
-                        new double[]{2 * HALF_H, HALF_H, HALF_H + WALL_HEIGHT, 2 * HALF_H + WALL_HEIGHT}, 4);
-            }
+            drawIsoWallFaces(gc, cx);
         }
         gc.save();
         gc.transform(1, 0.5, -1, 0.5, cx, wall ? 0 : WALL_HEIGHT);
-        boolean caution = terrain == Terrain.CAUTION;
-        GameArt surface = caution ? GameArt.FLOOR : terrain.art;
-        gc.drawImage(art.computeIfAbsent(surface, GameArt::load), 0, 0, 32, 32);
+        if (wall) {
+            if (cornerAngle >= 0) {
+                gc.save();
+                gc.translate(16, 16);
+                gc.rotate(cornerAngle);
+                gc.drawImage(GameArt.loadThemed(theme, "environment/tiles/{theme}/doors/corner_0" + tileVariant),
+                        -16, -16, 32, 32);
+                gc.restore();
+            } else {
+                gc.drawImage(GameArt.loadThemed(theme, "environment/tiles/{theme}/doors/pillar_01"), 0, 0, 32, 32);
+            }
+        } else {
+            Image floorImg = GameArt.loadThemed(theme, "environment/tiles/{theme}/tile_0" + tileVariant);
+            if (terrain == Terrain.CAUTION) {
+                gc.drawImage(floorImg, 0, 0, 32, 32);
+            } else if (terrain == Terrain.DEEP_WATER) {
+                gc.drawImage(floorImg, 0, 0, 32, 32);
+                gc.drawImage(GameArt.loadThemed(theme, "environment/hazards/water/{theme}/water_hazard_01"), 0, 0, 32, 32);
+            } else if (terrain == Terrain.FLOOR) {
+                gc.drawImage(floorImg, 0, 0, 32, 32);
+            } else if (terrain == Terrain.EXIT) {
+                gc.drawImage(GameArt.loadThemed(theme, "environment/tiles/{theme}/doors/door_01"), 0, 0, 32, 32);
+            } else {
+                gc.drawImage(floorImg, 0, 0, 32, 32);
+                gc.drawImage(art.computeIfAbsent(terrain.art, GameArt::load), 0, 0, 32, 32);
+            }
+        }
         gc.restore();
-        if (caution) gc.drawImage(art.computeIfAbsent(GameArt.CAUTION, GameArt::load), cx - 10, WALL_HEIGHT + 6, 20, 20);
+        if (wall) {
+            drawIsoWallRim(gc, cx);
+        } else if (shadowMask != 0) {
+            drawFloorOcclusion(gc, cx, shadowMask);
+        }
+        if (terrain == Terrain.CAUTION) {
+            gc.drawImage(art.computeIfAbsent(GameArt.CAUTION, GameArt::load), cx - 10, WALL_HEIGHT + 6, 20, 20);
+        }
+    }
+
+    private static void drawIsoWallFaces(GraphicsContext gc, int cx) {
+        LinearGradient leftShade = new LinearGradient(0, HALF_H, 0, 2 * HALF_H + WALL_HEIGHT, false, CycleMethod.NO_CYCLE,
+                new Stop(0, LEFT.brighter()), new Stop(0.75, LEFT), new Stop(1, LEFT.darker()));
+        LinearGradient rightShade = new LinearGradient(0, HALF_H, 0, 2 * HALF_H + WALL_HEIGHT, false, CycleMethod.NO_CYCLE,
+                new Stop(0, RIGHT.brighter()), new Stop(0.75, RIGHT), new Stop(1, RIGHT.darker()));
+        gc.setFill(leftShade);
+        gc.fillPolygon(new double[]{cx, cx - HALF_W, cx - HALF_W, cx},
+                new double[]{2 * HALF_H, HALF_H, HALF_H + WALL_HEIGHT, 2 * HALF_H + WALL_HEIGHT}, 4);
+        gc.setFill(rightShade);
+        gc.fillPolygon(new double[]{cx, cx + HALF_W, cx + HALF_W, cx},
+                new double[]{2 * HALF_H, HALF_H, HALF_H + WALL_HEIGHT, 2 * HALF_H + WALL_HEIGHT}, 4);
+    }
+
+    private static void drawIsoWallRim(GraphicsContext gc, int cx) {
+        gc.save();
+        // Crisp 2.5D bevel highlight on the upper edges and a dark contact base
+        gc.setStroke(Color.rgb(255, 255, 255, 0.16));
+        gc.setLineWidth(1);
+        gc.strokeLine(cx - HALF_W, HALF_H, cx, 2 * HALF_H);
+        gc.strokeLine(cx, 2 * HALF_H, cx + HALF_W, HALF_H);
+        gc.setStroke(Color.rgb(0, 0, 0, 0.35));
+        gc.strokeLine(cx, 2 * HALF_H, cx, 2 * HALF_H + WALL_HEIGHT);
+        gc.strokeLine(cx - HALF_W, HALF_H + WALL_HEIGHT, cx, 2 * HALF_H + WALL_HEIGHT);
+        gc.strokeLine(cx, 2 * HALF_H + WALL_HEIGHT, cx + HALF_W, HALF_H + WALL_HEIGHT);
+        gc.restore();
+    }
+
+    private static void drawFloorOcclusion(GraphicsContext gc, int cx, int mask) {
+        int topY = WALL_HEIGHT;
+        gc.save();
+        gc.setLineWidth(4);
+        if ((mask & 1) != 0) { // North wall casts shadow along top-right edge
+            gc.setStroke(Color.rgb(0, 0, 0, 0.32));
+            gc.strokeLine(cx, topY + 2, cx + HALF_W - 2, topY + HALF_H);
+        }
+        if ((mask & 2) != 0) { // West wall casts shadow along top-left edge
+            gc.setStroke(Color.rgb(0, 0, 0, 0.38));
+            gc.strokeLine(cx - HALF_W + 2, topY + HALF_H, cx, topY + 2);
+        }
+        gc.setLineWidth(2);
+        if ((mask & 4) != 0) { // South wall contact occlusion
+            gc.setStroke(Color.rgb(0, 0, 0, 0.2));
+            gc.strokeLine(cx - HALF_W + 2, topY + HALF_H, cx, topY + 2 * HALF_H - 1);
+        }
+        if ((mask & 8) != 0) { // East wall contact occlusion
+            gc.setStroke(Color.rgb(0, 0, 0, 0.2));
+            gc.strokeLine(cx, topY + 2 * HALF_H - 1, cx + HALF_W - 2, topY + HALF_H);
+        }
+        gc.restore();
     }
 
     /** Switches the high-contrast look: walls outlined in white, the exit and hazards in yellow.
@@ -362,6 +475,8 @@ public final class IsometricRenderer implements CanvasRenderer {
                 double scale = SPRITE_HEIGHT / Math.max(anchor.getWidth(), anchor.getHeight());
                 double h = anchor.getHeight() * scale;
                 // stand the idle silhouette on the tile; every frame shares that anchor
+                gc.setFill(Color.rgb(0, 0, 0, 0.35));
+                gc.fillOval(cx - HALF_W * 0.34, foot - 7, HALF_W * 0.68, 9);
                 gc.setImageSmoothing(true);
                 if (actor.vacant()) {
                     SpriteRenderer.drawVacancy(gc, cx, foot - 4, HALF_W * 0.6, seconds, reducedMotion);
