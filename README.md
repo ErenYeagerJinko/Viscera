@@ -291,7 +291,7 @@ mvn test
 
 ## Team
 
-Developed by **Team Yeagerists++** for the Software Construction & Design course at **FAST-NUCES, Lahore**, under the supervision of **Arsalan Asif**.
+Developed by **Team Yeagerists++** .
 
 | Member | Roll number | Responsibility |
 | :--- | :---: | :--- |
