@@ -141,7 +141,7 @@ class RunServiceGameplayTest {
 
     @Test
     void ejectNeedsTwoCaughtLies() throws Exception {
-        RunResponse start = guestRun();
+        RunResponse start = runService.startNewRun(new CreateRunRequest(0x5EEDL, null, "SCOUT", true));
         com.viscera.api.dto.EntityDto host = start.getVisibleEntities().stream()
                 .filter(e -> e.getId().startsWith("host_")).findFirst().orElseThrow();
         com.viscera.api.dto.EntityDto parasite = start.getVisibleEntities().stream()
@@ -151,7 +151,8 @@ class RunServiceGameplayTest {
         int dy = host.getY() - parasite.getY();
         String dir = dx == 1 ? "RIGHT" : dx == -1 ? "LEFT" : dy == 1 ? "DOWN" : "UP";
 
-        runService.processCommand(start.getRunId(), new CommandRequest("MOVE", dir));
+        RunResponse afterMove = runService.processCommand(start.getRunId(), new CommandRequest("MOVE", dir));
+        assertTrue(afterMove.getLiesCaught() < 2, "Expected fewer than 2 lies caught on initial possession");
 
         assertThrows(LieThresholdNotMetException.class, () -> runService.processCommand(start.getRunId(), new CommandRequest("EJECT")));
     }
