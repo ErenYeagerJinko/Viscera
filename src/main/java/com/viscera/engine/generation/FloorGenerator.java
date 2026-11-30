@@ -111,9 +111,12 @@ public class FloorGenerator implements Serializable {
             carveRoomsInSection(floor, sec, roomCenters);
         }
 
-        // 5. Connect room centers via corridors
+        // 5. Connect room centers via multi-turn corridors and add a cross-loop for exploration
         for (int i = 0; i < roomCenters.size() - 1; i++) {
             carveCorridor(floor, roomCenters.get(i), roomCenters.get(i + 1));
+        }
+        if (roomCenters.size() >= 4) {
+            carveCorridor(floor, roomCenters.get(0), roomCenters.get(roomCenters.size() / 2));
         }
 
         // 6. Establish Start Position (Section 0) and Exit Position (Section 3)
@@ -162,55 +165,92 @@ public class FloorGenerator implements Serializable {
     }
 
     private void carveRoomsInSection(Floor floor, Section sec, List<Position> roomCenters) {
-        // Main chamber with guaranteed spacious area for entities
-        int w1 = Math.max(5, Math.min(sec.getWidth() - 2, 5 + random.nextInt(Math.max(1, sec.getWidth() / 3))));
-        int h1 = Math.max(4, Math.min(sec.getHeight() - 2, 4 + random.nextInt(Math.max(1, sec.getHeight() / 3))));
+        // Main chamber with spacious area for entities (~35% more explorable floor space)
+        int w1 = Math.max(6, Math.min(sec.getWidth() - 2, 6 + random.nextInt(Math.max(1, (sec.getWidth() * 2) / 5))));
+        int h1 = Math.max(5, Math.min(sec.getHeight() - 2, 5 + random.nextInt(Math.max(1, (sec.getHeight() * 2) / 5))));
 
         int rx1 = sec.getStartX() + 1 + (sec.getWidth() - w1 - 2 > 0 ? random.nextInt(sec.getWidth() - w1 - 2) : 0);
         int ry1 = sec.getStartY() + 1 + (sec.getHeight() - h1 - 2 > 0 ? random.nextInt(sec.getHeight() - h1 - 2) : 0);
 
-        for (int y = ry1; y < ry1 + h1 && y < floor.getHeight() - 1; y++) {
-            for (int x = rx1; x < rx1 + w1 && x < floor.getWidth() - 1; x++) {
-                floor.setTile(x, y, new Tile(new Position(x, y), TileType.FLOOR));
-            }
-        }
+        carveRect(floor, rx1, ry1, w1, h1);
 
         Position c1 = new Position(rx1 + w1 / 2, ry1 + h1 / 2);
         roomCenters.add(c1);
 
         // Secondary chamber if section has ample room, guaranteeing enough walkable tiles
-        if (sec.getWidth() >= 12 && sec.getHeight() >= 8) {
-            int w2 = Math.max(4, Math.min(sec.getWidth() - 2, 4 + random.nextInt(3)));
-            int h2 = Math.max(3, Math.min(sec.getHeight() - 2, 3 + random.nextInt(3)));
+        if (sec.getWidth() >= 11 && sec.getHeight() >= 8) {
+            int w2 = Math.max(5, Math.min(sec.getWidth() - 2, 5 + random.nextInt(4)));
+            int h2 = Math.max(4, Math.min(sec.getHeight() - 2, 4 + random.nextInt(3)));
             int rx2 = sec.getStartX() + 1 + (sec.getWidth() - w2 - 2 > 0 ? random.nextInt(sec.getWidth() - w2 - 2) : 0);
             int ry2 = sec.getStartY() + 1 + (sec.getHeight() - h2 - 2 > 0 ? random.nextInt(sec.getHeight() - h2 - 2) : 0);
 
-            for (int y = ry2; y < ry2 + h2 && y < floor.getHeight() - 1; y++) {
-                for (int x = rx2; x < rx2 + w2 && x < floor.getWidth() - 1; x++) {
-                    floor.setTile(x, y, new Tile(new Position(x, y), TileType.FLOOR));
-                }
-            }
+            carveRect(floor, rx2, ry2, w2, h2);
 
             Position c2 = new Position(rx2 + w2 / 2, ry2 + h2 / 2);
             carveCorridor(floor, c1, c2);
             roomCenters.add(c2);
+
+            // Extra side alcove in larger sections to reduce dead walls and add turns
+            if (sec.getWidth() >= 15 && sec.getHeight() >= 10) {
+                int w3 = Math.max(3, Math.min(sec.getWidth() - 2, 3 + random.nextInt(3)));
+                int h3 = Math.max(3, Math.min(sec.getHeight() - 2, 3 + random.nextInt(2)));
+                int rx3 = sec.getStartX() + 1 + (sec.getWidth() - w3 - 2 > 0 ? random.nextInt(sec.getWidth() - w3 - 2) : 0);
+                int ry3 = sec.getStartY() + 1 + (sec.getHeight() - h3 - 2 > 0 ? random.nextInt(sec.getHeight() - h3 - 2) : 0);
+
+                carveRect(floor, rx3, ry3, w3, h3);
+
+                Position c3 = new Position(rx3 + w3 / 2, ry3 + h3 / 2);
+                carveCorridor(floor, c2, c3);
+                roomCenters.add(c3);
+            }
+        }
+    }
+
+    private void carveRect(Floor floor, int rx, int ry, int w, int h) {
+        for (int y = ry; y < ry + h && y < floor.getHeight() - 1; y++) {
+            for (int x = rx; x < rx + w && x < floor.getWidth() - 1; x++) {
+                floor.setTile(x, y, new Tile(new Position(x, y), TileType.FLOOR));
+            }
         }
     }
 
     private void carveCorridor(Floor floor, Position from, Position to) {
         int cx = from.getX();
         int cy = from.getY();
+        int dx = Math.abs(to.getX() - cx);
+        int dy = Math.abs(to.getY() - cy);
 
-        // Horizontal leg
-        while (cx != to.getX()) {
-            floor.setTile(cx, cy, new Tile(new Position(cx, cy), TileType.FLOOR));
-            cx += (to.getX() > cx) ? 1 : -1;
+        // Introduce an extra turn (Z-bend) on longer corridors for more varied paths and corners
+        if (dx >= 4 && dy >= 4) {
+            int midX = cx + ((to.getX() > cx) ? dx / 2 : -(dx / 2));
+            int midY = cy + ((to.getY() > cy) ? dy / 2 : -(dy / 2));
+            carveStraightSegment(floor, cx, cy, midX, cy);
+            carveStraightSegment(floor, midX, cy, midX, midY);
+            carveStraightSegment(floor, midX, midY, to.getX(), midY);
+            carveStraightSegment(floor, to.getX(), midY, to.getX(), to.getY());
+            return;
         }
 
-        // Vertical leg
-        while (cy != to.getY()) {
+        // Alternate turn direction so corridors don't all bend the same way
+        if (random.nextBoolean()) {
+            carveStraightSegment(floor, cx, cy, to.getX(), cy);
+            carveStraightSegment(floor, to.getX(), cy, to.getX(), to.getY());
+        } else {
+            carveStraightSegment(floor, cx, cy, cx, to.getY());
+            carveStraightSegment(floor, cx, to.getY(), to.getX(), to.getY());
+        }
+    }
+
+    private void carveStraightSegment(Floor floor, int x0, int y0, int x1, int y1) {
+        int cx = x0;
+        int cy = y0;
+        while (cx != x1) {
             floor.setTile(cx, cy, new Tile(new Position(cx, cy), TileType.FLOOR));
-            cy += (to.getY() > cy) ? 1 : -1;
+            cx += (x1 > cx) ? 1 : -1;
+        }
+        while (cy != y1) {
+            floor.setTile(cx, cy, new Tile(new Position(cx, cy), TileType.FLOOR));
+            cy += (y1 > cy) ? 1 : -1;
         }
         floor.setTile(cx, cy, new Tile(new Position(cx, cy), TileType.FLOOR));
     }
