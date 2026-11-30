@@ -86,11 +86,15 @@ public final class BeliefOverlay extends StackPane {
         show("◉  " + title + ": true map for " + left[0] + " s", Theme.SHIMMER);
         countdown = new Timeline(new KeyFrame(Duration.seconds(1), e -> {
             left[0]--;
+            if (left[0] > 0) com.viscera.client.ui.audio.SoundEffects.playPack("belief/preview_tick.mp3");
             banner.setText("◉  " + title + ": true map for " + left[0] + " s");
         }));
         countdown.setCycleCount(seconds);
         countdown.play();
-        hideAfter(Duration.seconds(seconds), onDone);
+        hideAfter(Duration.seconds(seconds), () -> {
+            com.viscera.client.ui.audio.SoundEffects.playPack("belief/preview_snap.mp3");
+            if (onDone != null) onDone.run();
+        });
     }
 
     /**

@@ -177,7 +177,7 @@ Par is the shortest path to the exit multiplied by 1.4 and rounded up. A floor s
    cd Viscera
    ```
 
-2. Download the [art pack](https://drive.google.com/file/d/1U09mkOLSNE4HzfgZOAB-xaffeJI0qS_C/view?usp=sharing) and extract it into `src/main/resources/`. The artwork is distributed separately and is not stored in Git; see [`ASSETS.md`](ASSETS.md).
+2. Download the [art pack](https://drive.google.com/file/d/1t99QvQA2KHmSFF6YM-iQZRezZAVpQ1IG/view?usp=sharing) and extract it into `src/main/resources/`. The artwork is distributed separately and is not stored in Git; see [`ASSETS.md`](ASSETS.md). For the separately shared `audio.zip`, follow [audio setup](AUDIO.md#setup) to install the original music and effects; no conversion tools are needed.
 
 3. Start the game.
 

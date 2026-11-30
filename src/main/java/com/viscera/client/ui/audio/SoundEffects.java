@@ -13,10 +13,8 @@ import java.util.Map;
 import java.util.Random;
 
 /**
- * Short sound effects for game events. The sounds are synthesised in code the first time
- * they are needed (no audio files to ship or license) and played at the master volume times
- * the effects volume from the settings. If the platform can't play audio the game simply
- * stays silent.
+ * Plays the team's effects, with synthesized fallbacks for missing core cues.
+ * All playback calls belong on the JavaFX application thread.
  */
 public final class SoundEffects {
 
@@ -48,7 +46,57 @@ public final class SoundEffects {
     static final int RATE = 22_050;
 
     private static final Map<Sound, AudioClip> CLIPS = new EnumMap<>(Sound.class);
-    private static boolean broken;
+    private static final java.util.Set<Sound> FAILED_CORE = java.util.EnumSet.noneOf(Sound.class);
+    private static final Map<String, AudioClip> PACK = new java.util.HashMap<>();
+    private static final Map<AudioClip, javafx.animation.PauseTransition> STOPS = new java.util.HashMap<>();
+    private static final java.util.Set<String> FAILED = new java.util.HashSet<>();
+
+    /**
+     * Plays a supplied effect when present.
+     * @param path path below audio/mainGame
+     */
+    public static void playPack(String path) {
+        double volume = ClientSettings.shared().masterVolume() * ClientSettings.shared().sfxVolume();
+        if (volume <= 0 || FAILED.contains(path)) return;
+        if (path.endsWith(".ogg")) { play(Sound.STEP); return; }
+        var url = resource(path);
+        if (url == null) return;
+        try {
+            AudioClip clip = PACK.computeIfAbsent(path, key -> new AudioClip(url.toExternalForm()));
+            if (!clip.isPlaying()) {
+                clip.play(volume * (path.contains("step_") || path.contains("slither") ? 0.25 : 0.75));
+                cutAfter(clip, durationMillis(path));
+            }
+        } catch (RuntimeException | LinkageError ex) { FAILED.add(path); }
+    }
+
+    private static java.net.URL resource(String path) {
+        return SoundEffects.class.getResource("/audio/mainGame/" + path);
+    }
+
+    static int durationMillis(String path) {
+        if (path.contains("step_") || path.contains("slither")) return 160;
+        if (path.contains("preview_tick") || path.contains("/ui_")) return 120;
+        if (path.contains("hit_") || path.contains("attack_melee_swing")) return 450;
+        return path.contains("stinger") ? 3000 : 1400;
+    }
+
+    private static void cutAfter(AudioClip clip, int millis) {
+        var previous = STOPS.remove(clip);
+        if (previous != null) previous.stop();
+        javafx.animation.PauseTransition cut = new javafx.animation.PauseTransition(javafx.util.Duration.millis(millis));
+        cut.setOnFinished(event -> { clip.stop(); STOPS.remove(clip); });
+        STOPS.put(clip, cut);
+        cut.play();
+    }
+
+    /** Stops all effects on exit or screen changes. */
+    public static void stop() {
+        STOPS.values().forEach(javafx.animation.PauseTransition::stop);
+        STOPS.clear();
+        CLIPS.values().forEach(AudioClip::stop);
+        PACK.values().forEach(AudioClip::stop);
+    }
 
     private SoundEffects() {
     }
@@ -62,13 +110,17 @@ public final class SoundEffects {
     public static void play(Sound sound) {
         ClientSettings settings = ClientSettings.shared();
         double volume = settings.masterVolume() * settings.sfxVolume() * level(sound);
-        if (broken || volume <= 0) {
+        if (FAILED_CORE.contains(sound) || volume <= 0) {
             return;
         }
         try {
-            CLIPS.computeIfAbsent(sound, SoundEffects::load).play(Math.min(1, volume));
+            AudioClip clip = CLIPS.computeIfAbsent(sound, SoundEffects::load);
+            if (clip.isPlaying()) return;
+            clip.play(Math.min(1, volume));
+            cutAfter(clip, sound == Sound.STEP ? 160 :
+                    sound == Sound.DEATH || sound == Sound.FLOOR_CLEAR ? 3000 : 1400);
         } catch (RuntimeException | LinkageError ex) {
-            broken = true; // no audio on this machine: stay quiet rather than fail the game
+            FAILED_CORE.add(sound); // a failed decoder must not disable unrelated effects
         }
     }
 
@@ -82,6 +134,19 @@ public final class SoundEffects {
     }
 
     private static AudioClip load(Sound sound) {
+        var resource = resource(switch (sound) {
+            case STEP -> "hosts/step_light.mp3";
+            case BUMP -> "combat/hit_armor.mp3";
+            case HIT -> "combat/hit_flesh.wav";
+            case HURT -> "hosts/guard_grunt.wav";
+            case KILL -> "combat/enemy_death_generic.mp3";
+            case POSSESS -> "parasite/parasite_possess.mp3";
+            case LIE -> "belief/lie_caught.mp3";
+            case REVEAL -> "belief/preview_start.mp3";
+            case FLOOR_CLEAR -> "progression/floor_clear_stinger.wav";
+            case DEATH -> "progression/game_over_stinger.mp3";
+        });
+        if (resource != null) return new AudioClip(resource.toExternalForm());
         try {
             Path file = Files.createTempFile("viscera-" + sound.name().toLowerCase(java.util.Locale.ROOT), ".wav");
             file.toFile().deleteOnExit();

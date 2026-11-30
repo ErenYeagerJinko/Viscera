@@ -145,6 +145,13 @@ public class ScreenManager {
             rootSink.accept(root);
         }
         titleSink.accept(screen.title());
+        if (javafx.application.Platform.isFxApplicationThread()) {
+            com.viscera.client.ui.audio.SoundEffects.stop();
+            if (!(screen instanceof GamePlayScreen)) {
+                com.viscera.client.ui.audio.MusicPlayer.play(screen instanceof RunSummaryScreen
+                        ? "bgm_summary_ambient" : "bgm_main_menu");
+            }
+        }
         screen.onShow();
     }
 }
