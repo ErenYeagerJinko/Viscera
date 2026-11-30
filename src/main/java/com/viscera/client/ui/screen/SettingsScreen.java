@@ -89,12 +89,11 @@ public final class SettingsScreen implements Screen {
             settings.setSfxVolume(v.doubleValue() / 100);
             effectsValue.setText(percent(v.doubleValue()));
         });
-        masterValue.setStyle("-fx-font-weight: bold; -fx-text-fill: " + Theme.SHIMMER + ";");
-        masterValue.setAlignment(Pos.CENTER_RIGHT);
-        masterValue.setMinWidth(44);
-        effectsValue.setStyle("-fx-font-weight: bold; -fx-text-fill: " + Theme.SHIMMER + ";");
-        effectsValue.setAlignment(Pos.CENTER_RIGHT);
-        effectsValue.setMinWidth(44);
+        for (Label valueLabel : List.of(masterValue, musicValue, effectsValue)) {
+            valueLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + Theme.SHIMMER + ";");
+            valueLabel.setAlignment(Pos.CENTER_RIGHT);
+            valueLabel.setMinWidth(44);
+        }
 
         GridPane audio = new GridPane();
         audio.setHgap(14);
@@ -378,6 +377,7 @@ public final class SettingsScreen implements Screen {
         master.setValue(settings.masterVolume() * 100);
         effects.setValue(settings.sfxVolume() * 100);
         masterValue.setText(percent(master.getValue()));
+        musicValue.setText(percent(music.getValue()));
         effectsValue.setText(percent(effects.getValue()));
         reducedMotion.setSelected(settings.reducedMotion());
         highContrast.setSelected(settings.highContrast());
