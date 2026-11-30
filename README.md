@@ -9,10 +9,8 @@ You play a parasite that survives by possessing bodies. Every body remembers the
 [![Java](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white)](#getting-started)
 [![JavaFX](https://img.shields.io/badge/JavaFX-21-1F6FEB)](#technology)
 [![Maven](https://img.shields.io/badge/build-Maven-C71A36?logo=apachemaven&logoColor=white)](#getting-started)
-[![Tests](https://img.shields.io/badge/tests-721%20passing-2EA44F)](#testing)
+[![Tests](https://img.shields.io/badge/tests-JUnit%205-2EA44F)](#testing)
 [![Platform](https://img.shields.io/badge/platform-desktop-555555)](#getting-started)
-
-<img src="docs/screenshots/gameplay-isometric.png" alt="Isometric view: a Guard's false memory is exposed and Trust drops" width="900"/>
 
 </div>
 
@@ -22,7 +20,6 @@ You play a parasite that survives by possessing bodies. Every body remembers the
 
 - [Overview](#overview)
 - [Features](#features)
-- [Screenshots](#screenshots)
 - [How the game works](#how-the-game-works)
 - [Getting started](#getting-started)
 - [Controls](#controls)
@@ -53,35 +50,11 @@ The game runs as a desktop application with an embedded local server. The client
 - **Telegraphed enemies.** Every enemy shows the tile it will move to or strike next.
 - **Relics.** After each floor the player chooses one of three relics that change the rules for the rest of the run.
 - **Deterministic seeds.** Every run is generated from a 64-bit seed; the same seed always produces the same floors.
-- **Two views.** Top-down by default, with a 2.5D isometric view available in Settings.
+- **Two views.** Top-down by default and a 2.5D isometric view in Settings, both with themed tiles, directional turn corners, shaded wall depth, and ambient occlusion.
 - **In-game guide.** Short, context-aware tips introduce each mechanic the first time it matters, and can be switched off.
+- **Audio & soundtrack.** Context-aware background music (menu, floor themes, boss encounter, run summary) and event-driven sound effects with live volume and soundtrack controls in Settings.
 - **Accessibility.** High-contrast mode, reduced motion, shape-coded glyphs, fully rebindable keys, and play by keyboard, mouse or both.
-- **Persistence.** Player profiles, settings, saved runs, run history and a local leaderboard.
-
----
-
-## Screenshots
-
-<table>
-<tr>
-<td width="50%"><img src="docs/screenshots/section-preview.png" alt="Section preview showing the true layout, with an in-game guide tip"/></td>
-<td width="50%"><img src="docs/screenshots/gameplay-top-down.png" alt="Top-down view: a lie is caught and the in-game guide explains it"/></td>
-</tr>
-<tr>
-<td align="center">Section preview: the true layout is shown briefly</td>
-<td align="center">Top-down view: a false memory is caught and explained</td>
-</tr>
-<tr>
-<td width="50%"><img src="docs/screenshots/relic-choice.png" alt="Choosing one of three relics after clearing a floor"/></td>
-<td width="50%"><img src="docs/screenshots/run-summary.png" alt="Run summary with a per-floor score breakdown"/></td>
-</tr>
-<tr>
-<td align="center">Relic choice after a cleared floor</td>
-<td align="center">Run summary with a per-floor breakdown</td>
-</tr>
-</table>
-
-All screenshots come from a single run on seed `0x154DE301AFCAC4E5`.
+- **Persistence & checkpoints.** Player profiles, settings, checkpoint saves (**Save** in the pause menu to keep playing, or **Save and quit**), run history, and a local leaderboard.
 
 ---
 
@@ -177,7 +150,7 @@ Par is the shortest path to the exit multiplied by 1.4 and rounded up. A floor s
    cd Viscera
    ```
 
-2. Download the [art pack](https://drive.google.com/file/d/1t99QvQA2KHmSFF6YM-iQZRezZAVpQ1IG/view?usp=sharing) and extract it into `src/main/resources/`. The artwork is distributed separately and is not stored in Git; see [`ASSETS.md`](ASSETS.md). For the separately shared `audio.zip`, follow [audio setup](AUDIO.md#setup) to install the original music and effects; no conversion tools are needed.
+2. Download [`resources.zip`](https://drive.google.com/file/d/1Z7-5W0PamhJ98EWr7lKThmJFYClzaGV7/view?usp=sharing) and extract its contents into `src/main/resources/`. This single archive contains all required assets—character sprites, floor/environment tiles, UI themes, backgrounds, and audio (background music and sound effects). No conversion tools are needed.
 
 3. Start the game.
 
@@ -285,8 +258,6 @@ flowchart TB
 Viscera/
 ├── pom.xml
 ├── README.md
-├── ASSETS.md                 Art pack setup and asset notes
-├── docs/screenshots/         Images used in this README
 └── src/
     ├── main/java/com/viscera/
     │   ├── api/              REST server, controllers, DTOs, visibility filter
@@ -297,7 +268,7 @@ Viscera/
     │   ├── dal/              JDBC access, connection pool, migrations
     │   ├── snapshot/         Save files and deserialization filter
     │   └── exception/        Typed exceptions mapped to HTTP status codes
-    ├── main/resources/       Art pack location (not stored in Git)
+    ├── main/resources/       Extracted resources.zip (sprites, tiles, UI, audio — not stored in Git)
     └── test/java/com/viscera/  Tests for every layer
 ```
 
@@ -305,7 +276,7 @@ Viscera/
 
 ## Testing
 
-The suite contains **714 tests** across all layers:
+The suite covers all layers with JUnit 5 and Mockito:
 
 - **Engine:** floor generation, belief maps, lie detection, Trust, possession and turn resolution
 - **Services:** runs, saves, profiles and the leaderboard
@@ -324,6 +295,6 @@ Developed by **Team Yeagerists++** for the Software Construction & Design course
 
 | Member | Roll number | Responsibility |
 | :--- | :---: | :--- |
-| Abdul Ahad Shams | 24L-3029 | Game engine, procedural generation, turn simulation, AI, design patterns, artwork |
-| M. Anas | 24L-3004 | Services, persistence (JDBC and Hibernate), security, save files, build |
+| Abdul Ahad Shams | 24L-3029 | Game engine, procedural generation, turn simulation, AI, design patterns, artwork & sprites |
+| M. Anas | 24L-3004 | Services, persistence (JDBC and Hibernate), security, save files, audio, build |
 | M. Babar Shahzad | 24L-3047 | REST API, networking, JavaFX client, renderers, user experience and accessibility |
