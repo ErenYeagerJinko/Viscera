@@ -9,7 +9,7 @@ You play a parasite that survives by possessing bodies. Every body remembers the
 [![Java](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white)](#getting-started)
 [![JavaFX](https://img.shields.io/badge/JavaFX-21-1F6FEB)](#technology)
 [![Maven](https://img.shields.io/badge/build-Maven-C71A36?logo=apachemaven&logoColor=white)](#getting-started)
-[![Tests](https://img.shields.io/badge/tests-JUnit%205-2EA44F)](#testing)
+[![Tests](https://img.shields.io/badge/tests-721%20passing-2EA44F)](#testing)
 [![Platform](https://img.shields.io/badge/platform-desktop-555555)](#getting-started)
 
 </div>
@@ -23,7 +23,6 @@ You play a parasite that survives by possessing bodies. Every body remembers the
 - [How the game works](#how-the-game-works)
 - [Getting started](#getting-started)
 - [Controls](#controls)
-- [Architecture](#architecture)
 - [Technology](#technology)
 - [Project structure](#project-structure)
 - [Testing](#testing)
@@ -50,11 +49,10 @@ The game runs as a desktop application with an embedded local server. The client
 - **Telegraphed enemies.** Every enemy shows the tile it will move to or strike next.
 - **Relics.** After each floor the player chooses one of three relics that change the rules for the rest of the run.
 - **Deterministic seeds.** Every run is generated from a 64-bit seed; the same seed always produces the same floors.
-- **Two views.** Top-down by default and a 2.5D isometric view in Settings, both with themed tiles, directional turn corners, shaded wall depth, and ambient occlusion.
+- **Two views.** Top-down by default, with a 2.5D isometric view available in Settings.
 - **In-game guide.** Short, context-aware tips introduce each mechanic the first time it matters, and can be switched off.
-- **Audio & soundtrack.** Context-aware background music (menu, floor themes, boss encounter, run summary) and event-driven sound effects with live volume and soundtrack controls in Settings.
 - **Accessibility.** High-contrast mode, reduced motion, shape-coded glyphs, fully rebindable keys, and play by keyboard, mouse or both.
-- **Persistence & checkpoints.** Player profiles, settings, checkpoint saves (**Save** in the pause menu to keep playing, or **Save and quit**), run history, and a local leaderboard.
+- **Persistence.** Player profiles, settings, saved runs, run history and a local leaderboard.
 
 ---
 
@@ -150,7 +148,7 @@ Par is the shortest path to the exit multiplied by 1.4 and rounded up. A floor s
    cd Viscera
    ```
 
-2. Download [`resources.zip`](https://drive.google.com/file/d/1Z7-5W0PamhJ98EWr7lKThmJFYClzaGV7/view?usp=sharing) and extract its contents into `src/main/resources/`. This single archive contains all required assets—character sprites, floor/environment tiles, UI themes, backgrounds, and audio (background music and sound effects). No conversion tools are needed.
+2. Download the [resources pack](https://drive.google.com/file/d/1clUHqTp-IoZYPeoB8438eqQv3h5Bvbp2/view?usp=drive_link) and extract it into `src/main/resources/`. The artwork and audio resources are distributed separately and are not stored in Git; see [`ASSETS.md`](ASSETS.md) and [`AUDIO.md`](AUDIO.md#setup) for details.
 
 3. Start the game.
 
@@ -186,34 +184,6 @@ Every key can be rebound in **Settings**.
 
 ---
 
-## Architecture
-
-The application follows a four-layer architecture. Each layer depends only on the layer beneath it, always through interfaces.
-
-```mermaid
-flowchart TB
-    subgraph Presentation
-        Client["JavaFX client<br/>screens, renderers, HUD, input, sound"]
-        Api["REST API (Javalin)<br/>controllers, DTOs, visibility filter"]
-    end
-    subgraph Business
-        Services["Services<br/>runs, profiles, leaderboard, saves, admin"]
-        Engine["Game engine<br/>generation, beliefs, turns, AI"]
-    end
-    subgraph Persistence
-        Orm["Hibernate ORM"]
-        Dal["JDBC data access"]
-    end
-    Db[("SQLite (WAL)")]
-
-    Client -- "HTTP / JSON" --> Api
-    Api --> Services
-    Services --> Engine
-    Services --> Orm
-    Services --> Dal
-    Orm --> Db
-    Dal --> Db
-```
 
 **Key design decisions**
 
@@ -258,6 +228,8 @@ flowchart TB
 Viscera/
 ├── pom.xml
 ├── README.md
+├── ASSETS.md                 Art pack setup and asset notes
+├── docs/screenshots/         Images used in this README
 └── src/
     ├── main/java/com/viscera/
     │   ├── api/              REST server, controllers, DTOs, visibility filter
@@ -268,7 +240,7 @@ Viscera/
     │   ├── dal/              JDBC access, connection pool, migrations
     │   ├── snapshot/         Save files and deserialization filter
     │   └── exception/        Typed exceptions mapped to HTTP status codes
-    ├── main/resources/       Extracted resources.zip (sprites, tiles, UI, audio — not stored in Git)
+    ├── main/resources/       Art pack location (not stored in Git)
     └── test/java/com/viscera/  Tests for every layer
 ```
 
@@ -276,7 +248,7 @@ Viscera/
 
 ## Testing
 
-The suite covers all layers with JUnit 5 and Mockito:
+The suite contains **714 tests** across all layers:
 
 - **Engine:** floor generation, belief maps, lie detection, Trust, possession and turn resolution
 - **Services:** runs, saves, profiles and the leaderboard
@@ -289,12 +261,9 @@ mvn test
 
 ---
 
-## Team
+## 👥 Team
 
-Developed by **Team Yeagerists++** .
-
-| Member | Roll number | Responsibility |
-| :--- | :---: | :--- |
-| Abdul Ahad Shams | 24L-3029 | Game engine, procedural generation, turn simulation, AI, design patterns, artwork & sprites |
-| M. Anas | 24L-3004 | Services, persistence (JDBC and Hibernate), security, save files, audio, build |
-| M. Babar Shahzad | 24L-3047 | REST API, networking, JavaFX client, renderers, user experience and accessibility |
+Made with ❤️ by **Team Yeagerists++**
+- **Abdul Ahad** (24L-3029)
+- **M. Anas** (24L-3004)
+- **M. Babar Shahzad** (24L-3047)
