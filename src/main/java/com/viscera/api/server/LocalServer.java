@@ -5,8 +5,12 @@ import com.viscera.api.controller.AdminTokens;
 import com.viscera.api.controller.LeaderboardController;
 import com.viscera.api.controller.ProfileController;
 import com.viscera.api.controller.RunController;
+import com.viscera.dal.dao.ProfileDao;
+import com.viscera.dal.dao.RunDao;
+import com.viscera.dal.dao.SaveGameDao;
 import com.viscera.dal.migration.DatabaseMigrator;
 import com.viscera.exception.DatabaseException;
+import com.viscera.orm.repository.FallbackDaoSupport;
 import com.viscera.service.AdminServiceImpl;
 import com.viscera.service.LeaderboardService;
 import com.viscera.service.ProfileService;
@@ -34,13 +38,20 @@ public final class LocalServer {
      */
     public static ApiServer start() {
         prepareDatabase();
-        LeaderboardService leaderboard = new LeaderboardServiceImpl();
-        ProfileService profiles = new ProfileServiceImpl();
+        ProfileDao profileDao = FallbackDaoSupport.createProfileDao();
+        RunDao runDao = FallbackDaoSupport.createRunDao();
+        SaveGameDao saveGameDao = FallbackDaoSupport.createSaveGameDao();
+
+        LeaderboardService leaderboard = new LeaderboardServiceImpl(runDao);
+        ProfileService profiles = new ProfileServiceImpl(profileDao);
         ApiServer server = new ApiServer(List.of(
-                new RunController(new RunServiceImpl()),
-                new ProfileController(profiles, leaderboard, new SaveGameServiceImpl()),
+                new RunController(new RunServiceImpl(profileDao, runDao, saveGameDao)),
+                new ProfileController(profiles, leaderboard, new SaveGameServiceImpl(saveGameDao)),
                 new LeaderboardController(leaderboard),
-                new AdminController(new AdminServiceImpl(), profiles, new AdminTokens())));
+                new AdminController(
+                        new AdminServiceImpl(FallbackDaoSupport.createAdminDao(), FallbackDaoSupport.createContentDao()),
+                        profiles,
+                        new AdminTokens())));
         server.start(0);
         return server;
     }
