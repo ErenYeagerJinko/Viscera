@@ -180,7 +180,7 @@ public class MainMenuScreen implements Screen {
     }
 
     private void applyBackground(Region art, String filename) {
-        URL bg = getClass().getResource("/backgrounds/" + filename);
+        URL bg = com.viscera.client.ui.ResourceLoader.url(getClass(), "/backgrounds/" + filename);
         if (bg != null) {
             art.setStyle("-fx-background-image: url('" + bg.toExternalForm()
                     + "'); -fx-background-position: center; -fx-background-size: cover;");

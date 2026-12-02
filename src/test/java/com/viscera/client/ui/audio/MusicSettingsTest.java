@@ -61,4 +61,23 @@ class MusicSettingsTest {
         assertEquals(3000, SoundEffects.durationMillis("progression/victory_stinger.mp3"));
         assertEquals(1400, SoundEffects.durationMillis("abilities/ability_echo.mp3"));
     }
+
+    @Test void effectsDuckBgmTo65PercentWithoutMuting() {
+        ClientSettings settings = new ClientSettings();
+        settings.setMasterVolume(1.0);
+        settings.setMusicVolume(1.0);
+        long future = System.currentTimeMillis() + 60_000;
+        double normal = MusicPlayer.targetVolume(settings, future);
+        MusicPlayer.duck(500);
+        double ducked = MusicPlayer.targetVolume(settings, System.currentTimeMillis());
+        assertTrue(ducked > 0, "BGM must never be muted by effects");
+        assertEquals(normal * MusicPlayer.DUCK_FACTOR, ducked, 1e-6);
+    }
+
+    @Test void resourceLoaderResolvesRelativeAndClasspathAssets() {
+        assertNotNull(com.viscera.client.ui.ResourceLoader.url(MusicSettingsTest.class,
+                "/audio/background/bgm_main_menu.mp3"));
+        assertNotNull(com.viscera.client.ui.ResourceLoader.url(MusicSettingsTest.class,
+                "environment/tiles/hospital/doors/door_01.png"));
+    }
 }

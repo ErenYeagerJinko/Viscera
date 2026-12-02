@@ -39,7 +39,9 @@ public final class IsometricRenderer implements CanvasRenderer {
     private final Band[] bands;
     private final double[] outlineX = new double[4];
     private final double[] outlineY = new double[4];
+    private final String theme;
     private boolean highContrast;
+    private double doorOpenStart = Double.NEGATIVE_INFINITY;
 
     // Foreground terrain must cover sprites and overlays on the preceding diagonal.
     private static final class Band {
@@ -49,6 +51,7 @@ public final class IsometricRenderer implements CanvasRenderer {
         int width;
         final List<Cell> beliefs = new ArrayList<>(); // believed tiles on the edge of what is known
         final List<Cell> allBeliefs = new ArrayList<>();
+        final List<Cell> exits = new ArrayList<>();
         final List<SpriteRenderer.Actor> actors = new ArrayList<>();
         final List<SpriteRenderer.Target> targets = new ArrayList<>();
         final List<SpriteRenderer.Actor> headings = new ArrayList<>(); // actors whose next step lands here
@@ -74,6 +77,7 @@ public final class IsometricRenderer implements CanvasRenderer {
             throw new IllegalArgumentException("Floor dimensions must be positive");
         }
         String safeTheme = (theme == null || theme.isBlank()) ? "hospital" : theme;
+        this.theme = safeTheme;
         this.height = height;
         grid = new Cell[height][width];
         for (Cell c : cells) {
@@ -104,6 +108,9 @@ public final class IsometricRenderer implements CanvasRenderer {
                         if (cell.believed()) {
                             band.allBeliefs.add(cell);
                             if (onEdge(cell)) band.beliefs.add(cell);
+                        }
+                        if (cell.terrain() == Terrain.EXIT) {
+                            band.exits.add(cell);
                         }
                     }
                 }
@@ -160,18 +167,16 @@ public final class IsometricRenderer implements CanvasRenderer {
     }
 
     private int[] look(String theme, Terrain terrain, boolean memory, int x, int y) {
-        int cornerAngle = (terrain == Terrain.WALL) ? TopDownRenderer.wallCornerAngle(grid, x, y) : -1;
+        int wallVariant = (terrain == Terrain.WALL) ? TopDownRenderer.wallSpriteVariant(x, y) : -1;
         int tileVariant;
-        if (terrain == Terrain.WALL && cornerAngle >= 0) {
-            tileVariant = 1 + Math.floorMod(x * 11 + y * 17, 3);
-        } else if (terrain == Terrain.FLOOR || terrain == Terrain.CAUTION || terrain == Terrain.DEEP_WATER
+        if (terrain == Terrain.FLOOR || terrain == Terrain.CAUTION || terrain == Terrain.DEEP_WATER
                 || terrain == Terrain.SPIKES || terrain == Terrain.POISON_VENT) {
             tileVariant = 1 + Math.floorMod(x * 11 + y * 17, 8);
         } else {
             tileVariant = 1;
         }
         int shadowMask = (terrain == Terrain.WALL) ? 0 : wallShadowMask(x, y);
-        String key = theme + ":" + terrain.name() + ":" + tileVariant + ":" + cornerAngle + ":" + shadowMask;
+        String key = theme + ":" + terrain.name() + ":" + tileVariant + ":" + wallVariant + ":" + shadowMask;
         int[][] looks = LOOKS.computeIfAbsent(key, k -> new int[2][]);
         int i = memory ? 1 : 0;
         if (looks[i] == null) {
@@ -179,7 +184,7 @@ public final class IsometricRenderer implements CanvasRenderer {
             GraphicsContext gc = one.getGraphicsContext2D();
             gc.scale(ZOOM, ZOOM);
             gc.setImageSmoothing(true);
-            tile(gc, theme, terrain, HALF_W, memory, tileVariant, cornerAngle, shadowMask);
+            tile(gc, theme, terrain, HALF_W, memory, tileVariant, wallVariant, shadowMask);
             SnapshotParameters transparent = new SnapshotParameters();
             transparent.setFill(Color.TRANSPARENT);
             int[] pixels = new int[LOOK_W * LOOK_H];
@@ -190,18 +195,18 @@ public final class IsometricRenderer implements CanvasRenderer {
     }
 
     private void tile(GraphicsContext gc, String theme, Terrain terrain, int cx, boolean memory,
-                      int tileVariant, int cornerAngle, int shadowMask) {
+                      int tileVariant, int wallVariant, int shadowMask) {
         gc.save();
         if (memory) {
             // the host's memory: faded and cool, the same for every believed tile
             gc.setEffect(MemoryLook.adjust(terrain == Terrain.WALL));
         }
-        tile(gc, theme, terrain, cx, tileVariant, cornerAngle, shadowMask);
+        tile(gc, theme, terrain, cx, tileVariant, wallVariant, shadowMask);
         gc.restore();
     }
 
     private void tile(GraphicsContext gc, String theme, Terrain terrain, int cx,
-                      int tileVariant, int cornerAngle, int shadowMask) {
+                      int tileVariant, int wallVariant, int shadowMask) {
         boolean wall = terrain == Terrain.WALL;
         if (wall) {
             drawIsoWallFaces(gc, cx);
@@ -209,13 +214,9 @@ public final class IsometricRenderer implements CanvasRenderer {
         gc.save();
         gc.transform(1, 0.5, -1, 0.5, cx, wall ? 0 : WALL_HEIGHT);
         if (wall) {
-            if (cornerAngle >= 0) {
-                gc.save();
-                gc.translate(16, 16);
-                gc.rotate(cornerAngle);
-                gc.drawImage(GameArt.loadThemed(theme, "environment/tiles/{theme}/doors/corner_0" + tileVariant),
-                        -16, -16, 32, 32);
-                gc.restore();
+            if (wallVariant > 0) {
+                gc.drawImage(GameArt.loadThemed(theme, "environment/tiles/{theme}/doors/corner_0" + wallVariant),
+                        0, 0, 32, 32);
             } else {
                 gc.drawImage(GameArt.loadThemed(theme, "environment/tiles/{theme}/doors/pillar_01"), 0, 0, 32, 32);
             }
@@ -303,6 +304,11 @@ public final class IsometricRenderer implements CanvasRenderer {
     @Override
     public void setHighContrast(boolean on) {
         highContrast = on;
+    }
+
+    @Override
+    public void startDoorOpenAnimation(double startSeconds) {
+        this.doorOpenStart = startSeconds;
     }
 
     /** Outlines the important tiles of one diagonal band on top of their art. */
@@ -435,6 +441,17 @@ public final class IsometricRenderer implements CanvasRenderer {
                 if (to > from) {
                     gc.drawImage(part, (from - partLeft) * ZOOM, 0, (to - from) * ZOOM, part.getHeight(),
                             from, top, to - from, part.getHeight() / ZOOM);
+                }
+            }
+            if (!highContrast && Double.isFinite(doorOpenStart) && !b.exits.isEmpty()) {
+                int frame = TopDownRenderer.doorFrameIndex(seconds - doorOpenStart);
+                Image doorImg = GameArt.loadThemed(theme, "environment/tiles/{theme}/doors/door_0" + frame);
+                for (Cell exit : b.exits) {
+                    int cx = centerX(exit.x(), exit.y());
+                    gc.save();
+                    gc.transform(1, 0.5, -1, 0.5, cx, top + WALL_HEIGHT);
+                    gc.drawImage(doorImg, 0, 0, 32, 32);
+                    gc.restore();
                 }
             }
             int cy = top + WALL_HEIGHT + HALF_H;

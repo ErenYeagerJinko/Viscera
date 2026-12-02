@@ -56,4 +56,33 @@ class TopDownRendererTest {
         grid[2][1] = new Cell(1, 2, Terrain.WALL, false);
         assertEquals(-1, TopDownRenderer.wallCornerAngle(grid, 1, 1));
     }
+
+    @Test
+    void wallSpriteVariantDistributesRoughly58PercentWallsAnd14PercentPerCorner() {
+        int[] counts = new int[4];
+        int total = 40 * 40;
+        for (int y = 0; y < 40; y++) {
+            for (int x = 0; x < 40; x++) {
+                counts[TopDownRenderer.wallSpriteVariant(x, y)]++;
+            }
+        }
+        double wallRatio = (double) counts[0] / total;
+        org.junit.jupiter.api.Assertions.assertTrue(wallRatio >= 0.50 && wallRatio <= 0.66,
+                "Expected ~58% walls, got " + wallRatio);
+        for (int c = 1; c <= 3; c++) {
+            double cornerRatio = (double) counts[c] / total;
+            org.junit.jupiter.api.Assertions.assertTrue(cornerRatio >= 0.10 && cornerRatio <= 0.18,
+                    "Expected ~14% for corner_0" + c + ", got " + cornerRatio);
+        }
+    }
+
+    @Test
+    void doorFrameIndexStepsFrom1To4Over1Point8Seconds() {
+        assertEquals(1, TopDownRenderer.doorFrameIndex(0.0));
+        assertEquals(2, TopDownRenderer.doorFrameIndex(0.45));
+        assertEquals(3, TopDownRenderer.doorFrameIndex(0.90));
+        assertEquals(4, TopDownRenderer.doorFrameIndex(1.35));
+        assertEquals(4, TopDownRenderer.doorFrameIndex(1.80));
+        assertEquals(4, TopDownRenderer.doorFrameIndex(3.0));
+    }
 }

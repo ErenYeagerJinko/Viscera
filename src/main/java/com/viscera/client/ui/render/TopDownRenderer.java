@@ -76,7 +76,9 @@ public final class TopDownRenderer implements CanvasRenderer {
     private final boolean[][] occupied;
     private final SpriteRenderer sprites = new SpriteRenderer();
     private final List<Cell> beliefs = new ArrayList<>();
+    private final List<Cell> exits = new ArrayList<>();
     private final List<Cell> cells;
+    private final String theme;
     private final int columns;
     private final int rows;
     private Image highContrastBase;
@@ -85,6 +87,7 @@ public final class TopDownRenderer implements CanvasRenderer {
     private int[] frontier;
     private Image oldBase;
     private double changeStart = Double.NEGATIVE_INFINITY;
+    private double doorOpenStart = Double.NEGATIVE_INFINITY;
     private int[] changed = new int[0];
     private int[] lies = new int[0];
     private int focusX = -1;
@@ -106,6 +109,7 @@ public final class TopDownRenderer implements CanvasRenderer {
             throw new IllegalArgumentException("Floor dimensions must be positive");
         }
         String safeTheme = (theme == null || theme.isBlank()) ? "hospital" : theme;
+        this.theme = safeTheme;
         this.cells = List.copyOf(cells);
         this.columns = width;
         this.rows = height;
@@ -124,6 +128,9 @@ public final class TopDownRenderer implements CanvasRenderer {
             grid[y][x] = cell;
             if (cell.believed()) {
                 beliefs.add(cell);
+            }
+            if (cell.terrain() == Terrain.EXIT) {
+                exits.add(cell);
             }
         }
         for (Cell cell : cells) {
@@ -192,18 +199,37 @@ public final class TopDownRenderer implements CanvasRenderer {
         return -1;
     }
 
+    /**
+     * Deterministically replaces ~42% of existing walls with unrotated corners:
+     * 58% wall (0), 14% corner_01 (1), 14% corner_02 (2), 14% corner_03 (3).
+     */
+    static int wallSpriteVariant(int x, int y) {
+        int h = x * 0x27d4eb2d ^ y * 0x165667b1;
+        h ^= (h >>> 15);
+        int bucket = Math.floorMod(h, 100);
+        if (bucket < 58) return 0;
+        if (bucket < 72) return 1;
+        if (bucket < 86) return 2;
+        return 3;
+    }
+
+    /** Returns frame 1..4 for the 1.8s exit door complete animation. */
+    static int doorFrameIndex(double elapsedSeconds) {
+        if (elapsedSeconds < 0) return 1;
+        if (elapsedSeconds >= 1.8) return 4;
+        return Math.min(4, 1 + (int) (elapsedSeconds / 0.45));
+    }
+
     private static int[] look(String theme, Cell[][] grid, Terrain terrain, boolean memory, int x, int y) {
-        int cornerAngle = (terrain == Terrain.WALL) ? wallCornerAngle(grid, x, y) : -1;
+        int wallVariant = (terrain == Terrain.WALL) ? wallSpriteVariant(x, y) : -1;
         int tileVariant;
-        if (terrain == Terrain.WALL && cornerAngle >= 0) {
-            tileVariant = 1 + Math.floorMod(x * 11 + y * 17, 3);
-        } else if (terrain == Terrain.FLOOR || terrain == Terrain.CAUTION || terrain == Terrain.DEEP_WATER
+        if (terrain == Terrain.FLOOR || terrain == Terrain.CAUTION || terrain == Terrain.DEEP_WATER
                 || terrain == Terrain.SPIKES || terrain == Terrain.POISON_VENT) {
             tileVariant = 1 + Math.floorMod(x * 11 + y * 17, 8);
         } else {
             tileVariant = 1;
         }
-        String key = theme + ":" + terrain.name() + ":" + tileVariant + ":" + cornerAngle;
+        String key = theme + ":" + terrain.name() + ":" + tileVariant + ":" + wallVariant;
         int[][] looks = LOOKS.computeIfAbsent(key, k -> new int[1 + GRAIN_VARIANTS][]);
         int i = memory ? 1 + Math.floorMod(x * 7 + y * 13, GRAIN_VARIANTS) : 0;
         if (looks[i] == null) {
@@ -231,13 +257,9 @@ public final class TopDownRenderer implements CanvasRenderer {
             } else if (terrain == Terrain.FLOOR) {
                 gc.drawImage(floorImg, 0, 0, TILE_SIZE, TILE_SIZE);
             } else if (terrain == Terrain.WALL) {
-                if (cornerAngle >= 0) {
-                    gc.save();
-                    gc.translate(TILE_SIZE / 2.0, TILE_SIZE / 2.0);
-                    gc.rotate(cornerAngle);
-                    gc.drawImage(GameArt.loadThemed(theme, "environment/tiles/{theme}/doors/corner_0" + tileVariant),
-                            -TILE_SIZE / 2.0, -TILE_SIZE / 2.0, TILE_SIZE, TILE_SIZE);
-                    gc.restore();
+                if (wallVariant > 0) {
+                    gc.drawImage(GameArt.loadThemed(theme, "environment/tiles/{theme}/doors/corner_0" + wallVariant),
+                            0, 0, TILE_SIZE, TILE_SIZE);
                 } else {
                     gc.drawImage(GameArt.loadThemed(theme, "environment/tiles/{theme}/doors/pillar_01"),
                             0, 0, TILE_SIZE, TILE_SIZE);
@@ -297,6 +319,11 @@ public final class TopDownRenderer implements CanvasRenderer {
         light = new RadialGradient(0, 0, cx, cy, MemoryLook.LIGHT_TILES * TILE_SIZE, false, CycleMethod.NO_CYCLE,
                 new Stop(0, Color.rgb(255, 230, 170, 0.08)), new Stop(0.3, Color.TRANSPARENT),
                 new Stop(1, Color.rgb(5, 3, 10, MemoryLook.LIGHT_EDGE_ALPHA)));
+    }
+
+    @Override
+    public void startDoorOpenAnimation(double startSeconds) {
+        this.doorOpenStart = startSeconds;
     }
 
     /** Switches the high-contrast look. Its terrain layer is built the first time it is needed.
@@ -441,6 +468,13 @@ public final class TopDownRenderer implements CanvasRenderer {
         if (visibleWidth > 0 && visibleHeight > 0) {
             gc.drawImage(terrain, x * ZOOM, y * ZOOM, visibleWidth * ZOOM, visibleHeight * ZOOM,
                     x, y, visibleWidth, visibleHeight);
+        }
+        if (!highContrast && Double.isFinite(doorOpenStart)) {
+            int frame = doorFrameIndex(seconds - doorOpenStart);
+            Image doorImg = GameArt.loadThemed(theme, "environment/tiles/{theme}/doors/door_0" + frame);
+            for (Cell exit : exits) {
+                gc.drawImage(doorImg, exit.x() * TILE_SIZE, exit.y() * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+            }
         }
         double right = x + width, bottom = y + height;
         if (highContrast) {

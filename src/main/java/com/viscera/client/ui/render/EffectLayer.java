@@ -224,7 +224,8 @@ public final class EffectLayer {
             };
             List<Image> list = new ArrayList<>();
             for (int i = 1; i <= 32; i++) {
-                URL url = EffectLayer.class.getResource(String.format("/effects/%s/%s_%02d.png", folder, folder, i));
+                URL url = com.viscera.client.ui.ResourceLoader.url(EffectLayer.class,
+                        String.format("/effects/%s/%s_%02d.png", folder, folder, i));
                 if (url == null) {
                     continue;
                 }
@@ -240,7 +241,7 @@ public final class EffectLayer {
 
     /** Cuts a sheet of square frames laid out in one row. */
     private static Image[] slice(String path) {
-        URL url = EffectLayer.class.getResource(path);
+        URL url = com.viscera.client.ui.ResourceLoader.url(EffectLayer.class, path);
         if (url == null) {
             return new Image[0];
         }

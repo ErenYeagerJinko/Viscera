@@ -56,5 +56,11 @@ public interface CanvasRenderer {
      */
     default void setFocus(int x, int y) {
     }
+
+    /** Starts the 1.8-second exit door opening animation (door_01 through door_04).
+     * @param startSeconds animation clock time when the floor was cleared
+     */
+    default void startDoorOpenAnimation(double startSeconds) {
+    }
 }
 

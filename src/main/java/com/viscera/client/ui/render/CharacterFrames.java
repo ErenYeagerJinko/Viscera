@@ -269,10 +269,10 @@ final class CharacterFrames {
             String name = f.substring(f.lastIndexOf('/') + 1);
             List<Image> list = new ArrayList<>();
             for (int i = 1; i <= MAX_FRAMES; i++) {
-                URL url = CharacterFrames.class.getResource(
+                URL url = com.viscera.client.ui.ResourceLoader.url(CharacterFrames.class,
                         String.format("/character/%s/%s_%02d.png", f, name, i));
                 if (url == null && "move_right".equals(name)) {
-                    url = CharacterFrames.class.getResource(
+                    url = com.viscera.client.ui.ResourceLoader.url(CharacterFrames.class,
                             String.format("/character/%s/move_left_%02d.png", f, i));
                 }
                 if (url == null) {

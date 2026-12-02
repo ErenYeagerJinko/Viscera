@@ -148,7 +148,7 @@ Par is the shortest path to the exit multiplied by 1.4 and rounded up. A floor s
    cd Viscera
    ```
 
-2. Download the [resources pack](https://drive.google.com/file/d/1clUHqTp-IoZYPeoB8438eqQv3h5Bvbp2/view?usp=drive_link) and extract it into `src/main/resources/`. The artwork and audio resources are distributed separately and are not stored in Git; see [`ASSETS.md`](ASSETS.md) and [`AUDIO.md`](AUDIO.md#setup) for details.
+2. Download the [resources pack](https://drive.google.com/file/d/1GYtparza32KaQw04t3pwoCqu0S8tjuVr/view) and extract it into `src/main/resources/`. The artwork and audio resources are distributed separately and are not stored in Git; see [`ASSETS.md`](ASSETS.md) and [`AUDIO.md`](AUDIO.md#setup) for details.
 
 3. Start the game.
 
@@ -267,3 +267,5 @@ Made with ❤️ by **Team Yeagerists++**
 - **Abdul Ahad** (24L-3029)
 - **M. Anas** (24L-3004)
 - **M. Babar Shahzad** (24L-3047)
+
+---
