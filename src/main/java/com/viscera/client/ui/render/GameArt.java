@@ -1,5 +1,6 @@
 package com.viscera.client.ui.render;
 
+import com.viscera.client.ui.ResourceLoader;
 import java.net.URL;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.image.Image;
@@ -84,7 +85,7 @@ public enum GameArt {
      * @throws IllegalStateException if the installed pack is missing or incompatible
      */
     public Image load() {
-        URL url = GameArt.class.getResource(resource);
+        URL url = ResourceLoader.url(GameArt.class, resource);
         if (url == null) {
             throw new IllegalStateException("Missing " + resource
                     + ". Extract the team asset pack into src/main/resources.");
@@ -111,9 +112,9 @@ public enum GameArt {
     public static Image loadThemed(String theme, String relativePath) {
         String safeTheme = (theme == null || theme.isBlank()) ? "hospital" : theme;
         String path = "/" + relativePath.replace("{theme}", safeTheme) + ".png";
-        URL url = GameArt.class.getResource(path);
+        URL url = ResourceLoader.url(GameArt.class, path);
         if (url == null) {
-            url = GameArt.class.getResource("/" + relativePath.replace("{theme}", "hospital") + ".png");
+            url = ResourceLoader.url(GameArt.class, "/" + relativePath.replace("{theme}", "hospital") + ".png");
         }
         if (url == null) {
             return FLOOR.load();

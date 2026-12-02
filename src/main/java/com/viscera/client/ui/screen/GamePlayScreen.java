@@ -78,8 +78,10 @@ public final class GamePlayScreen implements Screen {
 
     /** Seconds the true map stays visible after a recall (GDD). */
     public static final int RECALL_SECONDS = 2;
-    /** Pause between the end of a floor and the relic choice, so the last move can be seen. */
+    /** Pause between the end of a floor and the summary on defeat. */
     public static final Duration END_DELAY = Duration.millis(900);
+    /** Duration of the exit door complete animation (door_01 to door_04) on floor clear. */
+    public static final Duration DOOR_COMPLETE_DURATION = Duration.seconds(1.8);
     /** Floor of the Warden; clearing it wins the run. */
     public static final int LAST_FLOOR = 5;
     /** How long to wait for the game server before using the practice floor. */
@@ -657,9 +659,12 @@ public final class GamePlayScreen implements Screen {
             int clearedFloor = (floorWasComplete && run instanceof ServerRun)
                     ? Math.max(1, run.floorNumber() - 1) : run.floorNumber();
             boolean won = floorWasComplete && (practice || clearedFloor >= LAST_FLOOR);
+            if (floorWasComplete && renderer != null) {
+                renderer.startDoorOpenAnimation(clock);
+            }
             if (won) playCue("progression/victory_stinger.mp3");
             overlay.showSticky(run.gameOver() ? "⚠ Run over." : "Floor " + clearedFloor + " cleared!");
-            PauseTransition beat = new PauseTransition(END_DELAY);
+            PauseTransition beat = new PauseTransition(floorWasComplete ? DOOR_COMPLETE_DURATION : END_DELAY);
             beat.setOnFinished(e -> {
                 if (floorWasComplete) {
                     offerRelic(clearedFloor, won);
@@ -1183,7 +1188,6 @@ public final class GamePlayScreen implements Screen {
             return;
         }
         paused = true;
-        com.viscera.client.ui.audio.MusicPlayer.setPaused(true);
         SoundEffects.stop();
         refreshSaveOption();
         pauseShade.setManaged(true);
@@ -1202,7 +1206,6 @@ public final class GamePlayScreen implements Screen {
             return;
         }
         paused = false;
-        com.viscera.client.ui.audio.MusicPlayer.setPaused(false);
         pauseShade.setVisible(false);
         pauseShade.setManaged(false);
         pauseCard.setVisible(false);
@@ -1292,7 +1295,6 @@ public final class GamePlayScreen implements Screen {
     @Override
     public void onHide() {
         audioVisible = false;
-        com.viscera.client.ui.audio.MusicPlayer.stop();
         SoundEffects.stop();
         if (animation != null) {
             animation.stop();

@@ -303,8 +303,8 @@ public final class ProfileSelectScreen implements Screen {
     }
 
     private javafx.scene.Node portrait(String host) {
-        var url = getClass().getResource("/character/hosts/" + host.toLowerCase(java.util.Locale.ROOT)
-                + "/idle/idle_01.png");
+        var url = com.viscera.client.ui.ResourceLoader.url(getClass(),
+                "/character/hosts/" + host.toLowerCase(java.util.Locale.ROOT) + "/idle/idle_01.png");
         StackPane pedestal = new StackPane();
         pedestal.setMinSize(84, 84);
         pedestal.setMaxSize(84, 84);

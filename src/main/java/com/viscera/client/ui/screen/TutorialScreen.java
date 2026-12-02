@@ -275,7 +275,7 @@ public final class TutorialScreen implements Screen {
     /** Loads a picture cropped to what is visible in it, since character frames sit small in a
      * large empty canvas. */
     private static Image load(String path) {
-        URL url = path == null ? null : TutorialScreen.class.getResource(path);
+        URL url = com.viscera.client.ui.ResourceLoader.url(TutorialScreen.class, path);
         if (url == null) {
             return null;
         }

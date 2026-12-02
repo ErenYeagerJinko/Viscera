@@ -218,7 +218,7 @@ public final class RelicChoiceDialog extends Dialog<Relic> {
     }
 
     private static Image load(String path) {
-        URL url = path == null ? null : RelicChoiceDialog.class.getResource(path);
+        URL url = com.viscera.client.ui.ResourceLoader.url(RelicChoiceDialog.class, path);
         return url == null ? null : new Image(url.toExternalForm());
     }
 

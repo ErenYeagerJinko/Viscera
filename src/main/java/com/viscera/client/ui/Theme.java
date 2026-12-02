@@ -667,10 +667,10 @@ public final class Theme {
             return;
         }
         String safe = theme;
-        java.net.URL idle = Theme.class.getResource("/ui/" + safe + "/idle_01.png");
-        java.net.URL hover = Theme.class.getResource("/ui/" + safe + "/hover_01.png");
-        java.net.URL pressed = Theme.class.getResource("/ui/" + safe + "/pressed_01.png");
-        java.net.URL disabled = Theme.class.getResource("/ui/" + safe + "/disabled_01.png");
+        java.net.URL idle = ResourceLoader.url(Theme.class, "/ui/" + safe + "/idle_01.png");
+        java.net.URL hover = ResourceLoader.url(Theme.class, "/ui/" + safe + "/hover_01.png");
+        java.net.URL pressed = ResourceLoader.url(Theme.class, "/ui/" + safe + "/pressed_01.png");
+        java.net.URL disabled = ResourceLoader.url(Theme.class, "/ui/" + safe + "/disabled_01.png");
         if (idle == null || hover == null || pressed == null || disabled == null) {
             return;
         }

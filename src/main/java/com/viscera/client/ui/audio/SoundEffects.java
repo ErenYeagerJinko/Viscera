@@ -64,14 +64,16 @@ public final class SoundEffects {
         try {
             AudioClip clip = PACK.computeIfAbsent(path, key -> new AudioClip(url.toExternalForm()));
             if (!clip.isPlaying()) {
+                int millis = durationMillis(path);
+                MusicPlayer.duck(millis);
                 clip.play(volume * (path.contains("step_") || path.contains("slither") ? 0.25 : 0.75));
-                cutAfter(clip, durationMillis(path));
+                cutAfter(clip, millis);
             }
         } catch (RuntimeException | LinkageError ex) { FAILED.add(path); }
     }
 
     private static java.net.URL resource(String path) {
-        return SoundEffects.class.getResource("/audio/mainGame/" + path);
+        return com.viscera.client.ui.ResourceLoader.url(SoundEffects.class, "/audio/mainGame/" + path);
     }
 
     static int durationMillis(String path) {
@@ -116,9 +118,11 @@ public final class SoundEffects {
         try {
             AudioClip clip = CLIPS.computeIfAbsent(sound, SoundEffects::load);
             if (clip.isPlaying()) return;
+            int millis = sound == Sound.STEP ? 160 :
+                    sound == Sound.DEATH || sound == Sound.FLOOR_CLEAR ? 3000 : 1400;
+            MusicPlayer.duck(millis);
             clip.play(Math.min(1, volume));
-            cutAfter(clip, sound == Sound.STEP ? 160 :
-                    sound == Sound.DEATH || sound == Sound.FLOOR_CLEAR ? 3000 : 1400);
+            cutAfter(clip, millis);
         } catch (RuntimeException | LinkageError ex) {
             FAILED_CORE.add(sound); // a failed decoder must not disable unrelated effects
         }
