@@ -117,12 +117,19 @@ class RunServiceSaveTest {
     }
 
     @Test
-    void theSaveSlotIsUsedUpOnResume() throws Exception {
+    void savedRunRemainsResumableAfterResumeAndDeath() throws Exception {
         runService.saveRun(playedRun());
-        runService.resumeRun(PLAYER);
+        RunResponse resumed = runService.resumeRun(PLAYER);
 
+        assertTrue(saves.hasActiveSave(PLAYER));
+        runService.endRun(resumed.getRunId(), false);
+        assertTrue(saves.hasActiveSave(PLAYER));
+
+        RunResponse resumedAgain = runService.resumeRun(PLAYER);
+        assertTrue(resumedAgain.getRunId() != null && !resumedAgain.getRunId().isBlank());
+
+        runService.endRun(resumedAgain.getRunId(), true);
         assertFalse(saves.hasActiveSave(PLAYER));
-        assertThrows(ResourceNotFoundException.class, () -> runService.resumeRun(PLAYER));
     }
 
     @Test

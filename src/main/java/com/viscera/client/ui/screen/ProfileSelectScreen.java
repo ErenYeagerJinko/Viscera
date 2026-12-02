@@ -417,9 +417,6 @@ public final class ProfileSelectScreen implements Screen {
 
     private void resumeSelected() {
         selected().filter(Profile::hasSavedRun).ifPresent(p -> {
-            if (!gateway.isServer()) {
-                ProfileStore.shared().clearSavedRun(p.id());
-            }
             reload(p.id());
             if (gateway.isServer()) {
                 screens.show(GamePlayScreen.resumed(screens, p.name() + "  ·  resumed run", p.name(), p.id()));
