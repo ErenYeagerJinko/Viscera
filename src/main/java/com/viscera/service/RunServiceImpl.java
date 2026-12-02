@@ -442,8 +442,10 @@ public class RunServiceImpl implements RunService {
                 session.getRelics()
         );
 
-        // Delete active save slot
-        saveGameDao.deleteSnapshot(session.getPlayerId());
+        // Keep saved run when the player dies so they can still resume it; clear only on victory.
+        if (completed) {
+            saveGameDao.deleteSnapshot(session.getPlayerId());
+        }
     }
 
     @Override
@@ -551,8 +553,6 @@ public class RunServiceImpl implements RunService {
             session.getFloorStats().add(new FloorStatEntity(UUID.randomUUID().toString(), runEntity,
                     s[0], s[1], s[2], s[3], s[4]));
         }
-        // one save slot, used up on resume (no reloading to undo a bad move)
-        saveGameDao.deleteSnapshot(id);
         activeRuns.put(runId, session);
         return buildRunResponse(session, null);
     }
