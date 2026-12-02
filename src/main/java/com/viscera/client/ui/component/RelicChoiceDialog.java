@@ -163,16 +163,42 @@ public final class RelicChoiceDialog extends Dialog<Relic> {
         card.setMaxSize(CARD_WIDTH, CARD_HEIGHT);
         card.setAccessibleText((index + 1) + ": " + relic.name() + ". " + relic.description());
         card.setOnAction(e -> choose(index, relic));
-        // gold under the mouse or the keyboard, so the player always sees which card they're on
-        Runnable lit = () -> {
-            if (!chosen) {
-                frame.setImage(load(card.isHover() || card.isFocused()
-                        ? "/items/relic_frames/frame_gold.png" : "/items/relic_frames/frame_default.png"));
-            }
-        };
+        // gold under the mouse or the keyboard, chosen while Enter or click is held
+        boolean[] enterPressed = {false};
+        Runnable lit = () -> frame.setImage(load(framePath(
+                chosen, card.isPressed() || enterPressed[0], card.isHover(), card.isFocused())));
         card.hoverProperty().addListener((o, was, is) -> lit.run());
-        card.focusedProperty().addListener((o, was, is) -> lit.run());
+        card.focusedProperty().addListener((o, was, is) -> {
+            if (!is) {
+                enterPressed[0] = false;
+            }
+            lit.run();
+        });
+        card.pressedProperty().addListener((o, was, is) -> lit.run());
+        card.addEventHandler(KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() == KeyCode.ENTER && !chosen) {
+                enterPressed[0] = true;
+                lit.run();
+                e.consume();
+            }
+        });
+        card.addEventHandler(KeyEvent.KEY_RELEASED, e -> {
+            if (e.getCode() == KeyCode.ENTER && enterPressed[0]) {
+                enterPressed[0] = false;
+                e.consume();
+                choose(index, relic);
+            }
+        });
         return card;
+    }
+
+    static String framePath(boolean chosen, boolean pressed, boolean hovered, boolean focused) {
+        if (chosen || pressed) {
+            return "/items/relic_frames/frame_chosen.png";
+        }
+        return (hovered || focused)
+                ? "/items/relic_frames/frame_gold.png"
+                : "/items/relic_frames/frame_default.png";
     }
 
     /** The cards rise in one after another. */
