@@ -105,6 +105,7 @@ public final class GamePlayScreen implements Screen {
     private final String player;
     private final long seed;
     private boolean runEnding;
+    private RunView.Outcome pendingFloorOutcome;
 
     private VBox pauseCard;
     private AnimationTimer animation;
@@ -523,7 +524,7 @@ public final class GamePlayScreen implements Screen {
         }
         audibleTelegraphs.clear();
         audibleTelegraphs.addAll(currentTelegraphs);
-        if (newTelegraph && !run.gameOver()) playCue("enemies/telegraph_ping.mp3");
+        if (newTelegraph && !run.gameOver() && !run.floorComplete()) playCue("enemies/telegraph_ping.mp3");
         if (outcome.playerHit()) {
             playerHitAt = clock;
         }
@@ -611,7 +612,14 @@ public final class GamePlayScreen implements Screen {
         } else if (outcome.playerHit()) {
             shake(0.15, 4);
         }
-        refreshView(outcome);
+        boolean deferFloorTransition = run.floorComplete() && !runEnding && run instanceof ServerRun;
+        if (deferFloorTransition) {
+            // Keep the cleared floor and its theme on screen while its exit door animates 1..4 for 1.8s.
+            pendingFloorOutcome = outcome;
+            hud.setSkipBlocked(true);
+        } else {
+            refreshView(outcome);
+        }
         if (outcome.lieCaught()) {
             overlay.showLieCaught(run.hostless() ? run.liesToEject() : run.lies(),
                     run.liesToEject(), settings.reducedMotion() || repeatLie);
@@ -769,9 +777,14 @@ public final class GamePlayScreen implements Screen {
             if (runWon || run.gameOver()) {
                 showSummary();
             } else {
-                // a server run carries on: the next command takes the player down a floor
+                // a server run carries on: move the view to the next floor now that the door flow finished
                 overlay.hide();
                 runEnding = false;
+                if (pendingFloorOutcome != null) {
+                    RunView.Outcome nextOutcome = pendingFloorOutcome;
+                    pendingFloorOutcome = null;
+                    refreshView(nextOutcome);
+                }
                 if (previewAfterRelic != null) {
                     String title = previewAfterRelic;
                     previewAfterRelic = null;
@@ -804,12 +817,13 @@ public final class GamePlayScreen implements Screen {
 
     private void refreshView(RunView.Outcome outcome) {
         updateMusic();
-        if (run.floorNumber() != shownFloor) {
+        boolean floorChanged = run.floorNumber() != shownFloor;
+        if (floorChanged) {
             shownFloor = run.floorNumber();
             floorStartTurn = run.turn();
         }
-        if (run.width() != view.columns() || run.height() != view.rows()) {
-            // a new floor of a different size: rebuild the view and camera
+        if (run.width() != view.columns() || run.height() != view.rows() || floorChanged) {
+            // a new floor or a different size: rebuild the view and camera
             view = MapView.of(view.isometric(), run.width(), run.height());
             camera = new Camera2D(view.pixelWidth(), view.pixelHeight(), canvas.getWidth() / zoom,
                     canvas.getHeight() / zoom);
