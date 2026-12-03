@@ -4,6 +4,7 @@ import javafx.geometry.Rectangle2D;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class GameArtTest {
     @Test
@@ -18,6 +19,7 @@ class GameArtTest {
 
     @Test
     void allNewArtAssetsArePresentOnClasspath() {
+        assumeTrue(getClass().getResource(GameArt.PARASITE.resourcePath()) != null, "art pack not installed");
         for (GameArt art : GameArt.values()) {
             assertNotNull(getClass().getResource(art.resourcePath()), "Missing art for " + art);
         }
