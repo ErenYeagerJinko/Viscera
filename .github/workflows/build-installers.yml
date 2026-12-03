@@ -62,7 +62,7 @@ jobs:
           fi
           "$VENV_PY" -m pip install --quiet gdown
           for i in 1 2 3; do
-            "$VENV_PY" -m gdown --id 1GYtparza32KaQw04t3pwoCqu0S8tjuVr -O .cache/resources-pack/pack && break
+            "$VENV_PY" -m gdown 1GYtparza32KaQw04t3pwoCqu0S8tjuVr -O .cache/resources-pack/pack && break
             if [ "$i" -eq 3 ]; then exit 1; fi
             echo "gdown failed (attempt $i/3), retrying in $((i * 10))s..."
             sleep $((i * 10))
