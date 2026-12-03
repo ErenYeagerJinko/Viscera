@@ -5,6 +5,7 @@ import java.io.StringReader;
 import java.io.StringWriter;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class MusicSettingsTest {
     @Test void musicSurvivesExportImportAndCopy() throws Exception {
@@ -75,6 +76,13 @@ class MusicSettingsTest {
     }
 
     @Test void resourceLoaderResolvesRelativeAndClasspathAssets() {
+        assertNotNull(com.viscera.client.ui.ResourceLoader.url(MusicSettingsTest.class,
+                "/manifest.json"));
+        assertNotNull(com.viscera.client.ui.ResourceLoader.url(MusicSettingsTest.class,
+                "db/migration/V001__init_schema.sql"));
+
+        assumeTrue(MusicSettingsTest.class.getResource("/audio/background/bgm_main_menu.mp3") != null,
+                "asset pack not installed");
         assertNotNull(com.viscera.client.ui.ResourceLoader.url(MusicSettingsTest.class,
                 "/audio/background/bgm_main_menu.mp3"));
         assertNotNull(com.viscera.client.ui.ResourceLoader.url(MusicSettingsTest.class,
