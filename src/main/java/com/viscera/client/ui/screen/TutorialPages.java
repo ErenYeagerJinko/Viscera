@@ -35,7 +35,7 @@ final class TutorialPages {
                         "You can't survive on your own. You live inside a host — Guard, Medic, Bat, Miner, "
                                 + "Diver, Scout, or Ghost — and see the world through its eyes.\n\n"
                                 + "Get through five floors, with the Warden waiting on Floor 5. Every floor has "
-                                + "four sections and one exit."),
+                                + "four or more sections and one exit."),
                 new Page("Your host's memory can be wrong",
                         "The map shows what your host believes, not always what is true.\n\n"
                                 + "Shimmering tiles are only believed. Solid tiles are verified: you have stood "

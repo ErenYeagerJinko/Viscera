@@ -613,14 +613,14 @@ public class FloorGenerator implements Serializable {
             sectionCursor++;
 
             int minDistanceToStart = (targetSection.getSectionIndex() == 0) ? 4 : 2;
-            Position enemyPos = findUnoccupiedFloorTile(floor, targetSection, occupied, start, minDistanceToStart);
+            Position enemyPos = findNonBlockingFloorTile(floor, targetSection, occupied, occupied, start, minDistanceToStart, start, exit);
 
             if (enemyPos == null) {
-                enemyPos = findUnoccupiedFloorTile(floor, targetSection, occupied, start, 1);
+                enemyPos = findNonBlockingFloorTile(floor, targetSection, occupied, occupied, start, 1, start, exit);
             }
             if (enemyPos == null) {
                 for (Section s : sections) {
-                    enemyPos = findUnoccupiedFloorTile(floor, s, occupied, start, 1);
+                    enemyPos = findNonBlockingFloorTile(floor, s, occupied, occupied, start, 1, start, exit);
                     if (enemyPos != null) {
                         targetSection = s;
                         break;
