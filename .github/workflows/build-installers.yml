@@ -1,0 +1,76 @@
+name: Build Desktop Installers
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+jobs:
+  package:
+    name: Package (${{ matrix.os-name }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os-name: Windows
+            runner: windows-latest
+            pkg-type: exe
+            artifact-name: Viscera-Windows-Setup
+            extra-flags: '--win-dir-chooser --win-menu --win-shortcut'
+          - os-name: Linux
+            runner: ubuntu-latest
+            pkg-type: deb
+            artifact-name: Viscera-Linux-Setup
+            extra-flags: '--linux-shortcut --linux-menu-group Game'
+          - os-name: macOS
+            runner: macos-latest
+            pkg-type: dmg
+            artifact-name: Viscera-macOS-Setup
+            extra-flags: ''
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'maven'
+
+      - name: Build and test with Maven
+        run: mvn -B test package
+
+      - name: Prepare jpackage input directory
+        shell: bash
+        run: |
+          mvn -B dependency:copy-dependencies -DincludeScope=runtime -DoutputDirectory=target/jpackage-input
+          cp target/viscera-hollow-hosts-*.jar target/jpackage-input/
+          rm -f target/jpackage-input/*-sources.jar target/jpackage-input/*-javadoc.jar
+
+      - name: Create ${{ matrix.os-name }} installer
+        shell: bash
+        run: |
+          MAIN_JAR=$(basename target/viscera-hollow-hosts-*.jar)
+          mkdir -p target/installer
+          jpackage \
+            --name "Viscera" \
+            --app-version "1.0.0" \
+            --vendor "Viscera" \
+            --description "Viscera: Hollow Hosts" \
+            --input target/jpackage-input \
+            --main-jar "$MAIN_JAR" \
+            --main-class com.viscera.client.VisceraLauncher \
+            --type "${{ matrix.pkg-type }}" \
+            --dest target/installer \
+            ${{ matrix.extra-flags }}
+
+      - name: Upload ${{ matrix.os-name }} installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact-name }}
+          path: target/installer/*
+          if-no-files-found: error
