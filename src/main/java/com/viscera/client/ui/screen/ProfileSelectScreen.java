@@ -137,8 +137,8 @@ public final class ProfileSelectScreen implements Screen {
         details.getStyleClass().add(Theme.HINT_CLASS);
         details.setWrapText(true);
         VBox profiles = Page.card(10, Page.section("Profiles"), Page.rule(), list, details, manage);
-        profiles.setPrefWidth(390);
-        profiles.setMinWidth(350);
+        profiles.setPrefWidth(420);
+        profiles.setMinWidth(Region.USE_COMPUTED_SIZE);
 
         // starting host: a card for each, with its portrait and what makes it different
         Label hostBrief = new Label();
