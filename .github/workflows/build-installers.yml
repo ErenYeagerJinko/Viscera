@@ -41,6 +41,75 @@ jobs:
           java-version: '21'
           cache: 'maven'
 
+      - name: Cache external resources pack
+        id: cache-resources
+        uses: actions/cache@v4
+        with:
+          path: .cache/resources-pack
+          key: resources-pack-1GYtparza32KaQw04t3pwoCqu0S8tjuVr
+
+      - name: Download external resources pack
+        if: steps.cache-resources.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          mkdir -p .cache/resources-pack
+          PY=$(command -v python3 || command -v python)
+          "$PY" -m venv .venv-gdown
+          if [ -f .venv-gdown/Scripts/python.exe ]; then
+            VENV_PY=.venv-gdown/Scripts/python.exe
+          else
+            VENV_PY=.venv-gdown/bin/python
+          fi
+          "$VENV_PY" -m pip install --quiet gdown
+          for i in 1 2 3; do
+            "$VENV_PY" -m gdown --id 1GYtparza32KaQw04t3pwoCqu0S8tjuVr -O .cache/resources-pack/pack && break
+            if [ "$i" -eq 3 ]; then exit 1; fi
+            echo "gdown failed (attempt $i/3), retrying in $((i * 10))s..."
+            sleep $((i * 10))
+          done
+          rm -rf .venv-gdown
+
+      - name: Extract external resources pack into src/main/resources
+        shell: bash
+        run: |
+          PY=$(command -v python3 || command -v python)
+          "$PY" - <<'EOF'
+          import shutil, subprocess, tarfile, zipfile
+          from pathlib import Path
+
+          pack = Path(".cache/resources-pack/pack")
+          tmp = Path(".cache/resources-extract")
+          shutil.rmtree(tmp, ignore_errors=True)
+          tmp.mkdir(parents=True, exist_ok=True)
+
+          if zipfile.is_zipfile(pack):
+              with zipfile.ZipFile(pack) as zf:
+                  zf.extractall(tmp)
+          elif tarfile.is_tarfile(pack):
+              with tarfile.open(pack) as tf:
+                  tf.extractall(tmp)
+          else:
+              subprocess.run(["7z", "x", str(pack), f"-o{tmp}", "-y"], check=True)
+
+          root = tmp
+          if not (root / "audio").is_dir():
+              subdirs = [p for p in root.iterdir() if p.is_dir() and p.name != "__MACOSX"]
+              if len(subdirs) == 1 and (subdirs[0] / "audio").is_dir():
+                  root = subdirs[0]
+
+          dest = Path("src/main/resources")
+          for item in root.iterdir():
+              if item.name == "__MACOSX":
+                  continue
+              target = dest / item.name
+              if item.is_dir():
+                  shutil.copytree(item, target, dirs_exist_ok=True)
+              elif not target.exists():
+                  shutil.copy2(item, target)
+
+          shutil.rmtree(tmp, ignore_errors=True)
+          EOF
+
       - name: Build and test with Maven
         shell: bash
         run: |
