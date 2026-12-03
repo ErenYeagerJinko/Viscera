@@ -63,7 +63,7 @@ class SkipCommandTest {
     @Test
     @DisplayName("Should kill parasite when hostless turns expire on skip")
     void testSkipHostlessExpiration() {
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 7; i++) {
             parasite.decrementHostlessTurns();
         }
         assertEquals(1, parasite.getHostlessTurnsRemaining());

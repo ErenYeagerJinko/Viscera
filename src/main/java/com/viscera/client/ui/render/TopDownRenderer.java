@@ -213,11 +213,11 @@ public final class TopDownRenderer implements CanvasRenderer {
         return 3;
     }
 
-    /** Returns frame 1..4 for the 1.8s exit door complete animation. */
+    /** Returns frame 1..4 for the 2.4s exit door complete animation. */
     static int doorFrameIndex(double elapsedSeconds) {
         if (elapsedSeconds < 0) return 1;
-        if (elapsedSeconds >= 1.8) return 4;
-        return Math.min(4, 1 + (int) (elapsedSeconds / 0.45));
+        if (elapsedSeconds >= 2.4) return 4;
+        return Math.min(4, 1 + (int) (elapsedSeconds / 0.6));
     }
 
     private static int[] look(String theme, Cell[][] grid, Terrain terrain, boolean memory, int x, int y) {
@@ -302,6 +302,7 @@ public final class TopDownRenderer implements CanvasRenderer {
         changeStart = seconds;
         changed = reducedMotion ? new int[0] : BeliefChanges.changed(old.grid, cells);
         lies = BeliefChanges.lies(old.grid, cells, lieCaught);
+        this.doorOpenStart = old.doorOpenStart;
     }
 
     /** Centres the soft light on the parasite's tile.

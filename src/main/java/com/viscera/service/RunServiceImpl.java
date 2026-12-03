@@ -244,26 +244,27 @@ public class RunServiceImpl implements RunService {
         return buildRunResponse(session, turnResult);
     }
 
-    /** Melee attack: the engine attacks by moving into an adjacent enemy's tile. */
+    /** Host attack: strikes an enemy within 3 tiles with unobstructed line of sight. */
     private TurnResult attack(TurnEngine engine, CommandRequest req) throws ValidationException {
         Parasite parasite = engine.getActiveParasite();
         if (parasite == null || parasite.isHostless()) {
             throw new ValidationException("You need a host to attack.");
         }
         Position from = parasite.getPosition();
-        int dx = req.getTargetX() - from.getX();
-        int dy = req.getTargetY() - from.getY();
-        if (Math.abs(dx) + Math.abs(dy) != 1) {
+        Position target = new Position(req.getTargetX(), req.getTargetY());
+        int dist = from.manhattanDistance(target);
+        if (dist < 1 || dist > TurnEngine.HOST_ATTACK_RANGE) {
             throw new ValidationException("That target is out of reach.");
         }
+        if (!TurnEngine.hasLineOfSight(engine.getBoard().getCurrentFloor(), from, target)) {
+            throw new ValidationException("A wall blocks your line of sight.");
+        }
         boolean enemyThere = engine.getBoard().getEntities().stream().anyMatch(e -> e instanceof Enemy enemy
-                && enemy.isAlive() && e.getPosition().getX() == req.getTargetX()
-                && e.getPosition().getY() == req.getTargetY());
+                && enemy.isAlive() && e.getPosition().equals(target));
         if (!enemyThere) {
             throw new ValidationException("There's no enemy there.");
         }
-        Direction dir = dx == 1 ? Direction.RIGHT : dx == -1 ? Direction.LEFT : dy == 1 ? Direction.DOWN : Direction.UP;
-        return engine.executeMove(dir);
+        return engine.executeAttack(target);
     }
 
     /** Uses the current host's ability, then ends the turn. */
@@ -695,7 +696,9 @@ public class RunServiceImpl implements RunService {
             if (!self && !announced && !EntityVision.canSee(floor, eye, e.getPosition())) {
                 continue;
             }
-            int hp = (e instanceof Parasite p) ? p.getHostlessTurnsRemaining() : e.getCurrentHp();
+            int hp = (e instanceof Parasite p)
+                    ? Math.min(p.getHostlessTurnsRemaining(), p.getCurrentHp())
+                    : e.getCurrentHp();
             int maxHp = (e instanceof Parasite) ? Parasite.DEFAULT_HOSTLESS_TURNS : e.getMaxHp();
             EntityDto dto = new EntityDto(e.getId(), e.getName(), e.getPosition().getX(), e.getPosition().getY(),
                     hp, maxHp, announced, attack != null ? "ATTACK" : next != null ? "MOVE" : null);

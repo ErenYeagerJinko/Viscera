@@ -24,7 +24,7 @@ public class WardenBossEnemy extends Enemy {
 
     public static final int PHASE_1_THRESHOLD = 80;
     public static final int PHASE_2_THRESHOLD = 40;
-    public static final int ADD_SPAWN_INTERVAL = 4; // turns between summoning minion reinforcements
+    public static final int ADD_SPAWN_INTERVAL = 5; // turns between summoning minion reinforcements
 
     private int currentPhase;
     private int turnsUntilAddSpawn;

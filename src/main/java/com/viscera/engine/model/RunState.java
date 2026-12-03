@@ -60,6 +60,7 @@ public class RunState implements Serializable {
         this.currentSectionIndex = 0;
         this.floorTurnCount = 0;
         this.floorLiesCaught = 0;
+        this.trustScore = MAX_TRUST;
         resetRecalls();
     }
 

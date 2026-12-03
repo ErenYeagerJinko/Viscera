@@ -7,7 +7,7 @@ public abstract class Enemy extends Entity {
     private static final long serialVersionUID = 1L;
 
     public static final int DEFAULT_ATTACK_RANGE = 3;
-    public static final int BOSS_ATTACK_RANGE = 7;
+    public static final int BOSS_ATTACK_RANGE = 5;
     public static final int ABILITY_COOLDOWN_TURNS = 3;
 
     protected int attackPower;

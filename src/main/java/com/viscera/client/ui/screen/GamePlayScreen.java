@@ -81,7 +81,7 @@ public final class GamePlayScreen implements Screen {
     /** Pause between the end of a floor and the summary on defeat. */
     public static final Duration END_DELAY = Duration.millis(900);
     /** Duration of the exit door complete animation (door_01 to door_04) on floor clear. */
-    public static final Duration DOOR_COMPLETE_DURATION = Duration.seconds(1.8);
+    public static final Duration DOOR_COMPLETE_DURATION = Duration.seconds(2.4);
     /** Floor of the Warden; clearing it wins the run. */
     public static final int LAST_FLOOR = 5;
     /** How long to wait for the game server before using the practice floor. */
@@ -106,6 +106,8 @@ public final class GamePlayScreen implements Screen {
     private final long seed;
     private boolean runEnding;
     private RunView.Outcome pendingFloorOutcome;
+    private boolean doorOpening;
+    private boolean doorOpenedForFloor;
 
     private VBox pauseCard;
     private AnimationTimer animation;
@@ -489,6 +491,12 @@ public final class GamePlayScreen implements Screen {
         if (showingTrueMap || runEnding) {
             return; // ignore input while the true map is shown
         }
+        if (isSteppingOntoExit(intent) && !doorOpenedForFloor) {
+            if (!doorOpening) {
+                startExitDoorOpening();
+            }
+            return;
+        }
         if (waiting) {
             // a key pressed while the server answers isn't lost: the latest one waits its turn
             pending = intent;
@@ -510,6 +518,42 @@ public final class GamePlayScreen implements Screen {
                 play(next);
             }
         }));
+    }
+
+    private boolean isSteppingOntoExit(PlayerIntent intent) {
+        if (exitTile == null || intent == null || !"MOVE".equals(intent.commandType()) || run == null) {
+            return false;
+        }
+        int tx = run.playerX();
+        int ty = run.playerY();
+        switch (intent.direction() == null ? "" : intent.direction()) {
+            case "UP" -> ty--;
+            case "DOWN" -> ty++;
+            case "LEFT" -> tx--;
+            case "RIGHT" -> tx++;
+            default -> {
+                return false;
+            }
+        }
+        return tx == exitTile[0] && ty == exitTile[1];
+    }
+
+    private void startExitDoorOpening() {
+        doorOpening = true;
+        if (renderer != null) {
+            renderer.startDoorOpenAnimation(clock);
+        }
+        playCue("progression/door_hydraulic_open.wav");
+        overlay.showSticky("Opening exit door...");
+        PauseTransition openTimer = new PauseTransition(DOOR_COMPLETE_DURATION);
+        openTimer.setOnFinished(e -> {
+            doorOpening = false;
+            doorOpenedForFloor = true;
+            if (!runEnding && !paused) {
+                overlay.hide();
+            }
+        });
+        openTimer.play();
     }
 
     private void handle(RunView.Outcome outcome) {
@@ -667,12 +711,13 @@ public final class GamePlayScreen implements Screen {
             int clearedFloor = (floorWasComplete && run instanceof ServerRun)
                     ? Math.max(1, run.floorNumber() - 1) : run.floorNumber();
             boolean won = floorWasComplete && (practice || clearedFloor >= LAST_FLOOR);
-            if (floorWasComplete && renderer != null) {
+            boolean playDoorAnimationNow = floorWasComplete && !doorOpenedForFloor;
+            if (playDoorAnimationNow && renderer != null) {
                 renderer.startDoorOpenAnimation(clock);
             }
             if (won) playCue("progression/victory_stinger.mp3");
             overlay.showSticky(run.gameOver() ? "⚠ Run over." : "Floor " + clearedFloor + " cleared!");
-            PauseTransition beat = new PauseTransition(floorWasComplete ? DOOR_COMPLETE_DURATION : END_DELAY);
+            PauseTransition beat = new PauseTransition(playDoorAnimationNow ? DOOR_COMPLETE_DURATION : END_DELAY);
             beat.setOnFinished(e -> {
                 if (floorWasComplete) {
                     offerRelic(clearedFloor, won);
@@ -821,6 +866,8 @@ public final class GamePlayScreen implements Screen {
         if (floorChanged) {
             shownFloor = run.floorNumber();
             floorStartTurn = run.turn();
+            doorOpening = false;
+            doorOpenedForFloor = false;
         }
         if (run.width() != view.columns() || run.height() != view.rows() || floorChanged) {
             // a new floor or a different size: rebuild the view and camera

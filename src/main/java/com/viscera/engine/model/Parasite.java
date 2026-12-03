@@ -6,8 +6,8 @@ public class Parasite extends Entity {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    public static final int DEFAULT_HOSTLESS_TURNS = 5;
-    public static final int PARASITE_BASE_HP = 5;
+    public static final int DEFAULT_HOSTLESS_TURNS = 8;
+    public static final int PARASITE_BASE_HP = 10;
 
     private int hostlessTurnsRemaining;
     private Host currentHost;
@@ -58,8 +58,8 @@ public class Parasite extends Entity {
         this.position = host.getPosition();
         resetHostlessTimer();
 
-        // GDD §3.4: Each possession costs the new host 1 + swapsThisFloor HP immediately
-        int strainCost = 1 + swapsThisFloor;
+        // Possession costs the new host a flat 1 HP strain
+        int strainCost = 1;
         host.takeDamage(strainCost);
         this.possessionStrain += strainCost;
         this.swapsThisFloor++;
@@ -69,6 +69,7 @@ public class Parasite extends Entity {
     public Host eject() {
         Host previousHost = this.currentHost;
         this.currentHost = null;
+        this.currentHp = this.maxHp;
         resetHostlessTimer();
         return previousHost;
     }

@@ -383,23 +383,30 @@ public class FloorGenerator implements Serializable {
         }
 
         List<String> allowedHosts = hostsForFloor(floor.getFloorNumber());
+        List<String> combatHosts = combatHostsForFloor(floor.getFloorNumber());
+        Set<Position> hostPositions = new HashSet<>();
+
         for (Section sec : sections) {
             int hostCount = 1 + random.nextInt(2); // 1 or 2 unpossessed hosts per section
-            // every section after the first gets a body near the route; the first already has the
+            // every section after the first gets a combat-capable body near the route; the first already has the
             // starting host beside the entrance
             boolean isIntermediate = sec.getSectionIndex() >= 1;
 
             for (int i = 0; i < hostCount; i++) {
-                String hostType = allowedHosts.get(random.nextInt(allowedHosts.size()));
+                boolean pathHost = isIntermediate && i == 0;
+                String hostType = pathHost
+                        ? combatHosts.get(random.nextInt(combatHosts.size()))
+                        : allowedHosts.get(random.nextInt(allowedHosts.size()));
                 Position pos = null;
 
-                // Path-adjacent host placement: at least 1 host per later section on or within 1-2 tiles of the BFS path
-                if (isIntermediate && i == 0 && bfsPath != null && !bfsPath.isEmpty()) {
-                    pos = findPathAdjacentFloorTile(floor, sec, occupied, bfsPath);
+                // Path-adjacent host placement: prefer tiles near the BFS path that do not block the route
+                if (pathHost && bfsPath != null && !bfsPath.isEmpty()) {
+                    pos = findPathAdjacentFloorTile(floor, sec, occupied, hostPositions, bfsPath, start, exit);
                 }
 
                 if (pos == null) {
-                    pos = findUnoccupiedFloorTile(floor, sec, occupied, sec.getSectionIndex() == 0 ? start : null, 2);
+                    pos = findNonBlockingFloorTile(floor, sec, occupied, hostPositions,
+                            sec.getSectionIndex() == 0 ? start : null, 2, start, exit);
                 }
                 if (pos == null) {
                     pos = findUnoccupiedFloorTile(floor, sec, occupied, null, 0);
@@ -409,6 +416,7 @@ public class FloorGenerator implements Serializable {
                 }
                 if (pos != null) {
                     occupied.add(pos);
+                    hostPositions.add(pos);
                     String hostId = "host_f" + floor.getFloorNumber() + "_s" + sec.getSectionIndex() + "_" + i + "_" + random.nextInt(10000);
                     Host host = hostFactory.createHost(hostType, hostId, pos, sec.getSectionIndex());
                     generatedHosts.add(host);
@@ -417,13 +425,15 @@ public class FloorGenerator implements Serializable {
         }
     }
 
-    private Position findPathAdjacentFloorTile(Floor floor, Section sec, Set<Position> occupied, List<Position> bfsPath) {
+    private Position findPathAdjacentFloorTile(Floor floor, Section sec, Set<Position> occupied,
+                                             Set<Position> hostPositions, List<Position> bfsPath,
+                                             Position start, Position exit) {
         if (bfsPath == null || bfsPath.isEmpty()) {
             return null;
         }
 
-        List<Position> onPath = new ArrayList<>();
         List<Position> nearPath = new ArrayList<>();
+        List<Position> onPath = new ArrayList<>();
 
         for (int y = sec.getStartY() + 1; y < sec.getEndY() - 1; y++) {
             for (int x = sec.getStartX() + 1; x < sec.getEndX() - 1; x++) {
@@ -431,6 +441,7 @@ public class FloorGenerator implements Serializable {
                 if (occupied.contains(p)) continue;
                 Tile tile = floor.getTile(p);
                 if (tile == null || tile.getActualType() != TileType.FLOOR) continue;
+                if (isTooCloseToAny(p, hostPositions, 4)) continue;
 
                 int minDist = Integer.MAX_VALUE;
                 for (Position pathPos : bfsPath) {
@@ -441,21 +452,87 @@ public class FloorGenerator implements Serializable {
                     }
                 }
 
-                if (minDist == 0) {
-                    onPath.add(p);
-                } else if (minDist <= 2) {
+                if (minDist >= 1 && minDist <= 2) {
                     nearPath.add(p);
+                } else if (minDist == 0 && !blocksPath(floor, start, exit, hostPositions, p)) {
+                    onPath.add(p);
                 }
             }
         }
 
-        if (!onPath.isEmpty()) {
-            return onPath.get(random.nextInt(onPath.size()));
-        }
         if (!nearPath.isEmpty()) {
             return nearPath.get(random.nextInt(nearPath.size()));
         }
+        if (!onPath.isEmpty()) {
+            return onPath.get(random.nextInt(onPath.size()));
+        }
         return null;
+    }
+
+    private Position findNonBlockingFloorTile(Floor floor, Section sec, Set<Position> occupied,
+                                            Set<Position> hostPositions, Position avoidNear, int minDistance,
+                                            Position start, Position exit) {
+        List<Position> candidates = new ArrayList<>();
+        for (int y = sec.getStartY() + 1; y < sec.getEndY() - 1; y++) {
+            for (int x = sec.getStartX() + 1; x < sec.getEndX() - 1; x++) {
+                Position p = new Position(x, y);
+                if (occupied.contains(p)) continue;
+                Tile tile = floor.getTile(p);
+                if (tile == null || tile.getActualType() != TileType.FLOOR) continue;
+                if (avoidNear != null && p.manhattanDistance(avoidNear) < minDistance) continue;
+                if (isTooCloseToAny(p, hostPositions, 4)) continue;
+                if (!blocksPath(floor, start, exit, hostPositions, p)) {
+                    candidates.add(p);
+                }
+            }
+        }
+        if (candidates.isEmpty()) {
+            return null;
+        }
+        return candidates.get(random.nextInt(candidates.size()));
+    }
+
+    private static boolean isTooCloseToAny(Position p, Set<Position> existing, int minDistance) {
+        for (Position other : existing) {
+            if (p.manhattanDistance(other) < minDistance) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean blocksPath(Floor floor, Position start, Position exit, Set<Position> blocked, Position extra) {
+        if (start == null || exit == null) {
+            return false;
+        }
+        Queue<Position> queue = new ArrayDeque<>();
+        Set<Position> visited = new HashSet<>(blocked);
+        if (extra != null) {
+            visited.add(extra);
+        }
+        if (visited.contains(start)) {
+            return true;
+        }
+        queue.add(start);
+        visited.add(start);
+        while (!queue.isEmpty()) {
+            Position current = queue.poll();
+            if (current.equals(exit)) {
+                return false;
+            }
+            for (Direction dir : Direction.values()) {
+                if (dir == Direction.NONE) continue;
+                Position next = current.add(dir);
+                if (floor.inBounds(next) && !visited.contains(next)) {
+                    Tile tile = floor.getTile(next);
+                    if (tile != null && (tile.getActualType().isPassable() || next.equals(exit))) {
+                        visited.add(next);
+                        queue.add(next);
+                    }
+                }
+            }
+        }
+        return true;
     }
 
     private void placeEnemies(Floor floor, List<Section> sections, Position start, Position exit) {
@@ -573,6 +650,15 @@ public class FloorGenerator implements Serializable {
             case 3 -> List.of(HostFactory.GUARD, HostFactory.MEDIC, HostFactory.BAT, HostFactory.MINER,
                     HostFactory.DIVER, HostFactory.SCOUT);
             default -> HostFactory.AVAILABLE_TYPES;
+        };
+    }
+
+    private static List<String> combatHostsForFloor(int floorNumber) {
+        return switch (floorNumber) {
+            case 1 -> List.of(HostFactory.GUARD);
+            case 2 -> List.of(HostFactory.GUARD, HostFactory.MINER);
+            case 3 -> List.of(HostFactory.GUARD, HostFactory.MINER, HostFactory.DIVER, HostFactory.SCOUT);
+            default -> List.of(HostFactory.GUARD, HostFactory.MINER, HostFactory.DIVER, HostFactory.SCOUT, HostFactory.GHOST);
         };
     }
 

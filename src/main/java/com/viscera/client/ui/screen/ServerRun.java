@@ -491,7 +491,7 @@ final class ServerRun implements RunView {
         if (hostless()) {
             return new InputContext(x, y, 0, enemies, null, false, 0);
         }
-        int range = "SCOUT".equals(hostType()) ? 3 : 1;
+        int range = 3;
         return new InputContext(x, y, range, enemies, upper(abilityName()), false, 0);
     }
 

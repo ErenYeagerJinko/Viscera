@@ -193,10 +193,10 @@ class RunServiceTest {
         RunResponse initial = runService.startNewRun(createReq);
         String runId = initial.getRunId();
 
-        // Parasite starts hostless with 5 turns to possess a host.
-        // Waiting 5 turns causes parasite to expire without a host (Game Over).
+        // Parasite starts hostless with 8 turns to possess a host.
+        // Waiting 8 turns causes parasite to expire without a host (Game Over).
         RunResponse gameOverResp = null;
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 8; i++) {
             gameOverResp = runService.processCommand(runId, new CommandRequest("WAIT"));
         }
         assertNotNull(gameOverResp);
@@ -220,9 +220,9 @@ class RunServiceTest {
                 .findFirst()
                 .orElseThrow()
                 .getHp();
-        assertEquals(5, initialHp);
+        assertEquals(8, initialHp);
 
-        for (int expected = 4; expected >= 1; expected--) {
+        for (int expected = 7; expected >= 1; expected--) {
             RunResponse resp = runService.processCommand(runId, new CommandRequest("WAIT"));
             assertFalse(resp.isGameOver());
             int hp = resp.getVisibleEntities().stream()

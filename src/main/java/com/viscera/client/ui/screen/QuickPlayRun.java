@@ -30,7 +30,8 @@ final class QuickPlayRun implements RunView {
     static final int TRUST_PER_LIE = 10;
     static final int TRUST_PER_POSSESSION = 20;
     static final int LIES_TO_EJECT = 2;
-    static final int HOSTLESS_TURNS = 5;
+    static final int HOSTLESS_TURNS = 8;
+    static final int PARASITE_HP = 10;
     static final int RECALLS = 2;
 
     // placeholder values for the mock
@@ -85,6 +86,7 @@ final class QuickPlayRun implements RunView {
     private int floorLies;
     private int trust = MAX_TRUST;
     private int hostlessTurns = HOSTLESS_TURNS;
+    private int parasiteHp = PARASITE_HP;
     private int cooldown;
     private int turn;
     private int recalls = RECALLS;
@@ -277,6 +279,11 @@ final class QuickPlayRun implements RunView {
             messages.add("There's no enemy there.");
             return false;
         }
+        int dist = Math.abs(tx - px) + Math.abs(ty - py);
+        if (dist < 1 || dist > 3) {
+            messages.add("That target is out of reach.");
+            return false;
+        }
         hitCrawler(host.damage);
         return true;
     }
@@ -450,6 +457,7 @@ final class QuickPlayRun implements RunView {
         lies = 0;
         cooldown = 0;
         hostlessTurns = HOSTLESS_TURNS;
+        parasiteHp = PARASITE_HP;
     }
 
     private void damagePlayer(int amount) {
@@ -461,7 +469,10 @@ final class QuickPlayRun implements RunView {
                 loseHost();
             }
         } else {
-            endRun("You were destroyed while hostless.");
+            parasiteHp -= Math.min(2, amount);
+            if (parasiteHp <= 0) {
+                endRun("You were destroyed while hostless.");
+            }
         }
     }
 
@@ -597,7 +608,7 @@ final class QuickPlayRun implements RunView {
         if (host == null) {
             return new InputContext(px, py, 0, enemies, null, false, 0);
         }
-        return new InputContext(px, py, 1, enemies, cooldown == 0 ? host.abilityId : null, false, 0);
+        return new InputContext(px, py, 3, enemies, cooldown == 0 ? host.abilityId : null, false, 0);
     }
 
     @Override
@@ -607,7 +618,7 @@ final class QuickPlayRun implements RunView {
 
     @Override
     public int life() {
-        return host == null ? Math.max(0, hostlessTurns) : Math.max(0, hostHp);
+        return host == null ? Math.max(0, Math.min(hostlessTurns, parasiteHp)) : Math.max(0, hostHp);
     }
 
     @Override

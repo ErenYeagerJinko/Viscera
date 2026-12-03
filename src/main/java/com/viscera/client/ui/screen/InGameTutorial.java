@@ -106,7 +106,7 @@ public final class InGameTutorial {
 
         if (!ctx.showingTrueMap() && ctx.hostless() && seen.add(Step.HOSTLESS_START)) {
             return activate(new Tip(Step.HOSTLESS_START, seen.size(), total, "Possess a Host",
-                    "You only survive 5 turns without a body. Walk straight into the nearby Guard or follow the gold Host arrow.",
+                    "You only survive 8 turns without a body. Walk straight into the nearby Guard or follow the gold Host arrow.",
                     "WASD / Arrows · Move"));
         }
 
