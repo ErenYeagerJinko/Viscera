@@ -81,8 +81,8 @@ class FloorGeneratorTest {
             List<Host> hosts = gen.getGeneratedHosts();
             assertNotNull(hosts, "Generated hosts list must not be null for seed " + seed);
             assertFalse(hosts.isEmpty(), "Generated hosts must not be empty for seed " + seed);
-            assertTrue(hosts.size() >= 4 && hosts.size() <= 8,
-                    "Expected 1-2 unpossessed hosts per section (4-8 total) on seed " + seed + ", got: " + hosts.size());
+            assertEquals(floor.getSections().size() / 2, hosts.size(),
+                    "Expected 1 unpossessed host every 2 sections on seed " + seed + ", got: " + hosts.size());
 
             List<Enemy> enemies = gen.getGeneratedEnemies();
             assertNotNull(enemies, "Generated enemies list must not be null for seed " + seed);
@@ -114,7 +114,7 @@ class FloorGeneratorTest {
 
                 List<Host> hosts = gen.getGeneratedHosts();
                 assertFalse(hosts.isEmpty(), "Floor " + floorNum + " must have hosts on seed " + seed);
-                assertTrue(hosts.size() >= 4, "Floor " + floorNum + " should have at least 4 hosts on seed " + seed);
+                assertTrue(hosts.size() >= 2, "Floor " + floorNum + " should have at least 2 hosts on seed " + seed);
 
                 List<Enemy> enemies = gen.getGeneratedEnemies();
                 assertFalse(enemies.isEmpty(), "Floor " + floorNum + " must have enemies on seed " + seed);
@@ -142,10 +142,13 @@ class FloorGeneratorTest {
 
             List<Host> hosts = gen.getGeneratedHosts();
 
-            // At least one intermediate host along the primary BFS path must be within 2 tiles of the path
+            int startSecIdx = floor.getSectionForPosition(floor.getStartPosition())
+                    .map(com.viscera.engine.model.Section::getSectionIndex).orElse(0);
+
+            // At least one non-starting host along the primary BFS path must be within 2 tiles of the path
             boolean foundPathAdjacentInIntermediate = false;
             for (Host host : hosts) {
-                if (host.getHomeSectionIndex() == 1 || host.getHomeSectionIndex() == 2) {
+                if (host.getHomeSectionIndex() != startSecIdx) {
                     int distToPath = bfsPath.stream()
                             .mapToInt(p -> p.manhattanDistance(host.getPosition()))
                             .min()
@@ -157,18 +160,15 @@ class FloorGeneratorTest {
                 }
             }
             assertTrue(foundPathAdjacentInIntermediate,
-                    "Intermediate sections must contain at least 1 host within 2 tiles of primary BFS path on seed " + seed);
+                    "Non-starting sections must contain at least 1 host within 2 tiles of primary BFS path on seed " + seed);
 
-            // Furthermore, any intermediate section that intersects the BFS path must have a host adjacent to it
-            for (int secIdx = 1; secIdx <= 2; secIdx++) {
+            // Furthermore, any host-bearing section that intersects the BFS path must have its host adjacent
+            for (int secIdx = 0; secIdx < floor.getSections().size(); secIdx++) {
                 com.viscera.engine.model.Section sec = floor.getSections().get(secIdx);
-                boolean pathCrossesSection = bfsPath.stream().anyMatch(sec::contains);
-                if (pathCrossesSection) {
-                    List<Host> sectionHosts = hosts.stream()
-                            .filter(h -> sec.contains(h.getPosition()))
-                            .toList();
-                    assertFalse(sectionHosts.isEmpty(), "Traversed section " + secIdx + " must have hosts on seed " + seed);
-
+                List<Host> sectionHosts = hosts.stream()
+                        .filter(h -> sec.contains(h.getPosition()))
+                        .toList();
+                if (!sectionHosts.isEmpty() && bfsPath.stream().anyMatch(sec::contains)) {
                     boolean foundInCrossed = sectionHosts.stream()
                             .anyMatch(h -> bfsPath.stream().mapToInt(p -> p.manhattanDistance(h.getPosition())).min().orElse(999) <= 2);
                     assertTrue(foundInCrossed,

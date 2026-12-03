@@ -27,9 +27,9 @@ public final class InfoScreen implements Screen {
     }
 
     private static final List<Entry> PARASITE_ENTRIES = List.of(
-            new Entry(GameArt.PARASITE, "Parasite", "Player Form", "5 Turns (Hostless)", "N/A", "N/A",
+            new Entry(GameArt.PARASITE, "Parasite", "Player Form", "8 Turns (Hostless)", "N/A", "N/A",
                     "Possess & Eject",
-                    "Walk into any living Host to possess it. Survives at most 5 turns without a host. "
+                    "Walk into any living Host to possess it. Survives at most 8 turns without a host. "
                             + "Catch 2 lies on a host to unlock manual Eject.")
     );
 

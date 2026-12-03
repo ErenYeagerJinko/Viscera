@@ -384,9 +384,10 @@ public class RunServiceImpl implements RunService {
             int index = section.getSectionIndex();
             engine.getRunState().setCurrentSectionIndex(index);
             if (session.getPreviewedSections().add(index)) {
-                float seconds = PREVIEW_SECONDS[Math.min(index, PREVIEW_SECONDS.length - 1)];
+                int order = session.getPreviewedSections().size() - 1;
+                float seconds = PREVIEW_SECONDS[Math.min(order, PREVIEW_SECONDS.length - 1)];
                 session.setPendingPreview(seconds);
-                session.getEventLog().add("Section " + (index + 1) + " of 4: memorise the layout.");
+                session.getEventLog().add("Section " + (order + 1) + " of " + floor.getSections().size() + ": memorise the layout.");
             }
         });
     }
@@ -744,6 +745,7 @@ public class RunServiceImpl implements RunService {
         Parasite parasite = engine.getActiveParasite();
         if (parasite != null && !parasite.isHostless() && parasite.getCurrentHost() != null) {
             response.setPossessedHostId(parasite.getCurrentHost().getId());
+            response.setAbilityCooldown(parasite.getCurrentHost().getCooldownRemaining());
         }
         return response;
     }

@@ -560,7 +560,7 @@ final class ServerRun implements RunView {
 
     @Override
     public int cooldown() {
-        return 0; // not in the server response yet
+        return current == null ? 0 : Math.max(0, current.getAbilityCooldown());
     }
 
     @Override

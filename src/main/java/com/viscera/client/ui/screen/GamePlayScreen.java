@@ -81,7 +81,7 @@ public final class GamePlayScreen implements Screen {
     /** Pause between the end of a floor and the summary on defeat. */
     public static final Duration END_DELAY = Duration.millis(900);
     /** Duration of the exit door complete animation (door_01 to door_04) on floor clear. */
-    public static final Duration DOOR_COMPLETE_DURATION = Duration.seconds(2.4);
+    public static final Duration DOOR_COMPLETE_DURATION = Duration.seconds(1.8);
     /** Floor of the Warden; clearing it wins the run. */
     public static final int LAST_FLOOR = 5;
     /** How long to wait for the game server before using the practice floor. */
@@ -521,7 +521,7 @@ public final class GamePlayScreen implements Screen {
     }
 
     private boolean isSteppingOntoExit(PlayerIntent intent) {
-        if (exitTile == null || intent == null || !"MOVE".equals(intent.commandType()) || run == null) {
+        if (intent == null || !"MOVE".equals(intent.commandType()) || run == null) {
             return false;
         }
         int tx = run.playerX();
@@ -535,7 +535,10 @@ public final class GamePlayScreen implements Screen {
                 return false;
             }
         }
-        return tx == exitTile[0] && ty == exitTile[1];
+        final int targetX = tx;
+        final int targetY = ty;
+        return run.beliefCells().stream()
+                .anyMatch(c -> c.x() == targetX && c.y() == targetY && c.terrain() == TopDownRenderer.Terrain.EXIT);
     }
 
     private void startExitDoorOpening() {

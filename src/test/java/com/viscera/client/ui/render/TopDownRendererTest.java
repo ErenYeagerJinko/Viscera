@@ -79,10 +79,10 @@ class TopDownRendererTest {
     @Test
     void doorFrameIndexStepsFrom1To4Over1Point8Seconds() {
         assertEquals(1, TopDownRenderer.doorFrameIndex(0.0));
-        assertEquals(2, TopDownRenderer.doorFrameIndex(0.60));
-        assertEquals(3, TopDownRenderer.doorFrameIndex(1.20));
+        assertEquals(2, TopDownRenderer.doorFrameIndex(0.45));
+        assertEquals(3, TopDownRenderer.doorFrameIndex(0.90));
+        assertEquals(4, TopDownRenderer.doorFrameIndex(1.35));
         assertEquals(4, TopDownRenderer.doorFrameIndex(1.80));
-        assertEquals(4, TopDownRenderer.doorFrameIndex(2.40));
         assertEquals(4, TopDownRenderer.doorFrameIndex(3.0));
     }
 }
