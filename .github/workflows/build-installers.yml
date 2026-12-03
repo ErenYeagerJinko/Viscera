@@ -42,12 +42,24 @@ jobs:
           cache: 'maven'
 
       - name: Build and test with Maven
-        run: mvn -B test package
+        shell: bash
+        run: |
+          for i in 1 2 3; do
+            mvn -B -Dmaven.artifact.threads=2 package && break
+            if [ "$i" -eq 3 ]; then exit 1; fi
+            echo "Maven build failed (attempt $i/3), retrying in $((i * 15))s..."
+            sleep $((i * 15))
+          done
 
       - name: Prepare jpackage input directory
         shell: bash
         run: |
-          mvn -B dependency:copy-dependencies -DincludeScope=runtime -DoutputDirectory=target/jpackage-input
+          for i in 1 2 3; do
+            mvn -B -Dmaven.artifact.threads=2 dependency:copy-dependencies -DincludeScope=runtime -DoutputDirectory=target/jpackage-input && break
+            if [ "$i" -eq 3 ]; then exit 1; fi
+            echo "Maven dependency copy failed (attempt $i/3), retrying in $((i * 15))s..."
+            sleep $((i * 15))
+          done
           cp target/viscera-hollow-hosts-*.jar target/jpackage-input/
           rm -f target/jpackage-input/*-sources.jar target/jpackage-input/*-javadoc.jar
 
