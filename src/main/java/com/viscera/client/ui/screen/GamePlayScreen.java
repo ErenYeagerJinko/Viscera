@@ -893,9 +893,13 @@ public final class GamePlayScreen implements Screen {
         renderer.setFlourishes(flourishes);
         renderer.setEffects(bursts, popups);
         recentre(false);
+        List<String> activeRelics = clearedFloors.stream()
+                .map(FloorResult::relic)
+                .filter(java.util.Objects::nonNull)
+                .toList();
         hud.update(new GameHud.Snapshot(run.hostName(), run.life(), run.maxLife(), run.hostless(), run.trust(),
                 run.turn(), run.par(), run.recalls(), run.lies(), run.liesToEject(), run.ejectUnlocked(),
-                run.abilityName(), run.cooldown(), run.enemyName(), run.enemyHp(), run.enemyMaxHp()));
+                run.abilityName(), run.cooldown(), run.enemyName(), run.enemyHp(), run.enemyMaxHp(), activeRelics));
         updateTutorial(outcome != null && outcome.lieCaught());
         canvas.setAccessibleText("You are the " + run.hostName() + ". Faded tiles are your host's memory and may be wrong;"
                 + " clear tiles you have seen for yourself.");

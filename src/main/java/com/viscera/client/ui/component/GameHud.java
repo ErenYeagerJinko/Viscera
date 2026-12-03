@@ -14,6 +14,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
 
@@ -68,7 +69,13 @@ public final class GameHud extends VBox {
      */
     public record Snapshot(String host, int life, int maxLife, boolean hostless, int trust, int turn, int par,
                            int recalls, int lies, int liesToEject, boolean ejectUnlocked, String abilityName,
-                           int cooldown, String enemyName, int enemyHp, int enemyMaxHp) {
+                           int cooldown, String enemyName, int enemyHp, int enemyMaxHp, List<String> relics) {
+        public Snapshot(String host, int life, int maxLife, boolean hostless, int trust, int turn, int par,
+                        int recalls, int lies, int liesToEject, boolean ejectUnlocked, String abilityName,
+                        int cooldown, String enemyName, int enemyHp, int enemyMaxHp) {
+            this(host, life, maxLife, hostless, trust, turn, par, recalls, lies, liesToEject, ejectUnlocked,
+                    abilityName, cooldown, enemyName, enemyHp, enemyMaxHp, List.of());
+        }
     }
 
     private final KeyBindingConfig bindings;
@@ -81,6 +88,9 @@ public final class GameHud extends VBox {
     private final ProgressBar trustBar = meter("Trust", Theme.SHIMMER);
     private final Label turnChip = new Label();
     private final Label liesChip = new Label();
+    private final Label abilityChip = new Label();
+    private final Label relicsLabel = new Label();
+    private final VBox relicsBox;
     private final Label enemyName = new Label();
     private final Label enemyValue = new Label();
     private final ProgressBar enemyBar = meter("Enemy health", Theme.DANGER);
@@ -131,13 +141,23 @@ public final class GameHud extends VBox {
         liesChip.getStyleClass().add(Theme.CHIP_CLASS);
         HBox chips = new HBox(6, turnChip, liesChip);
 
+        abilityChip.getStyleClass().add(Theme.CHIP_CLASS);
+        abilityChip.setMaxWidth(Double.MAX_VALUE);
+
+        relicsLabel.setWrapText(true);
+        relicsLabel.setStyle("-fx-font-size: 11.5px; -fx-text-fill: " + Theme.SHIMMER + ";");
+        relicsBox = new VBox(2, relicsLabel);
+        relicsBox.setPadding(new Insets(6, 8, 6, 8));
+        relicsBox.setStyle("-fx-background-color: rgba(125, 227, 209, 0.08); -fx-background-radius: 7px;"
+                + " -fx-border-color: rgba(125, 227, 209, 0.28); -fx-border-radius: 7px;");
+
         enemyName.setStyle("-fx-font-weight: bold;");
         enemyBox = new VBox(4, row(enemyName, enemyValue), enemyBar);
         enemyBox.setPadding(new Insets(8, 10, 8, 10));
         enemyBox.setStyle("-fx-background-color: rgba(20, 16, 24, 0.72); -fx-background-radius: 8px;"
                 + " -fx-border-color: rgba(226, 75, 74, 0.35); -fx-border-radius: 8px;");
 
-        getChildren().addAll(who, life, trust, chips, enemyBox);
+        getChildren().addAll(who, life, trust, chips, abilityChip, relicsBox, enemyBox);
 
         HBox topRow = new HBox(12,
                 keySlot(attack, GameAction.ATTACK, attackCaption, false, onAction),
@@ -191,6 +211,23 @@ public final class GameHud extends VBox {
         trustBar.setProgress(s.trust() / 100.0);
         turnChip.setText(s.par() > 0 ? "Turn " + s.turn() + " · par " + s.par() : "Turn " + s.turn());
         liesChip.setText(lieProgress(s.lies(), s.liesToEject()));
+
+        boolean hasAbility = s.abilityName() != null;
+        abilityChip.setVisible(hasAbility);
+        abilityChip.setManaged(hasAbility);
+        if (hasAbility) {
+            abilityChip.setText(s.cooldown() > 0
+                    ? s.abilityName() + " · Cooldown: " + s.cooldown() + (s.cooldown() == 1 ? " turn" : " turns")
+                    : s.abilityName() + " · Ready");
+        }
+
+        List<String> relicList = s.relics() == null ? List.of() : s.relics();
+        boolean hasRelics = !relicList.isEmpty();
+        relicsBox.setVisible(hasRelics);
+        relicsBox.setManaged(hasRelics);
+        if (hasRelics) {
+            relicsLabel.setText("Power-ups: " + String.join(" · ", relicList));
+        }
 
         boolean hasEnemy = s.enemyName() != null;
         enemyBox.setVisible(hasEnemy);

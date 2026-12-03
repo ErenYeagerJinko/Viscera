@@ -57,9 +57,10 @@ final class TutorialPages {
                                 + "you gain 20 trust and start fresh. If your host dies, you are ejected."),
                 new Page("Enemies",
                         "Enemies always show what they will do next: a mark on the tile they will move to or "
-                                + "attack. Step off a marked tile to dodge.\n\n"
+                                + "attack. Most enemies attack up to 3 tiles away (blocked by walls) — step behind a "
+                                + "wall or out of range to dodge.\n\n"
                                 + "Attack hits the nearest enemy within 3 tiles (blocked by walls). "
-                                + "Each host has an ability with a cooldown counted in your moves "
+                                + "Each host has an ability with a cooldown shown on the HUD "
                                 + "(for example, Scout's Flare reveals an 8-tile radius on a 7-turn cooldown)."),
                 new Page("Controls",
                         "Move: " + keys.describe(GameAction.MOVE_UP) + ", " + keys.describe(GameAction.MOVE_LEFT)
