@@ -23,7 +23,8 @@ class ConnectionPoolTest {
     @DisplayName("DatabaseConfig defaults and custom attributes")
     void testDatabaseConfig() {
         DatabaseConfig config = new DatabaseConfig();
-        assertEquals(DatabaseConfig.DEFAULT_DB_URL, config.getDbUrl());
+        assertEquals(DatabaseConfig.defaultDbUrl(), config.getDbUrl());
+        assertTrue(config.getDbUrl().endsWith("viscera.db"));
         assertEquals(DatabaseConfig.DEFAULT_MAX_POOL_SIZE, config.getMaxPoolSize());
         assertEquals(DatabaseConfig.DEFAULT_TIMEOUT_MS, config.getTimeoutMs());
         assertEquals(DatabaseConfig.DEFAULT_BUSY_TIMEOUT_MS, config.getBusyTimeoutMs());
