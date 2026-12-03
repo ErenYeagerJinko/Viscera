@@ -34,7 +34,7 @@ class TutorialPagesTest {
         assertTrue(text.contains("2 recalls"), "recalls per floor");
         assertTrue(text.contains("10 trust"), "trust lost per lie");
         assertTrue(text.contains("2 lies"), "lies needed to eject");
-        assertTrue(text.contains("5 turns"), "hostless window");
+        assertTrue(text.contains("8 turns"), "hostless window");
         assertTrue(text.contains("500 points"), "floor score");
     }
 

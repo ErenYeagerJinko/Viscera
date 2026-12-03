@@ -40,46 +40,55 @@ public class SectionGenerator {
     }
 
     /**
-     * Partitions the floor into 4 contiguous, non-overlapping sections spanning the full matrix.
-     * Uses a 2x2 quadrant layout with pseudo-random jitter around the midpoints.
+     * Partitions the floor into contiguous, non-overlapping sections spanning the full matrix.
+     * Starts at Top-Right (Section 0) and scales section count with floor depth (4 on Floor 1,
+     * 6 on Floors 2-3, 8 on Floors 4+).
      *
      * @param floorNum 1-based floor index
      * @param width    total floor width in tiles
      * @param height   total floor height in tiles
-     * @return ordered list of exactly 4 Section objects
+     * @return ordered list of Section objects
      */
     public List<Section> partitionFloor(int floorNum, int width, int height) {
         if (width < 4 || height < 4) {
             throw new IllegalArgumentException("Width and height must be at least 4 to partition: " + width + "x" + height);
         }
 
-        // Calculate midpoints with bounded jitter
-        int midX = width / 2;
+        int cols = floorNum <= 1 ? 2 : (floorNum <= 3 ? 3 : 4);
+        int rows = 2;
+
+        int[] xBounds = new int[cols + 1];
+        xBounds[0] = 0;
+        xBounds[cols] = width;
+        for (int c = 1; c < cols; c++) {
+            int base = (width * c) / cols;
+            int jitter = Math.max(1, width / (cols * 4));
+            int split = base + (random.nextInt(jitter * 2 + 1) - jitter);
+            int minX = xBounds[c - 1] + 2;
+            int maxX = width - (cols - c) * 2;
+            xBounds[c] = Math.max(minX, Math.min(maxX, split));
+        }
+
         int midY = height / 2;
-
-        int jitterRangeX = Math.max(1, width / 8);
         int jitterRangeY = Math.max(1, height / 8);
-
-        int splitX = midX + (random.nextInt(jitterRangeX * 2 + 1) - jitterRangeX);
         int splitY = midY + (random.nextInt(jitterRangeY * 2 + 1) - jitterRangeY);
-
-        // Clamp split points to guarantee every section has minimum size of 2x2
-        splitX = Math.max(2, Math.min(width - 2, splitX));
         splitY = Math.max(2, Math.min(height - 2, splitY));
 
-        List<Section> sections = new ArrayList<>(4);
+        int[] yBounds = {0, splitY, height};
+        List<Section> sections = new ArrayList<>(cols * rows);
+        int idx = 0;
 
-        // Section 0: Top-Left (Entrance / Starting zone)
-        sections.add(new Section(0, 0, 0, splitX, splitY, calculatePreviewTime(0)));
-
-        // Section 1: Top-Right
-        sections.add(new Section(1, splitX, 0, width - splitX, splitY, calculatePreviewTime(1)));
-
-        // Section 2: Bottom-Left
-        sections.add(new Section(2, 0, splitY, splitX, height - splitY, calculatePreviewTime(2)));
-
-        // Section 3: Bottom-Right (Exit / Objective zone)
-        sections.add(new Section(3, splitX, splitY, width - splitX, height - splitY, calculatePreviewTime(3)));
+        // Order sections starting from Top-Right (r=0, c=cols-1 -> 0), then Bottom-Right -> Bottom-Left
+        for (int r = 0; r < rows; r++) {
+            int y = yBounds[r];
+            int h = yBounds[r + 1] - y;
+            for (int c = cols - 1; c >= 0; c--) {
+                int x = xBounds[c];
+                int w = xBounds[c + 1] - x;
+                sections.add(new Section(idx, x, y, w, h, calculatePreviewTime(idx)));
+                idx++;
+            }
+        }
 
         return Collections.unmodifiableList(sections);
     }

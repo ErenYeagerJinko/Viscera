@@ -491,7 +491,7 @@ final class ServerRun implements RunView {
         if (hostless()) {
             return new InputContext(x, y, 0, enemies, null, false, 0);
         }
-        int range = "SCOUT".equals(hostType()) ? 3 : 1;
+        int range = 3;
         return new InputContext(x, y, range, enemies, upper(abilityName()), false, 0);
     }
 
@@ -560,7 +560,7 @@ final class ServerRun implements RunView {
 
     @Override
     public int cooldown() {
-        return 0; // not in the server response yet
+        return current == null ? 0 : Math.max(0, current.getAbilityCooldown());
     }
 
     @Override

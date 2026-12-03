@@ -35,7 +35,7 @@ final class TutorialPages {
                         "You can't survive on your own. You live inside a host — Guard, Medic, Bat, Miner, "
                                 + "Diver, Scout, or Ghost — and see the world through its eyes.\n\n"
                                 + "Get through five floors, with the Warden waiting on Floor 5. Every floor has "
-                                + "four sections and one exit."),
+                                + "four or more sections and one exit."),
                 new Page("Your host's memory can be wrong",
                         "The map shows what your host believes, not always what is true.\n\n"
                                 + "Shimmering tiles are only believed. Solid tiles are verified: you have stood "
@@ -53,13 +53,14 @@ final class TutorialPages {
                 new Page("Changing hosts",
                         "Each host loses a little life every turn. After you catch 2 lies in a host, you can "
                                 + "eject.\n\n"
-                                + "Without a host you only have 5 turns. Move into another host to take it over: "
+                                + "Without a host you only have 8 turns. Move into another host to take it over: "
                                 + "you gain 20 trust and start fresh. If your host dies, you are ejected."),
                 new Page("Enemies",
                         "Enemies always show what they will do next: a mark on the tile they will move to or "
-                                + "attack. Step off a marked tile to dodge.\n\n"
-                                + "Attack hits the nearest enemy in range. Most hosts fight up close, while the Scout "
-                                + "reaches 3 tiles. Each host has an ability with a cooldown counted in your moves "
+                                + "attack. Most enemies attack up to 3 tiles away (blocked by walls) — step behind a "
+                                + "wall or out of range to dodge.\n\n"
+                                + "Attack hits the nearest enemy within 3 tiles (blocked by walls). "
+                                + "Each host has an ability with a cooldown shown on the HUD "
                                 + "(for example, Scout's Flare reveals an 8-tile radius on a 7-turn cooldown)."),
                 new Page("Controls",
                         "Move: " + keys.describe(GameAction.MOVE_UP) + ", " + keys.describe(GameAction.MOVE_LEFT)

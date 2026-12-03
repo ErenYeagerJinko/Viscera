@@ -302,6 +302,7 @@ public final class TopDownRenderer implements CanvasRenderer {
         changeStart = seconds;
         changed = reducedMotion ? new int[0] : BeliefChanges.changed(old.grid, cells);
         lies = BeliefChanges.lies(old.grid, cells, lieCaught);
+        this.doorOpenStart = old.doorOpenStart;
     }
 
     /** Centres the soft light on the parasite's tile.

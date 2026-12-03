@@ -1,5 +1,8 @@
 package com.viscera.dal.connection;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -21,10 +24,41 @@ public class DatabaseConfig {
     private int busyTimeoutMs;
 
     /**
-     * Constructs a DatabaseConfig initialized with default production values.
+     * Constructs a DatabaseConfig initialized with default production values
+     * using a writable per-user application data directory.
      */
     public DatabaseConfig() {
-        this(DEFAULT_DB_URL, DEFAULT_MAX_POOL_SIZE, DEFAULT_TIMEOUT_MS, DEFAULT_BUSY_TIMEOUT_MS);
+        this(defaultDbUrl(), DEFAULT_MAX_POOL_SIZE, DEFAULT_TIMEOUT_MS, DEFAULT_BUSY_TIMEOUT_MS);
+    }
+
+    /**
+     * Resolves a per-user writable database path so installed builds (e.g. Program Files, /opt)
+     * never fail due to read-only installation directories.
+     */
+    public static String defaultDbUrl() {
+        try {
+            Path dir = userDataDir();
+            Files.createDirectories(dir);
+            return "jdbc:sqlite:" + dir.resolve("viscera.db").toAbsolutePath();
+        } catch (Exception e) {
+            return DEFAULT_DB_URL;
+        }
+    }
+
+    private static Path userDataDir() {
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        String home = System.getProperty("user.home", ".");
+        if (os.contains("win")) {
+            String appData = System.getenv("APPDATA");
+            Path base = (appData != null && !appData.isBlank()) ? Path.of(appData) : Path.of(home, "AppData", "Roaming");
+            return base.resolve("Viscera");
+        }
+        if (os.contains("mac")) {
+            return Path.of(home, "Library", "Application Support", "Viscera");
+        }
+        String xdgData = System.getenv("XDG_DATA_HOME");
+        Path base = (xdgData != null && !xdgData.isBlank()) ? Path.of(xdgData) : Path.of(home, ".local", "share");
+        return base.resolve("viscera");
     }
 
     /**

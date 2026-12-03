@@ -27,9 +27,9 @@ public final class InfoScreen implements Screen {
     }
 
     private static final List<Entry> PARASITE_ENTRIES = List.of(
-            new Entry(GameArt.PARASITE, "Parasite", "Player Form", "5 Turns (Hostless)", "N/A", "N/A",
+            new Entry(GameArt.PARASITE, "Parasite", "Player Form", "8 Turns (Hostless)", "N/A", "N/A",
                     "Possess & Eject",
-                    "Walk into any living Host to possess it. Survives at most 5 turns without a host. "
+                    "Walk into any living Host to possess it. Survives at most 8 turns without a host. "
                             + "Catch 2 lies on a host to unlock manual Eject.")
     );
 
@@ -61,35 +61,35 @@ public final class InfoScreen implements Screen {
     private static final List<Entry> ENEMY_ENTRIES = List.of(
             new Entry(GameArt.CRAWLER, "Crawler", "Enemy · Floor 1+", "20 HP", "Range: 3 tiles", "Ability: Every 3 turns",
                     "Swarm Bite",
-                    "Patrols corridors and chases when alerted. Strikes from up to 3 tiles away."),
+                    "Patrols corridors and chases when alerted. Strikes from up to 3 tiles away (blocked by walls)."),
             new Entry(GameArt.SENTRY, "Sentry", "Enemy · Floor 1+", "28 HP", "Range: 3 tiles", "Ability: Every 3 turns",
                     "Laser Sweep",
-                    "Rotating watcher that locks onto nearby targets and fires from up to 3 tiles away."),
+                    "Rotating watcher that locks onto nearby targets and fires from up to 3 tiles away (blocked by walls)."),
             new Entry(GameArt.BOMBER, "Bomber", "Enemy · Floor 2+", "16 HP", "Range: 3 tiles", "Ability: Every 3 turns",
                     "Volatile Blast",
-                    "Rushes targets and detonates in a 3x3 area on contact or death."),
+                    "Rushes targets and detonates in a 3x3 area on contact or death. Attacks up to 3 tiles away (blocked by walls)."),
             new Entry(GameArt.LEECH, "Leech", "Enemy · Floor 2+", "24 HP", "Range: 3 tiles", "Ability: Every 3 turns",
                     "Life Siphon",
-                    "Every 3 turns drains HP from the player and heals itself for the damage dealt."),
+                    "Every 3 turns drains HP from the player and heals itself for the damage dealt within 3 tiles (blocked by walls)."),
             new Entry(GameArt.SPITTER, "Spitter", "Enemy · Floor 3+", "26 HP", "Range: 3 tiles", "Ability: Every 3 turns",
                     "Acid Spit (AoE)",
                     "Every 3 turns coats neighboring tiles with acid hazards that damage anyone stepping on them."),
             new Entry(GameArt.HUNTER, "Hunter", "Enemy · Floor 3+", "36 HP", "Range: 3 tiles", "Ability: Every 3 turns",
                     "Savage Lunge",
-                    "Relentless tracker that enrages below half HP and attacks from 3 tiles away."),
+                    "Relentless tracker that enrages below half HP and attacks from 3 tiles away (blocked by walls)."),
             new Entry(GameArt.TANK, "Tank", "Enemy · Floor 4+", "60 HP", "Range: 3 tiles", "Ability: Every 3 turns",
                     "Heavy Cannon",
-                    "Heavily armored mech that fires a high-damage Heavy Cannon shot every 3 turns."),
-            new Entry(GameArt.WARDEN, "The Warden", "Boss · Floor 5", "120 HP", "Range: 7 tiles", "Ability: Every 3 turns",
+                    "Heavily armored mech that fires a high-damage Heavy Cannon shot every 3 turns within 3 tiles (blocked by walls)."),
+            new Entry(GameArt.WARDEN, "The Warden", "Boss · Floor 5", "120 HP", "Range: 5 tiles", "Ability: Every 5 turns",
                     "Warden's Decree",
-                    "Floor 5 Boss. Attacks from 7 tiles away, summons reinforcements, and enters frenzy as HP drops.")
+                    "Floor 5 Boss. Attacks within 5 tiles (blocked by walls), summons a random enemy 4 tiles from your host every 5 turns while in range, and enters frenzy as HP drops.")
     );
 
     private final Page root;
 
     public InfoScreen(ScreenManager screens) {
         root = new Page("Compendium", "Entities & Abilities",
-                "All Parasite, Host, and Enemy stats, map knowledge, cooldowns, and abilities.",
+                "All Parasite, Host, and Enemy stats, map knowledge, cooldowns, and abilities. All hosts attack up to 3 tiles (blocked by walls).",
                 screens::back);
 
         VBox content = new VBox(18,

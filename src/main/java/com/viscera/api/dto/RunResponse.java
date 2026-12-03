@@ -47,6 +47,8 @@ public class RunResponse implements Serializable {
     private int liesCaught = 0;          // lies caught on this floor
     /** The id of the host the parasite is in, or null while hostless. */
     private String possessedHostId;
+    /** Turns remaining before the possessed host's ability is ready again. */
+    private int abilityCooldown;
     /** The run's seed. */
     private long seed;                   // the run's seed, for the summary and relic offers      // entity id of the host the parasite is in; null while hostless
 
@@ -358,6 +360,14 @@ public class RunResponse implements Serializable {
      */
     public void setPossessedHostId(String possessedHostId) {
         this.possessedHostId = possessedHostId;
+    }
+
+    public int getAbilityCooldown() {
+        return abilityCooldown;
+    }
+
+    public void setAbilityCooldown(int abilityCooldown) {
+        this.abilityCooldown = Math.max(0, abilityCooldown);
     }
 
     /**

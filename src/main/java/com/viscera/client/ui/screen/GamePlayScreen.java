@@ -106,6 +106,8 @@ public final class GamePlayScreen implements Screen {
     private final long seed;
     private boolean runEnding;
     private RunView.Outcome pendingFloorOutcome;
+    private boolean doorOpening;
+    private boolean doorOpenedForFloor;
 
     private VBox pauseCard;
     private AnimationTimer animation;
@@ -489,6 +491,12 @@ public final class GamePlayScreen implements Screen {
         if (showingTrueMap || runEnding) {
             return; // ignore input while the true map is shown
         }
+        if (isSteppingOntoExit(intent) && !doorOpenedForFloor) {
+            if (!doorOpening) {
+                startExitDoorOpening();
+            }
+            return;
+        }
         if (waiting) {
             // a key pressed while the server answers isn't lost: the latest one waits its turn
             pending = intent;
@@ -510,6 +518,45 @@ public final class GamePlayScreen implements Screen {
                 play(next);
             }
         }));
+    }
+
+    private boolean isSteppingOntoExit(PlayerIntent intent) {
+        if (intent == null || !"MOVE".equals(intent.commandType()) || run == null) {
+            return false;
+        }
+        int tx = run.playerX();
+        int ty = run.playerY();
+        switch (intent.direction() == null ? "" : intent.direction()) {
+            case "UP" -> ty--;
+            case "DOWN" -> ty++;
+            case "LEFT" -> tx--;
+            case "RIGHT" -> tx++;
+            default -> {
+                return false;
+            }
+        }
+        final int targetX = tx;
+        final int targetY = ty;
+        return run.beliefCells().stream()
+                .anyMatch(c -> c.x() == targetX && c.y() == targetY && c.terrain() == TopDownRenderer.Terrain.EXIT);
+    }
+
+    private void startExitDoorOpening() {
+        doorOpening = true;
+        if (renderer != null) {
+            renderer.startDoorOpenAnimation(clock);
+        }
+        playCue("progression/door_hydraulic_open.wav");
+        overlay.showSticky("Opening exit door...");
+        PauseTransition openTimer = new PauseTransition(DOOR_COMPLETE_DURATION);
+        openTimer.setOnFinished(e -> {
+            doorOpening = false;
+            doorOpenedForFloor = true;
+            if (!runEnding && !paused) {
+                overlay.hide();
+            }
+        });
+        openTimer.play();
     }
 
     private void handle(RunView.Outcome outcome) {
@@ -667,12 +714,13 @@ public final class GamePlayScreen implements Screen {
             int clearedFloor = (floorWasComplete && run instanceof ServerRun)
                     ? Math.max(1, run.floorNumber() - 1) : run.floorNumber();
             boolean won = floorWasComplete && (practice || clearedFloor >= LAST_FLOOR);
-            if (floorWasComplete && renderer != null) {
+            boolean playDoorAnimationNow = floorWasComplete && !doorOpenedForFloor;
+            if (playDoorAnimationNow && renderer != null) {
                 renderer.startDoorOpenAnimation(clock);
             }
             if (won) playCue("progression/victory_stinger.mp3");
             overlay.showSticky(run.gameOver() ? "⚠ Run over." : "Floor " + clearedFloor + " cleared!");
-            PauseTransition beat = new PauseTransition(floorWasComplete ? DOOR_COMPLETE_DURATION : END_DELAY);
+            PauseTransition beat = new PauseTransition(playDoorAnimationNow ? DOOR_COMPLETE_DURATION : END_DELAY);
             beat.setOnFinished(e -> {
                 if (floorWasComplete) {
                     offerRelic(clearedFloor, won);
@@ -821,6 +869,8 @@ public final class GamePlayScreen implements Screen {
         if (floorChanged) {
             shownFloor = run.floorNumber();
             floorStartTurn = run.turn();
+            doorOpening = false;
+            doorOpenedForFloor = false;
         }
         if (run.width() != view.columns() || run.height() != view.rows() || floorChanged) {
             // a new floor or a different size: rebuild the view and camera
@@ -846,9 +896,13 @@ public final class GamePlayScreen implements Screen {
         renderer.setFlourishes(flourishes);
         renderer.setEffects(bursts, popups);
         recentre(false);
+        List<String> activeRelics = clearedFloors.stream()
+                .map(FloorResult::relic)
+                .filter(java.util.Objects::nonNull)
+                .toList();
         hud.update(new GameHud.Snapshot(run.hostName(), run.life(), run.maxLife(), run.hostless(), run.trust(),
                 run.turn(), run.par(), run.recalls(), run.lies(), run.liesToEject(), run.ejectUnlocked(),
-                run.abilityName(), run.cooldown(), run.enemyName(), run.enemyHp(), run.enemyMaxHp()));
+                run.abilityName(), run.cooldown(), run.enemyName(), run.enemyHp(), run.enemyMaxHp(), activeRelics));
         updateTutorial(outcome != null && outcome.lieCaught());
         canvas.setAccessibleText("You are the " + run.hostName() + ". Faded tiles are your host's memory and may be wrong;"
                 + " clear tiles you have seen for yourself.");

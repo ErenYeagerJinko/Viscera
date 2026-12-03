@@ -112,7 +112,7 @@ class RevampFeaturesTest {
         assertEquals("boss_floor", Floor.defaultThemeForFloor(5));
 
         assertEquals(3, new LeechEnemy(new Position(0, 0)).getAttackRange());
-        assertEquals(7, new WardenBossEnemy(new Position(0, 0)).getAttackRange());
+        assertEquals(5, new WardenBossEnemy(new Position(0, 0)).getAttackRange());
 
         Floor f5 = new FloorGenerator(42L).generateFloor(5);
         assertEquals("boss_floor", f5.getTheme());

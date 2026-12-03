@@ -4,14 +4,18 @@ import com.viscera.engine.belief.BeliefBuilder;
 import com.viscera.engine.belief.BeliefMap;
 import com.viscera.engine.belief.BeliefTile;
 import com.viscera.engine.belief.LieDetector;
+import com.viscera.engine.model.BomberEnemy;
+import com.viscera.engine.model.CrawlerEnemy;
 import com.viscera.engine.model.Direction;
 import com.viscera.engine.model.Enemy;
 import com.viscera.engine.model.Entity;
 import com.viscera.engine.model.EntityState;
 import com.viscera.engine.model.Floor;
 import com.viscera.engine.model.GameBoard;
+import com.viscera.engine.model.GuardHost;
 import com.viscera.engine.model.Hazard;
 import com.viscera.engine.model.Host;
+import com.viscera.engine.model.HunterEnemy;
 import com.viscera.engine.model.LeechEnemy;
 import com.viscera.engine.model.Parasite;
 import com.viscera.engine.generation.SeededRandom;
@@ -23,6 +27,7 @@ import com.viscera.engine.model.SpitterEnemy;
 import com.viscera.engine.model.TankEnemy;
 import com.viscera.engine.model.Tile;
 import com.viscera.engine.model.TileType;
+import com.viscera.engine.model.WardenBossEnemy;
 import com.viscera.engine.pattern.command.Command;
 import com.viscera.engine.pattern.observer.GameEventBus;
 
@@ -58,6 +63,10 @@ public class TurnEngine implements Serializable {
     public static final int TRUST_PER_LIE = 10;
     /** Trust gained when a host is possessed for the first time (GDD 3.5). */
     public static final int TRUST_PER_FRESH_HOST = 20;
+    /** Maximum attack range for possessed hosts (3 tiles, blocked by walls). */
+    public static final int HOST_ATTACK_RANGE = 3;
+    /** Maximum damage an enemy hit deals to an exposed hostless parasite. */
+    public static final int HOSTLESS_DAMAGE_CAP = 2;
 
     /** Each host's own memory of this floor, built when it is first needed (GDD D.3). */
     private HashMap<String, BeliefMap> hostBeliefs = new HashMap<>();
@@ -255,7 +264,7 @@ public class TurnEngine implements Serializable {
                     board.removeEntity(targetHost);
                     boolean lie = verifySurroundings(targetPos, floor, null);
                     return finalizeTurn(0, lie, false, "The " + targetHost.getName()
-                            + " was too weak to take you and collapses.");
+                            + " was too weak to take you and collapses.", true);
                 }
                 if (fresh) {
                     runState.adjustTrust(TRUST_PER_FRESH_HOST);
@@ -265,7 +274,7 @@ public class TurnEngine implements Serializable {
                         ? "Transformed into " + targetHost.getName() + "!"
                         : "Possessed " + targetHost.getName() + ".";
                 boolean lie = verifySurroundings(targetPos, floor, targetHost);
-                return finalizeTurn(0, lie, false, msg);
+                return finalizeTurn(0, lie, false, msg, true);
             }
 
             // Case B: Enemy encounter -> MELEE ATTACK
@@ -279,8 +288,11 @@ public class TurnEngine implements Serializable {
                 if (!enemy.isAlive()) {
                     board.removeEntity(enemy);
                     msg += " " + enemy.getName() + " was defeated!";
+                    if (enemy instanceof BomberEnemy bomber && !bomber.isDetonated()) {
+                        damageDealtToPlayer += triggerBomberExplosion(bomber, parasite);
+                    }
                 }
-                return finalizeTurn(0, false, false, msg);
+                return finalizeTurn(damageDealtToPlayer, false, false, msg, false);
             }
         }
 
@@ -305,7 +317,94 @@ public class TurnEngine implements Serializable {
         lieCaughtThisTurn = verifySurroundings(targetPos, floor, parasite.getCurrentHost());
 
         String moveMsg = "Moved to " + targetPos + "." + hazardMsg;
-        return finalizeTurn(damageDealtToPlayer, lieCaughtThisTurn, floorCompleted, moveMsg);
+        return finalizeTurn(damageDealtToPlayer, lieCaughtThisTurn, floorCompleted, moveMsg, true);
+    }
+
+    /**
+     * Checks whether there is an unobstructed line of sight between two positions.
+     * Intermediate tiles that block vision (such as solid walls) obstruct attacks.
+     */
+    public static boolean hasLineOfSight(Floor floor, Position from, Position to) {
+        if (floor == null || from == null || to == null) {
+            return false;
+        }
+        int x0 = from.getX();
+        int y0 = from.getY();
+        int x1 = to.getX();
+        int y1 = to.getY();
+        int dx = Math.abs(x1 - x0);
+        int dy = Math.abs(y1 - y0);
+        int sx = x0 < x1 ? 1 : -1;
+        int sy = y0 < y1 ? 1 : -1;
+        int err = dx - dy;
+
+        int cx = x0;
+        int cy = y0;
+        while (cx != x1 || cy != y1) {
+            if (cx != x0 || cy != y0) {
+                Position p = new Position(cx, cy);
+                if (!floor.inBounds(p)) {
+                    return false;
+                }
+                Tile tile = floor.getTile(p);
+                if (tile == null || tile.getActualType().isBlocksVision()) {
+                    return false;
+                }
+            }
+            int e2 = 2 * err;
+            if (e2 > -dy) {
+                err -= dy;
+                cx += sx;
+            }
+            if (e2 < dx) {
+                err += dx;
+                cy += sy;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Executes a host attack against an enemy at {@code targetPos} within {@link #HOST_ATTACK_RANGE}
+     * and unobstructed line of sight.
+     */
+    public TurnResult executeAttack(Position targetPos) {
+        Parasite parasite = getActiveParasite();
+        if (parasite == null || !parasite.isAlive()) {
+            return TurnResult.gameOver("Parasite is deceased.");
+        }
+        if (parasite.isHostless() || parasite.getCurrentHost() == null) {
+            return TurnResult.failure("You need a host to attack.");
+        }
+        Floor floor = board.getCurrentFloor();
+        if (targetPos == null || !floor.inBounds(targetPos)) {
+            return TurnResult.failure("Target position out of bounds.");
+        }
+        Host host = parasite.getCurrentHost();
+        Position from = host.getPosition();
+        int dist = from.manhattanDistance(targetPos);
+        if (dist < 1 || dist > HOST_ATTACK_RANGE) {
+            return TurnResult.failure("That target is out of reach.");
+        }
+        if (!hasLineOfSight(floor, from, targetPos)) {
+            return TurnResult.failure("A wall blocks your line of sight.");
+        }
+        Optional<Entity> occupant = board.getEntityAt(targetPos);
+        if (occupant.isEmpty() || !(occupant.get() instanceof Enemy enemy) || !enemy.isAlive()) {
+            return TurnResult.failure("There's no enemy there.");
+        }
+        int playerDamage = host.getBasicAttackDamage();
+        int explosionDamage = 0;
+        enemy.takeDamage(playerDamage);
+        String msg = "Attacked " + enemy.getName() + " for " + playerDamage + " damage.";
+        if (!enemy.isAlive()) {
+            board.removeEntity(enemy);
+            msg += " " + enemy.getName() + " was defeated!";
+            if (enemy instanceof BomberEnemy bomber && !bomber.isDetonated()) {
+                explosionDamage += triggerBomberExplosion(bomber, parasite);
+            }
+        }
+        return finalizeTurn(explosionDamage, false, false, msg, false);
     }
 
     /**
@@ -328,7 +427,7 @@ public class TurnEngine implements Serializable {
         boolean lieCaught = verifySurroundings(currentPos, floor, parasite.getCurrentHost());
 
         String waitMsg = hazardDamage > 0 ? hazardMsg.toString().trim() : "Player waited a turn.";
-        return finalizeTurn(hazardDamage, lieCaught, false, waitMsg);
+        return finalizeTurn(hazardDamage, lieCaught, false, waitMsg, false);
     }
 
     private int applyHazardAt(Position pos, Entity activePlayerEntity, StringBuilder messageOut) {
@@ -366,7 +465,7 @@ public class TurnEngine implements Serializable {
         return executeWait();
     }
 
-    private TurnResult finalizeTurn(int initialDamage, boolean lieCaught, boolean floorCompleted, String actionMessage) {
+    private TurnResult finalizeTurn(int initialDamage, boolean lieCaught, boolean floorCompleted, String actionMessage, boolean hostMoved) {
         Parasite parasite = getActiveParasite();
         if (parasite == null) {
             runState.setGameOver(true);
@@ -393,7 +492,9 @@ public class TurnEngine implements Serializable {
                 currentHost.heal(1); // Viral Symbiosis: drain reduced by 1 every 3rd turn
             }
             totalDamageToPlayer += Math.max(0, preDrainHp - currentHost.getCurrentHp());
-            currentHost.decrementCooldown();
+            if (hostMoved || currentHost.getMovesPerLifeDrain() == 0) {
+                currentHost.decrementCooldown();
+            }
 
             if (!currentHost.isAlive()) {
                 parasite.eject();
@@ -435,9 +536,14 @@ public class TurnEngine implements Serializable {
         return new TurnResult(true, totalDamageToPlayer, lieCaught, false, false, actionMessage, TurnPhase.POST_TURN_CHECK);
     }
 
-    /** An enemy's detection radius; Phantom Stride makes enemies notice the player 1 tile later. */
+    /** An enemy's detection radius; Phantom Stride reduces by 1, Guard's heavy footsteps increase by 20%. */
     private int detectionRadius(Enemy enemy) {
-        return enemy.getDetectionRadius() - (runState.hasRelic(RelicType.PHANTOM_STRIDE) ? 1 : 0);
+        int base = enemy.getDetectionRadius() - (runState.hasRelic(RelicType.PHANTOM_STRIDE) ? 1 : 0);
+        Parasite parasite = getActiveParasite();
+        if (parasite != null && !parasite.isHostless() && parasite.getCurrentHost() instanceof GuardHost) {
+            base = (int) Math.ceil(base * 1.20);
+        }
+        return Math.max(1, base);
     }
 
     private int resolveEnemyTurns(Parasite parasite) {
@@ -457,9 +563,25 @@ public class TurnEngine implements Serializable {
             enemy.setCurrentState(EntityState.IDLE);
 
             int dist = enemy.getPosition().manhattanDistance(playerPos);
-            boolean inAttackRange = dist <= enemy.getAttackRange();
+            Floor floor = board.getCurrentFloor();
+            boolean inAttackRange = dist <= enemy.getAttackRange() && hasLineOfSight(floor, enemy.getPosition(), playerPos);
+            if (enemy instanceof WardenBossEnemy warden && inAttackRange) {
+                warden.decrementAddSpawnTimer();
+                if (warden.canSpawnAdds()) {
+                    spawnRandomEnemyNearHost(playerPos, board);
+                    warden.resetAddSpawnTimer();
+                }
+            }
             if (inAttackRange || dist <= detectionRadius(enemy)) {
-                if (inAttackRange) {
+                if (enemy instanceof BomberEnemy bomber) {
+                    if (dist <= 1 && !bomber.isDetonated()) {
+                        totalEnemyDamage += triggerBomberExplosion(bomber, parasite);
+                        target = parasite.isHostless() ? parasite : parasite.getCurrentHost();
+                        continue;
+                    }
+                    // Bombers rush toward contact range rather than detonating from afar
+                }
+                if (inAttackRange && !(enemy instanceof BomberEnemy)) {
                     boolean useAbility = enemy.canUseAbilityThisTurn();
                     if (target instanceof Host h && h.hasPhaseCharges()) {
                         h.consumePhaseCharge();
@@ -483,6 +605,9 @@ public class TurnEngine implements Serializable {
                         }
                         if (target instanceof Host && runState.hasRelic(RelicType.IRON_PLATING)) {
                             power = Math.max(1, power - 1); // Iron Plating: -1 from every hit, at least 1
+                        }
+                        if (target instanceof Parasite) {
+                            power = Math.min(HOSTLESS_DAMAGE_CAP, power);
                         }
                         target.takeDamage(power);
                         int dealt = Math.max(0, preHp - target.getCurrentHp());
@@ -515,6 +640,84 @@ public class TurnEngine implements Serializable {
         }
 
         return totalEnemyDamage;
+    }
+
+    private void spawnRandomEnemyNearHost(Position hostPos, GameBoard gameBoard) {
+        Floor floor = gameBoard.getCurrentFloor();
+        if (floor == null || hostPos == null) {
+            return;
+        }
+        List<Position> candidates = new java.util.ArrayList<>();
+        for (int targetDist : new int[]{4, 3, 5}) {
+            for (int dy = -targetDist; dy <= targetDist; dy++) {
+                int rem = targetDist - Math.abs(dy);
+                for (int dx : rem == 0 ? new int[]{0} : new int[]{-rem, rem}) {
+                    Position p = new Position(hostPos.getX() + dx, hostPos.getY() + dy);
+                    if (!floor.inBounds(p)) continue;
+                    Tile tile = floor.getTile(p);
+                    if (tile != null && tile.getActualType() == TileType.FLOOR && !gameBoard.isOccupied(p)) {
+                        candidates.add(p);
+                    }
+                }
+            }
+            if (!candidates.isEmpty()) {
+                break;
+            }
+        }
+        if (candidates.isEmpty()) {
+            return;
+        }
+        SeededRandom rng = new SeededRandom(runState.getSeed() ^ (runState.getTurnCount() * 0x9E3779B97F4A7C15L));
+        Position spawnPos = candidates.get(rng.nextInt(candidates.size()));
+        String id = "warden_add_t" + runState.getTurnCount() + "_" + spawnPos.getX() + "_" + spawnPos.getY();
+        Enemy add = switch (rng.nextInt(5)) {
+            case 0 -> new CrawlerEnemy(id, spawnPos);
+            case 1 -> new BomberEnemy(id, spawnPos);
+            case 2 -> new LeechEnemy(id, spawnPos);
+            case 3 -> new SpitterEnemy(id, spawnPos);
+            default -> new HunterEnemy(id, spawnPos);
+        };
+        gameBoard.addEntity(add);
+    }
+
+    private int triggerBomberExplosion(BomberEnemy bomber, Parasite parasite) {
+        if (bomber == null || bomber.isDetonated()) {
+            return 0;
+        }
+        bomber.setDetonated(true);
+        bomber.takeDamage(bomber.getCurrentHp());
+        board.removeEntity(bomber);
+
+        Floor floor = board.getCurrentFloor();
+        Entity target = parasite.isHostless() ? parasite : parasite.getCurrentHost();
+        int playerDamage = 0;
+
+        for (Position p : bomber.getExplosionArea()) {
+            if (!floor.inBounds(p) || !hasLineOfSight(floor, bomber.getPosition(), p)) {
+                continue;
+            }
+            if (target != null && target.isAlive() && target.getPosition().equals(p)) {
+                if (target instanceof Host h && h.hasPhaseCharges()) {
+                    h.consumePhaseCharge();
+                } else {
+                    int preHp = target.getCurrentHp();
+                    int power = BomberEnemy.BASE_POWER;
+                    if (target instanceof Host && runState.hasRelic(RelicType.IRON_PLATING)) {
+                        power = Math.max(1, power - 1);
+                    }
+                    if (target instanceof Parasite) {
+                        power = Math.min(HOSTLESS_DAMAGE_CAP, power);
+                    }
+                    target.takeDamage(power);
+                    playerDamage += Math.max(0, preHp - target.getCurrentHp());
+                    if (target instanceof Host host && !host.isAlive()) {
+                        parasite.eject();
+                        target = parasite;
+                    }
+                }
+            }
+        }
+        return playerDamage;
     }
 
     private void deploySpitterAcid(Position center) {
@@ -565,9 +768,10 @@ public class TurnEngine implements Serializable {
             }
 
             int dist = enemy.getPosition().manhattanDistance(playerPos);
-            boolean inAttackRange = dist <= enemy.getAttackRange();
+            boolean inAttackRange = dist <= enemy.getAttackRange() && hasLineOfSight(floor, enemy.getPosition(), playerPos);
             if (inAttackRange || dist <= detectionRadius(enemy)) {
-                if (inAttackRange) {
+                boolean attacksNow = (enemy instanceof BomberEnemy) ? dist <= 1 : inAttackRange;
+                if (attacksNow) {
                     enemy.setTelegraphedAttackTile(playerPos);
                     enemy.setTelegraphedMove(null);
                 } else if (enemy.canActThisTurn(nextTurn)) {
@@ -594,19 +798,63 @@ public class TurnEngine implements Serializable {
     }
 
     private Position getStepTowards(Position from, Position target) {
+        Floor floor = board.getCurrentFloor();
+        if (floor == null || from == null || target == null || from.equals(target)) {
+            return null;
+        }
+
+        // BFS around walls and occupied tiles to avoid getting stuck on obstacles
+        java.util.Queue<Position> queue = new java.util.ArrayDeque<>();
+        java.util.Map<Position, Position> parent = new java.util.HashMap<>();
+        java.util.Set<Position> visited = new java.util.HashSet<>();
+        queue.add(from);
+        visited.add(from);
+
+        boolean found = false;
+        while (!queue.isEmpty()) {
+            Position curr = queue.poll();
+            if (curr.equals(target)) {
+                found = true;
+                break;
+            }
+            for (Direction dir : Direction.values()) {
+                if (dir == Direction.NONE) continue;
+                Position next = curr.add(dir);
+                if (!floor.inBounds(next) || visited.contains(next)) continue;
+                Tile tile = floor.getTile(next);
+                if (tile == null || !tile.getActualType().isPassable()) continue;
+                if (!next.equals(target) && board.isOccupied(next)) continue;
+                visited.add(next);
+                parent.put(next, curr);
+                queue.add(next);
+            }
+        }
+
+        if (found) {
+            Position step = target;
+            while (step != null && !from.equals(parent.get(step))) {
+                step = parent.get(step);
+            }
+            if (step != null) {
+                return step;
+            }
+        }
+
+        // Fallback to greedy passable neighbor if no full path exists
         int bestDist = from.manhattanDistance(target);
         Position bestPos = null;
-
         for (Direction dir : Direction.values()) {
             if (dir == Direction.NONE) continue;
             Position candidate = from.add(dir);
+            if (!floor.inBounds(candidate) || board.isOccupied(candidate)) continue;
+            Tile tile = floor.getTile(candidate);
+            if (tile == null || !tile.getActualType().isPassable()) continue;
             int dist = candidate.manhattanDistance(target);
             if (dist < bestDist) {
                 bestDist = dist;
                 bestPos = candidate;
             }
         }
-
         return bestPos;
     }
 

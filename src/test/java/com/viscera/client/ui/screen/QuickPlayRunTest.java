@@ -62,7 +62,7 @@ class QuickPlayRunTest {
 
         assertEquals("Parasite (hostless)", run.hostName());
         assertTrue(run.hostless());
-        assertEquals(5, run.life());
+        assertEquals(8, run.life());
         assertEquals(100, run.trust());
         assertEquals(0, run.turn());
         assertEquals(2, run.recalls());
@@ -161,16 +161,16 @@ class QuickPlayRunTest {
         run.apply(EJECT);
 
         assertTrue(run.hostless());
-        assertEquals(5, run.life(), "five hostless turns left");
+        assertEquals(8, run.life(), "eight hostless turns left");
     }
 
     @Test
-    void hostlessRunsOutAfterFiveTurns() {
+    void hostlessRunsOutAfterEightTurns() {
         QuickPlayRun run = withoutCrawler();
         catchBothLies(run);
         run.apply(EJECT);
 
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 7; i++) {
             run.apply(SKIP);
             assertFalse(run.gameOver(), "still alive after " + (i + 1) + " skips");
         }
